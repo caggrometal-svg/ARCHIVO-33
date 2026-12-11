@@ -84,7 +84,7 @@
     utterance.onboundary=()=>setSpeaking(true);
     const complete=()=>{setSpeaking(false);if(currentUtterance===utterance)currentUtterance=null;if(notifyServer)finishAudio();};
     utterance.onend=complete;utterance.onerror=complete;
-    if(type==="gift")$("avatarWrap").classList.add("gift");
+    if(type==="gift"){ $("avatarWrap").classList.add("gift"); window.setTimeout(()=>$("avatarWrap").classList.remove("gift"),1800); }
     window.speechSynthesis.speak(utterance);
   }
   function localResponse(type,text){
