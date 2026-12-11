@@ -91,13 +91,14 @@ function requireControl(req, res, next) {
   if (!authorizedToken(token)) return res.status(401).json({ status: "error", message: "Autorización requerida." });
   next();
 }
+function redactSecrets(value) {
+  return String(value || "").replace(/(cookie|sessionid|token|authorization|api[_-]?key)\s*[:=]\s*[^\s,;]*/gi, "$1=[REDACTED]");
+}
 function safeError(error) {
   const source = error?.exception || error;
   const code = source?.code || error?.code || null;
-  const message = String(source?.message || error?.info || error?.reason || error?.message || "error sin mensaje")
-    .replace(/(cookie|sessionid|token|authorization|api[_-]?key)=?[^\s,;]*/gi, "$1=[REDACTED]")
-    .slice(0, 500);
-  const stack = String(source?.stack || error?.stack || "").replace(/(cookie|sessionid|token|authorization|api[_-]?key)=?[^\s,;]*/gi, "$1=[REDACTED]").slice(0, 1800);
+  const message = redactSecrets(source?.message || error?.info || error?.reason || error?.message || "error sin mensaje").slice(0, 500);
+  const stack = redactSecrets(source?.stack || error?.stack || "").slice(0, 1800);
   return { name: String(source?.name || error?.name || "Error").slice(0, 80), code, message, stack };
 }
 
