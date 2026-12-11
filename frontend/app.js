@@ -128,10 +128,10 @@
   document.getElementById("startButton").addEventListener("click", unlockAudio);
   document.getElementById("audioUnlock").addEventListener("click", unlockAudio);
 
-  function speak(text) {
+  function speak(text, notifyServer = true) {
     if (!audioUnlocked || !("speechSynthesis" in window)) {
       addLog("Pulsa ACTIVAR AUDIO para escuchar las respuestas.");
-      finishAudio();
+      if (notifyServer) finishAudio();
       return;
     }
     window.speechSynthesis.cancel();
@@ -141,8 +141,8 @@
     utterance.pitch = 0.85;
     utterance.rate = 1.05;
     if (voice) utterance.voice = voice;
-    utterance.onend = finishAudio;
-    utterance.onerror = finishAudio;
+    utterance.onend = () => { if (notifyServer) finishAudio(); };
+    utterance.onerror = () => { if (notifyServer) finishAudio(); };
     window.speechSynthesis.speak(utterance);
   }
 
@@ -154,7 +154,7 @@
     localHistory.push({ type, text: String(text || "").slice(0, 100), response });
     if (localHistory.length > 8) localHistory.shift();
     addLog("CONTINGENCIA " + type.toUpperCase() + ": " + response, "response");
-    speak(response);
+    speak(response, false);
   }
 
   function connect() {
@@ -205,6 +205,11 @@
       addLog("EVENTO RECHAZADO: cola llena (" + data.type + ").");
     });
     socket.on("play_response", data => {
+      if (localMode) {
+        addLog("Respuesta del servidor omitida: modo local activo.");
+        socket.emit("audio_finished");
+        return;
+      }
       addLog("ARCHIVO 33: " + data.text, "response");
       speak(data.text);
     });
