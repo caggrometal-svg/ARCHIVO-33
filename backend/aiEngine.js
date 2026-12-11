@@ -119,7 +119,8 @@ export class AIEngine {
         this.groqBlockedUntil = Date.now() + 60_000;
         console.warn("[groq] Cuota o límite alcanzado; se pausa Groq durante 60 segundos.");
       } else {
-        console.warn("[groq] Error de generación; usando respuesta local:", String(message).slice(0, 180));
+        this.groqBlockedUntil = Date.now() + 15000;
+        console.warn("[groq] Error de generación; se pausa Groq durante 15 segundos:", String(message).slice(0, 180));
       }
       return this.fallback({ type, username, text: cleanText });
     }
