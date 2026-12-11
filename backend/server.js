@@ -79,7 +79,7 @@ function safeEqual(a, b) {
   return left.length === right.length && left.length > 0 && timingSafeEqual(left, right);
 }
 function authorizedToken(token) {
-  return Boolean(controlToken && safeEqual(token, controlToken));
+  return Boolean(Buffer.byteLength(controlToken, "utf8") >= 32 && safeEqual(token, controlToken));
 }
 function requireControl(req, res, next) {
   const header = String(req.headers.authorization || "");
@@ -231,12 +231,12 @@ async function connectTikTok() {
 app.get("/", (_req, res) => res.json({ name: "ARCHIVO 33", status: "ok", tiktok: tiktokState }));
 app.get("/health", (_req, res) => res.status(200).json({ status: "ok", service: "ARCHIVO 33", uptimeSeconds: Math.floor(process.uptime()) }));
 app.get("/ready", (_req, res) => {
-  const securityReady = Boolean(controlToken && allowedOrigins.length);
+  const securityReady = Boolean(Buffer.byteLength(controlToken, "utf8") >= 32 && allowedOrigins.length);
   const ready = securityReady && tiktokState === "connected" && publicLiveEnabled;
   res.status(ready ? 200 : 503).json({
     ready, publicLiveEnabled, server: "up", security: securityReady ? "configured" : "misconfigured",
     groq: process.env.GROQ_API_KEY ? "configured_optional" : "local_only",
-    tiktok: tiktokState, lastTikTokEventAt: tiktokLastEventAt, lastTikTokError: tiktokLastError
+    tiktok: tiktokState, lastTikTokEventAt: tiktokLastEventAt, lastTikTokError: tiktokLastError ? { reason: tiktokLastError.reason, code: tiktokLastError.code, at: tiktokLastError.at } : null
   });
 });
 app.post("/api/responder", rateLimit({ limit: 6, windowMs: 60000 }), requireControl, async (req, res) => {
@@ -280,6 +280,7 @@ io.on("connection", socket => {
 
 app.use((error, _req, res, _next) => {
   const denied = error?.message === "CORS_ORIGIN_DENIED";
+  if (error?.type === "entity.parse.failed") return res.status(400).json({ status: "error", message: "JSON inválido." });
   if (denied) return res.status(403).json({ status: "error", message: "Origen no permitido." });
   console.error("[http] request_failed", safeError(error));
   return res.status(500).json({ status: "error", message: "Error interno." });
