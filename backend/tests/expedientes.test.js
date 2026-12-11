@@ -5,7 +5,11 @@ import { sanitizeSpeech } from "../aiEngine.js";
 
 test("base con al menos 30 expedientes", () => assert.ok(obtenerBaseExpedientes().total >= 30));
 test("búsqueda ignora tildes", () => assert.equal(buscarExpedientes("gobekli tepe")[0]?.id, "gobekli-tepe"));
-test("comparación devuelve ambos expedientes", () => assert.deepEqual(compararExpedientes("Roswell vs MK-Ultra").map(x => x.id), ["roswell", "mk-ultra"]));
+test("comparación reconoce vs, diferencia entre, relación entre y comparar con", () => {
+  for (const query of ["Roswell vs MK-Ultra", "diferencia entre Roswell y MK-Ultra", "relación entre Roswell y MK-Ultra", "comparar Roswell con MK-Ultra"]) {
+    assert.deepEqual(compararExpedientes(query).map(x => x.id), ["roswell", "mk-ultra"]);
+  }
+});
 test("sanitización elimina HTML, emoji y URL", () => {
   const speech = sanitizeSpeech("Prueba https://x.cl <b>hola</b> 😀");
   assert.ok(!speech.includes("https://"));
