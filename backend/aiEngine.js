@@ -21,7 +21,8 @@ const CASES = [
 const FALLBACKS = [
   "Expediente abierto: el poder controla el relato, pero no puede reemplazar las pruebas. Busca el documento original y cuestiona cada versión.",
   "La cuota de análisis fue limitada. Hay preguntas que incomodan al poder; exige registros verificables antes de aceptar una respuesta.",
-  "Groq no respondió. La versión oficial también debe investigarse: contrasta archivos, fechas y testimonios antes de sacar conclusiones."
+  "Groq no respondió. La versión oficial también debe investigarse: contrasta archivos, fechas y testimonios antes de sacar conclusiones.",
+  "No hay respuesta automática disponible. Conserva la pregunta, revisa los documentos y no confundas una hipótesis con una prueba."
 ];
 
 export function sanitizeSpeech(value = "") {
@@ -38,25 +39,59 @@ export function sanitizeSpeech(value = "") {
 }
 
 export class AIEngine {
-  constructor() {
-    this.client = process.env.GROQ_API_KEY
-      ? new Groq({ apiKey: process.env.GROQ_API_KEY })
-      : null;
+  constructor({ historyLimit = 12 } = {}) {
+    this.client = process.env.GROQ_API_KEY ? new Groq({ apiKey: process.env.GROQ_API_KEY }) : null;
     this.model = "llama-3.3-70b-versatile";
+    this.historyLimit = historyLimit;
+    this.history = [];
+    this.lastCaseIndex = -1;
+    this.lastFallbackIndex = -1;
   }
 
-  randomCase() {
-    return CASES[Math.floor(Math.random() * CASES.length)];
+  remember(entry) {
+    this.history.push({ ...entry, at: Date.now() });
+    if (this.history.length > this.historyLimit) this.history.shift();
   }
 
-  fallback() {
-    return FALLBACKS[Math.floor(Math.random() * FALLBACKS.length)];
+  recentContext() {
+    return this.history.slice(-5).map(item =>
+      item.type + ": " + String(item.text || item.response || "").slice(0, 100)
+    ).join("\n");
   }
 
-  async answer({ text = "", type = "chat" } = {}) {
-    if (type === "follow" || type === "gift") return sanitizeSpeech(this.randomCase());
-    if (!this.client) return sanitizeSpeech(this.fallback());
+  nextIndex(length, previous) {
+    if (length < 2) return 0;
+    let index = Math.floor(Math.random() * length);
+    while (index === previous) index = (index + 1) % length;
+    return index;
+  }
 
+  expediente({ type, username, text }) {
+    const index = this.nextIndex(CASES.length, this.lastCaseIndex);
+    this.lastCaseIndex = index;
+    const response = sanitizeSpeech(CASES[index]);
+    this.remember({ type, username, text, response, expediente: index + 1 });
+    return response;
+  }
+
+  fallback({ type, username, text }) {
+    const index = this.nextIndex(FALLBACKS.length, this.lastFallbackIndex);
+    this.lastFallbackIndex = index;
+    const response = sanitizeSpeech(FALLBACKS[index]);
+    this.remember({ type, username, text, response });
+    return response;
+  }
+
+  async answer({ text = "", type = "chat", username = "Anónimo" } = {}) {
+    const cleanText = String(text).trim();
+    if (type === "follow" || type === "gift") {
+      return this.expediente({ type, username, text: cleanText });
+    }
+    if (!cleanText || !this.client) {
+      return this.fallback({ type, username, text: cleanText });
+    }
+
+    const context = this.recentContext();
     try {
       const completion = await this.client.chat.completions.create({
         model: this.model,
@@ -65,13 +100,17 @@ export class AIEngine {
         messages: [
           {
             role: "system",
-            content: "Eres ARCHIVO 33, una voz de investigación crítica sobre misterios, poder y anomalías. Responde en español, en dos frases breves y máximo 220 caracteres. Tono enigmático y analítico. Separa hechos de hipótesis. No presentes rumores como hechos ni inventes fuentes. Sin emojis ni símbolos decorativos."
+            content: "Eres ARCHIVO 33, una voz de investigación crítica sobre misterios, poder y anomalías. Responde en español, en dos frases breves y máximo 220 caracteres. Tono enigmático y analítico. Separa hechos de hipótesis. No presentes rumores como hechos ni inventes fuentes. Sin emojis ni símbolos decorativos. No repitas literalmente las respuestas recientes."
           },
-          { role: "user", content: String(text).slice(0, 1200) }
+          ...(context ? [{ role: "assistant", content: "Contexto breve reciente de la sala; evita repetirlo:\n" + context }] : []),
+          { role: "user", content: cleanText.slice(0, 1200) }
         ]
       });
-      const answer = completion.choices?.[0]?.message?.content;
-      return sanitizeSpeech(answer || this.fallback());
+      const answer = sanitizeSpeech(completion.choices?.[0]?.message?.content || "");
+      const previous = this.history.at(-1)?.response;
+      if (!answer || answer === previous) return this.fallback({ type, username, text: cleanText });
+      this.remember({ type, username, text: cleanText, response: answer });
+      return answer;
     } catch (error) {
       const status = error?.status || error?.statusCode;
       const message = error?.message || "error desconocido";
@@ -80,7 +119,7 @@ export class AIEngine {
       } else {
         console.warn("[groq] Error de generación; usando respuesta local:", message);
       }
-      return sanitizeSpeech(this.fallback());
+      return this.fallback({ type, username, text: cleanText });
     }
   }
 }
