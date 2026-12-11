@@ -34,7 +34,20 @@ const USER_WINDOW_MS = 12_000;
 const MAX_USER_MESSAGES = 5;
 
 app.get("/", (_req, res) => res.json({ name: "ARCHIVO 33", status: "ok", mode: tiktokState }));
-app.get("/health", (_req, res) => res.status(200).json({ status: "ok" }));
+app.get("/health", (_req, res) => res.status(200).json({ status: "ok", service: "ARCHIVO 33", groqConfigured: Boolean(process.env.GROQ_API_KEY) }));
+
+app.post("/api/responder", async (req, res) => {
+  const query = String(req.body?.query ?? req.body?.text ?? "").trim();
+  if (!query) return res.status(400).json({ status: "error", message: "Falta el campo query." });
+  if (query.length > 1200) return res.status(413).json({ status: "error", message: "La consulta supera 1200 caracteres." });
+  try {
+    const response = await ai.answer({ text: query, type: "chat", username: "Consulta API" });
+    return res.status(200).json({ status: "ok", response, mode: "local-first", groqConfigured: Boolean(process.env.GROQ_API_KEY) });
+  } catch (error) {
+    console.error("[api/responder]", error?.message || error);
+    return res.status(500).json({ status: "error", message: "No fue posible procesar la consulta." });
+  }
+});
 
 let tiktokConnection = null;
 let tiktokState = "simulation";

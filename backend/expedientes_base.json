@@ -1,0 +1,627 @@
+{
+  "version": "1.0.0",
+  "idioma": "es",
+  "aviso": "Base de consulta orientativa. Las hipótesis no deben presentarse como hechos; cada expediente distingue evidencia, interpretación y límites.",
+  "expedientes": [
+    {
+      "id": "gobekli-tepe",
+      "titulo": "Göbekli Tepe",
+      "categoria": "Arqueología",
+      "ubicacion": "Turquía; complejo monumental precerámico del Neolítico.",
+      "evidencia": "Los recintos y pilares tallados están documentados arqueológicamente y muestran organización social compleja antes de la agricultura plenamente desarrollada.",
+      "hipotesis": "Su función exacta y el significado de sus relieves siguen en estudio.",
+      "especulacion": "Que fuera construido por una civilización tecnológicamente avanzada desconocida.",
+      "fuentes": "Excavaciones arqueológicas; dataciones y publicaciones de Klaus Schmidt y equipos posteriores.",
+      "estado": "Evidencia arqueológica sólida; interpretación funcional abierta.",
+      "palabras_clave": [
+        "gobekli",
+        "göbekli",
+        "tepe",
+        "pilares",
+        "neolitico",
+        "neolítico"
+      ]
+    },
+    {
+      "id": "puma-punku",
+      "titulo": "Puma Punku y Tiahuanaco",
+      "categoria": "Arqueología",
+      "ubicacion": "Altiplano boliviano; cultura Tiwanaku.",
+      "evidencia": "La arquitectura lítica, bloques trabajados y elementos modulares son reales y estudiados en su contexto andino.",
+      "hipotesis": "Persisten debates sobre técnicas de extracción, transporte, ensamblaje y cronología de fases.",
+      "especulacion": "Que el sitio pruebe maquinaria moderna o intervención extraterrestre.",
+      "fuentes": "Investigaciones arqueológicas de Tiwanaku y estudios de arquitectura lítica andina.",
+      "estado": "Restos verificables; explicaciones extraordinarias no demostradas.",
+      "palabras_clave": [
+        "puma punku",
+        "pumapunku",
+        "tiahuanaco",
+        "tiwanaku",
+        "bloques",
+        "andes"
+      ]
+    },
+    {
+      "id": "kailasa",
+      "titulo": "Templo Kailasa",
+      "categoria": "Arquitectura",
+      "ubicacion": "Ellora, Maharashtra, India.",
+      "evidencia": "El templo fue excavado en roca basáltica y forma parte del conjunto de cuevas de Ellora, reconocido por UNESCO.",
+      "hipotesis": "La logística, planificación y secuencia exacta de excavación se investigan mediante arqueología e historia del arte.",
+      "especulacion": "Que su construcción sea imposible para las sociedades de su época.",
+      "fuentes": "UNESCO; Archaeological Survey of India; estudios del conjunto de Ellora.",
+      "estado": "Monumento documentado; afirmaciones de imposibilidad no sustentadas.",
+      "palabras_clave": [
+        "kailasa",
+        "kailash",
+        "ellora",
+        "templo",
+        "india"
+      ]
+    },
+    {
+      "id": "gran-piramide",
+      "titulo": "Gran Pirámide de Guiza",
+      "categoria": "Arqueología",
+      "ubicacion": "Guiza, Egipto; IV Dinastía.",
+      "evidencia": "La pirámide fue construida como complejo funerario real; existen asentamientos de trabajadores, marcas de canteros y papiros administrativos relevantes.",
+      "hipotesis": "Se estudian métodos de elevación, organización laboral y detalles constructivos.",
+      "especulacion": "Que no pudiera construirse sin tecnología desconocida o que fuera una planta energética.",
+      "fuentes": "Ministerio de Turismo y Antigüedades de Egipto; hallazgos de Wadi al-Jarf; arqueología de Guiza.",
+      "estado": "Construcción y contexto bien establecidos; detalles técnicos debatidos.",
+      "palabras_clave": [
+        "piramide",
+        "pirámide",
+        "guiza",
+        "giza",
+        "keops",
+        "khufu",
+        "egipto"
+      ]
+    },
+    {
+      "id": "sacsayhuaman",
+      "titulo": "Sacsayhuamán",
+      "categoria": "Arqueología",
+      "ubicacion": "Cusco, Perú.",
+      "evidencia": "El complejo inca presenta muros de piedra poligonal y planificación monumental.",
+      "hipotesis": "Se investigan canteras, transporte, herramientas y organización del trabajo inca.",
+      "especulacion": "Que las piedras no pudieran ser trabajadas por sociedades andinas.",
+      "fuentes": "Ministerio de Cultura del Perú; arqueología inca y estudios de cantería.",
+      "estado": "Arquitectura inca documentada; técnicas discutidas.",
+      "palabras_clave": [
+        "sacsayhuaman",
+        "sacsayhuamán",
+        "cusco",
+        "inca",
+        "piedras"
+      ]
+    },
+    {
+      "id": "atlantida",
+      "titulo": "Atlántida",
+      "categoria": "Tradición y mito",
+      "ubicacion": "Relatos de Platón, Timeo y Critias.",
+      "evidencia": "Platón describe una potencia insular como parte de un relato filosófico y político.",
+      "hipotesis": "Se discute si el relato tomó elementos de desastres o tradiciones mediterráneas.",
+      "especulacion": "Que exista una ubicación confirmada o una civilización atlante probada.",
+      "fuentes": "Platón, Timeo y Critias; estudios clásicos e historiografía antigua.",
+      "estado": "Fuente literaria antigua; existencia histórica no demostrada.",
+      "palabras_clave": [
+        "atlantida",
+        "atlántida",
+        "platon",
+        "platón"
+      ]
+    },
+    {
+      "id": "yonaguni",
+      "titulo": "Estructura submarina de Yonaguni",
+      "categoria": "Arqueología y geología",
+      "ubicacion": "Isla Yonaguni, Japón.",
+      "evidencia": "Existe una formación rocosa submarina con terrazas y fracturas geométricas observables.",
+      "hipotesis": "El debate enfrenta procesos geológicos naturales con posibles modificaciones humanas.",
+      "especulacion": "Que sea una ciudad sumergida de una civilización perdida confirmada.",
+      "fuentes": "Estudios geológicos y oceanográficos de Yonaguni; documentación submarina.",
+      "estado": "Formación real; origen artificial no establecido.",
+      "palabras_clave": [
+        "yonaguni",
+        "japon",
+        "japón",
+        "estructura submarina"
+      ]
+    },
+    {
+      "id": "anunnaki",
+      "titulo": "Anunnaki y tablillas mesopotámicas",
+      "categoria": "Historia antigua",
+      "ubicacion": "Textos sumerios y acadios; Mesopotamia.",
+      "evidencia": "Anunnaki es un término presente en textos mesopotámicos para un grupo de divinidades.",
+      "hipotesis": "Su composición y funciones cambian según época, género textual y tradición.",
+      "especulacion": "La traducción de Zecharia Sitchin sobre astronautas extraterrestres no es aceptada por la asiriología.",
+      "fuentes": "Textos cuneiformes; diccionarios de sumerio y acadio; estudios de asiriología.",
+      "estado": "Deidades atestiguadas; lectura extraterrestre sin respaldo filológico.",
+      "palabras_clave": [
+        "anunnaki",
+        "anunaki",
+        "sitchin",
+        "tablillas",
+        "sumerios",
+        "sumeria"
+      ]
+    },
+    {
+      "id": "nibiru",
+      "titulo": "Nibiru y Planeta X",
+      "categoria": "Astronomía y cultura popular",
+      "ubicacion": "Término mesopotámico reinterpretado en teorías modernas.",
+      "evidencia": "Nibiru aparece en fuentes mesopotámicas con significados astronómicos y religiosos contextuales.",
+      "hipotesis": "La astronomía busca planetas distantes mediante perturbaciones y observaciones; no hay confirmación de un planeta en trayectoria de impacto llamado Nibiru.",
+      "especulacion": "Que un planeta oculto esté aproximándose a la Tierra sin detección observacional verificable.",
+      "fuentes": "NASA/JPL; búsquedas astronómicas de objetos transneptunianos; fuentes cuneiformes.",
+      "estado": "No existe evidencia observacional de un Nibiru amenazante.",
+      "palabras_clave": [
+        "nibiru",
+        "planeta x",
+        "planeta nueve",
+        "planet x",
+        "hercolubus"
+      ]
+    },
+    {
+      "id": "gilgamesh",
+      "titulo": "Epopeya de Gilgamesh y relatos del diluvio",
+      "categoria": "Literatura antigua",
+      "ubicacion": "Mesopotamia; tablillas acadias y sumerias.",
+      "evidencia": "La epopeya incluye un relato de inundación narrado por Utnapishtim y comparte motivos con otras tradiciones.",
+      "hipotesis": "Se estudian relaciones literarias entre relatos del antiguo Cercano Oriente.",
+      "especulacion": "Que el texto pruebe por sí solo un diluvio global literal.",
+      "fuentes": "Tablillas de Gilgamesh; Atrahasis; estudios de literatura mesopotámica.",
+      "estado": "Texto antiguo auténtico; alcance histórico del diluvio discutido.",
+      "palabras_clave": [
+        "gilgamesh",
+        "utnapishtim",
+        "diluvio",
+        "atr ahasis",
+        "atr ahasis"
+      ]
+    },
+    {
+      "id": "enoc",
+      "titulo": "Libro de Enoc y los Vigilantes",
+      "categoria": "Textos religiosos antiguos",
+      "ubicacion": "Tradición judía del Segundo Templo.",
+      "evidencia": "Los textos de Enoc circularon en la antigüedad y algunos fragmentos fueron hallados entre los Manuscritos del Mar Muerto.",
+      "hipotesis": "Se investigan capas de composición, transmisión y simbolismo de los Vigilantes.",
+      "especulacion": "Que describa literalmente una visita extraterrestre demostrada.",
+      "fuentes": "Manuscritos del Mar Muerto; 1 Enoc; estudios de judaísmo del Segundo Templo.",
+      "estado": "Tradición textual documentada; lectura literal extraordinaria no demostrada.",
+      "palabras_clave": [
+        "enoc",
+        "enoch",
+        "vigilantes",
+        "nefilim",
+        "nephilim"
+      ]
+    },
+    {
+      "id": "nag-hammadi",
+      "titulo": "Biblioteca de Nag Hammadi",
+      "categoria": "Historia religiosa",
+      "ubicacion": "Egipto; códices coptos hallados en 1945.",
+      "evidencia": "La colección contiene textos cristianos antiguos, incluidos escritos gnósticos.",
+      "hipotesis": "Se analizan autoría, fechas, diversidad doctrinal y transmisión textual.",
+      "especulacion": "Que todos los textos fueran censurados por una única conspiración coordinada.",
+      "fuentes": "Códices de Nag Hammadi; estudios coptos y de cristianismo primitivo.",
+      "estado": "Hallazgo y textos auténticos; narrativas conspirativas requieren pruebas específicas.",
+      "palabras_clave": [
+        "nag hammadi",
+        "gnostico",
+        "gnóstico",
+        "evangelios",
+        "coptos"
+      ]
+    },
+    {
+      "id": "tablilla-esmeralda",
+      "titulo": "Tablilla Esmeralda",
+      "categoria": "Tradición hermética",
+      "ubicacion": "Texto alquímico transmitido en árabe y latín medieval.",
+      "evidencia": "La Tablilla Esmeralda es un texto breve de tradición hermética conocido por manuscritos medievales.",
+      "hipotesis": "Se estudia su procedencia, traducción y recepción alquímica.",
+      "especulacion": "Que sea un manual tecnológico atlante o extraterrestre de antigüedad remota.",
+      "fuentes": "Manuscritos herméticos y estudios de historia de la alquimia.",
+      "estado": "Texto histórico medieval; atribuciones míticas no verificadas.",
+      "palabras_clave": [
+        "tablilla esmeralda",
+        "esmeralda",
+        "hermes trismegisto",
+        "hermetismo"
+      ]
+    },
+    {
+      "id": "stargate",
+      "titulo": "Proyecto Stargate y visión remota",
+      "categoria": "Historia de inteligencia",
+      "ubicacion": "Programas estadounidenses durante la Guerra Fría.",
+      "evidencia": "Hubo programas financiados para investigar percepción extrasensorial y visión remota.",
+      "hipotesis": "La utilidad operativa y la replicabilidad de los resultados fueron objeto de evaluación y controversia.",
+      "especulacion": "Que la visión remota haya demostrado capacidades paranormales fiables.",
+      "fuentes": "Informes desclasificados CIA/Army; evaluación AIR de 1995.",
+      "estado": "Programa histórico real; eficacia paranormal no establecida.",
+      "palabras_clave": [
+        "stargate",
+        "vision remota",
+        "visión remota",
+        "remote viewing",
+        "cia"
+      ]
+    },
+    {
+      "id": "mk-ultra",
+      "titulo": "MK-Ultra",
+      "categoria": "Historia de inteligencia",
+      "ubicacion": "Programa de la CIA durante la Guerra Fría.",
+      "evidencia": "Documentos oficiales y audiencias del Senado acreditan experimentos con drogas y técnicas de interrogatorio sin consentimiento adecuado.",
+      "hipotesis": "La destrucción de registros limita la reconstrucción completa de algunas actividades.",
+      "especulacion": "Que cualquier afirmación asociada al programa sea automáticamente cierta.",
+      "fuentes": "Audiencias del Senado de EE. UU. de 1977; documentos desclasificados CIA.",
+      "estado": "Abusos documentados; detalles incompletos por pérdida de archivos.",
+      "palabras_clave": [
+        "mk ultra",
+        "mk-ultra",
+        "cia",
+        "control mental"
+      ]
+    },
+    {
+      "id": "roswell",
+      "titulo": "Incidente de Roswell 1947",
+      "categoria": "Historia contemporánea",
+      "ubicacion": "Nuevo México, Estados Unidos.",
+      "evidencia": "En 1947 se recuperaron restos que inicialmente generaron comunicados ambiguos; la explicación oficial posterior los vinculó a un globo del proyecto Mogul.",
+      "hipotesis": "Se discuten recuerdos tardíos, contradicciones y la evolución de relatos públicos.",
+      "especulacion": "Que exista evidencia pública concluyente de una nave extraterrestre recuperada.",
+      "fuentes": "Informes de la Fuerza Aérea de EE. UU. de 1994 y 1997; archivos históricos.",
+      "estado": "Incidente histórico real; origen extraterrestre no demostrado.",
+      "palabras_clave": [
+        "roswell",
+        "1947",
+        "ovni",
+        "ovni roswell"
+      ]
+    },
+    {
+      "id": "paperclip",
+      "titulo": "Operación Paperclip",
+      "categoria": "Historia contemporánea",
+      "ubicacion": "Estados Unidos, posguerra.",
+      "evidencia": "El programa trasladó científicos e ingenieros alemanes a Estados Unidos tras la Segunda Guerra Mundial; hay registros oficiales.",
+      "hipotesis": "Se estudian decisiones políticas, antecedentes individuales y responsabilidades.",
+      "especulacion": "Que el programa explique por sí solo toda tecnología moderna.",
+      "fuentes": "Archivos nacionales de EE. UU.; documentos del Departamento de Justicia y NASA.",
+      "estado": "Programa documentado; interpretaciones amplias deben probarse.",
+      "palabras_clave": [
+        "paperclip",
+        "clip",
+        "cientificos alemanes",
+        "científicos alemanes"
+      ]
+    },
+    {
+      "id": "dyatlov",
+      "titulo": "Incidente del paso Dyatlov",
+      "categoria": "Investigación histórica",
+      "ubicacion": "Montes Urales, Unión Soviética, 1959.",
+      "evidencia": "Un grupo de excursionistas murió en circunstancias difíciles de reconstruir y dejó un expediente histórico complejo.",
+      "hipotesis": "Análisis recientes consideran una combinación de avalancha, viento, frío y decisiones humanas como explicación plausible.",
+      "especulacion": "Que el caso demuestre intervención militar secreta o fenómeno paranormal.",
+      "fuentes": "Expediente de investigación soviético; estudios de avalancha y modelización publicados en 2021.",
+      "estado": "Caso real; explicación natural plausible, no certeza absoluta.",
+      "palabras_clave": [
+        "dyatlov",
+        "paso dyatlov",
+        "urales",
+        "1959"
+      ]
+    },
+    {
+      "id": "uap",
+      "titulo": "UAP y fenómenos anómalos no identificados",
+      "categoria": "Investigación contemporánea",
+      "ubicacion": "Informes civiles y militares internacionales.",
+      "evidencia": "Existen observaciones aéreas que inicialmente no se identifican con los datos disponibles.",
+      "hipotesis": "La calidad de sensores, contexto, errores de percepción y datos incompletos condicionan cada caso.",
+      "especulacion": "Que UAP sea sinónimo de nave extraterrestre.",
+      "fuentes": "Informes AARO del Departamento de Defensa; NASA UAP Independent Study.",
+      "estado": "Fenómeno observado no equivale a origen extraterrestre.",
+      "palabras_clave": [
+        "uap",
+        "ovni",
+        "ovnis",
+        "fenomeno aereo",
+        "fenómeno aéreo"
+      ]
+    },
+    {
+      "id": "rendlesham",
+      "titulo": "Incidente de Rendlesham Forest",
+      "categoria": "Historia OVNI",
+      "ubicacion": "Suffolk, Inglaterra, 1980.",
+      "evidencia": "Militares estadounidenses reportaron luces y eventos inusuales cerca de bases aéreas; existen memorandos y testimonios.",
+      "hipotesis": "Se discuten identificación de luces, memoria, entorno y discrepancias entre relatos.",
+      "especulacion": "Que los documentos confirmen una nave extraterrestre aterrizada.",
+      "fuentes": "Memorando Halt; archivos del Ministerio de Defensa británico.",
+      "estado": "Registros y testimonios reales; interpretación no concluyente.",
+      "palabras_clave": [
+        "rendlesham",
+        "halt",
+        "suffolk",
+        "bosque"
+      ]
+    },
+    {
+      "id": "wow",
+      "titulo": "Señal Wow!",
+      "categoria": "Radioastronomía",
+      "ubicacion": "Detectada por el radiotelescopio Big Ear en 1977.",
+      "evidencia": "Fue una señal de radio estrecha e intensa que destacó en los datos y no volvió a observarse de forma concluyente.",
+      "hipotesis": "Su origen exacto continúa sin resolución definitiva; se han propuesto explicaciones naturales y terrestres.",
+      "especulacion": "Que fuera un mensaje extraterrestre confirmado.",
+      "fuentes": "Archivo de Big Ear; análisis SETI y estudios astronómicos posteriores.",
+      "estado": "Señal real; origen desconocido.",
+      "palabras_clave": [
+        "wow",
+        "señal wow",
+        "big ear",
+        "seti"
+      ]
+    },
+    {
+      "id": "tunguska",
+      "titulo": "Evento de Tunguska",
+      "categoria": "Geofísica y astronomía",
+      "ubicacion": "Siberia, 1908.",
+      "evidencia": "Una explosión atmosférica devastó una amplia zona forestal; no se halló un cráter de impacto convencional.",
+      "hipotesis": "La explicación más aceptada es la fragmentación aérea de un objeto cósmico.",
+      "especulacion": "Que haya sido una explosión nuclear, arma secreta o nave alienígena.",
+      "fuentes": "Expediciones científicas; estudios de geofísica y cuerpos menores.",
+      "estado": "Evento documentado; explicación cósmica ampliamente respaldada.",
+      "palabras_clave": [
+        "tunguska",
+        "siberia",
+        "1908",
+        "explosion atmosferica",
+        "explosión"
+      ]
+    },
+    {
+      "id": "antartida",
+      "titulo": "Antártida y expedición Highjump",
+      "categoria": "Historia polar",
+      "ubicacion": "Antártida; operación naval estadounidense 1946–1947.",
+      "evidencia": "La operación Highjump fue una expedición militar-logística y científica documentada en el periodo de posguerra.",
+      "hipotesis": "Se estudian sus objetivos, condiciones extremas y logística polar.",
+      "especulacion": "Que combatiera bases nazis secretas o tecnología no humana, sin documentación verificable.",
+      "fuentes": "Registros navales estadounidenses; archivos de expedición y estudios polares.",
+      "estado": "Expedición real; relatos de batalla secreta no acreditados.",
+      "palabras_clave": [
+        "antartida",
+        "antártida",
+        "highjump",
+        "high jump",
+        "base nazi"
+      ]
+    },
+    {
+      "id": "bermudas",
+      "titulo": "Triángulo de las Bermudas",
+      "categoria": "Historia marítima",
+      "ubicacion": "Región del Atlántico occidental.",
+      "evidencia": "Hubo naufragios y desapariciones reales en la región, como en otras rutas marítimas transitadas.",
+      "hipotesis": "Se evalúan clima, corrientes, tráfico, errores humanos y sesgos de selección de casos.",
+      "especulacion": "Que exista una anomalía física o portal demostrado.",
+      "fuentes": "Registros de la Guardia Costera; NOAA; historiales marítimos.",
+      "estado": "No hay evidencia sólida de una anomalía estadística extraordinaria.",
+      "palabras_clave": [
+        "bermudas",
+        "triangulo",
+        "triángulo",
+        "atlántico"
+      ]
+    },
+    {
+      "id": "tesla",
+      "titulo": "Nikola Tesla y sus inventos",
+      "categoria": "Historia de la ciencia",
+      "ubicacion": "Inventor e ingeniero serbio-estadounidense, 1856–1943.",
+      "evidencia": "Tesla realizó contribuciones fundamentales a sistemas eléctricos de corriente alterna, motores y radiofrecuencia.",
+      "hipotesis": "Se estudian patentes, prototipos y el destino de sus documentos finales.",
+      "especulacion": "Que desarrollara energía libre ilimitada o armas fantásticas ocultadas, sin pruebas.",
+      "fuentes": "Patentes de Tesla; archivos del museo Nikola Tesla; historia de ingeniería.",
+      "estado": "Logros extraordinarios documentados; mitos posteriores no probados.",
+      "palabras_clave": [
+        "tesla",
+        "nikola",
+        "energia libre",
+        "energía libre",
+        "torre wardenclyffe"
+      ]
+    },
+    {
+      "id": "voynich",
+      "titulo": "Manuscrito Voynich",
+      "categoria": "Historia del libro y criptografía",
+      "ubicacion": "Manuscrito ilustrado, datado por radiocarbono en el siglo XV.",
+      "evidencia": "El manuscrito existe y su pergamino fue fechado en el siglo XV; contiene escritura aún no descifrada de forma consensuada.",
+      "hipotesis": "Se investigan lengua, cifrado, autoría y propósito.",
+      "especulacion": "Que sea un mensaje alienígena o una lengua artificial ya descifrada.",
+      "fuentes": "Universidad de Yale, Beinecke Library; datación radiocarbónica publicada.",
+      "estado": "Objeto auténtico; contenido lingüístico sin resolver.",
+      "palabras_clave": [
+        "voynich",
+        "manuscrito",
+        "cifrado"
+      ]
+    },
+    {
+      "id": "anticitera",
+      "titulo": "Mecanismo de Anticitera",
+      "categoria": "Historia de la tecnología",
+      "ubicacion": "Hallazgo submarino griego de época helenística.",
+      "evidencia": "El mecanismo es un dispositivo antiguo de engranajes que modelaba ciclos astronómicos y eclipses.",
+      "hipotesis": "Se investigan sus funciones, reconstrucción y contexto tecnológico.",
+      "especulacion": "Que pruebe una civilización industrial antigua global.",
+      "fuentes": "Estudios de Nature; Museo Arqueológico Nacional de Atenas.",
+      "estado": "Tecnología antigua excepcional documentada.",
+      "palabras_clave": [
+        "anticitera",
+        "antikythera",
+        "mecanismo",
+        "engranajes"
+      ]
+    },
+    {
+      "id": "bosnia",
+      "titulo": "Pirámides de Bosnia",
+      "categoria": "Arqueología y controversia",
+      "ubicacion": "Valle de Visoko, Bosnia y Herzegovina.",
+      "evidencia": "Las colinas de Visoko son formaciones geológicas; el proyecto de pirámides artificiales es rechazado por especialistas en arqueología y geología.",
+      "hipotesis": "Se discuten excavaciones, interpretación de capas y promoción turística.",
+      "especulacion": "Que sean pirámides prehistóricas monumentales confirmadas.",
+      "fuentes": "Comunicados y análisis de asociaciones arqueológicas y geológicas; estudios de campo regionales.",
+      "estado": "Afirmación de pirámides artificiales no respaldada por consenso científico.",
+      "palabras_clave": [
+        "bosnia",
+        "visoko",
+        "piramides bosnia",
+        "pirámides bosnia"
+      ]
+    },
+    {
+      "id": "criptozoologia",
+      "titulo": "Criptozoología: criaturas no confirmadas",
+      "categoria": "Biología e historia cultural",
+      "ubicacion": "Relatos globales sobre animales desconocidos.",
+      "evidencia": "Los testimonios y tradiciones sobre criaturas forman parte de la cultura y, en ocasiones, ayudan a orientar búsquedas zoológicas.",
+      "hipotesis": "Cada supuesto animal requiere evidencia física verificable, ADN, restos o documentación reproducible.",
+      "especulacion": "Que testimonios virales equivalgan a una especie descubierta.",
+      "fuentes": "Museos de historia natural; publicaciones zoológicas revisadas por pares.",
+      "estado": "Relato no equivale a confirmación biológica.",
+      "palabras_clave": [
+        "criptozoologia",
+        "criptozoología",
+        "bigfoot",
+        "yeti",
+        "nessie",
+        "chupacabras"
+      ]
+    },
+    {
+      "id": "profecias",
+      "titulo": "Profecías y relatos apocalípticos",
+      "categoria": "Historia de las religiones",
+      "ubicacion": "Tradiciones religiosas y esotéricas de distintas épocas.",
+      "evidencia": "Las profecías son textos y tradiciones históricas cuya interpretación cambia con el contexto.",
+      "hipotesis": "Se estudian lenguaje simbólico, datación, traducción y reinterpretaciones posteriores.",
+      "especulacion": "Que una coincidencia moderna demuestre una predicción sobrenatural inequívoca.",
+      "fuentes": "Textos originales y estudios históricos comparados de religiones.",
+      "estado": "Textos verificables; cumplimiento profético requiere evaluación caso a caso.",
+      "palabras_clave": [
+        "profecia",
+        "profecía",
+        "apocalipsis",
+        "nostradamus",
+        "prediccion",
+        "predicción"
+      ]
+    },
+    {
+      "id": "anacronismos",
+      "titulo": "Anacronismos y saberes antiguos",
+      "categoria": "Historia de la ciencia",
+      "ubicacion": "Artefactos, mapas y relatos atribuidos a épocas antiguas.",
+      "evidencia": "Algunos objetos antiguos muestran conocimientos técnicos sofisticados para su contexto histórico.",
+      "hipotesis": "La datación, procedencia, función y cadena de custodia determinan qué puede concluirse.",
+      "especulacion": "Que toda anomalía aparente pruebe tecnología perdida avanzada.",
+      "fuentes": "Museos, análisis de materiales, arqueometría y publicaciones académicas.",
+      "estado": "Evaluación individual; evitar conclusiones por semejanza visual.",
+      "palabras_clave": [
+        "anacronismo",
+        "anacronismos",
+        "saberes antiguos",
+        "tecnologia antigua",
+        "tecnología antigua"
+      ]
+    },
+    {
+      "id": "nazca",
+      "titulo": "Líneas de Nazca",
+      "categoria": "Arqueología",
+      "ubicacion": "Desierto de Nazca, Perú.",
+      "evidencia": "Los geoglifos fueron creados por sociedades prehispánicas y se documentan desde estudios arqueológicos tempranos.",
+      "hipotesis": "Se investigan funciones rituales, paisajes y relaciones con agua y caminos.",
+      "especulacion": "Que solo puedan verse desde el aire o que sean pistas de aterrizaje extraterrestres.",
+      "fuentes": "UNESCO; Ministerio de Cultura del Perú; estudios arqueológicos de Nazca.",
+      "estado": "Geoglifos auténticos; función interpretada con evidencia contextual.",
+      "palabras_clave": [
+        "nazca",
+        "lineas de nazca",
+        "líneas de nazca",
+        "geoglifos"
+      ]
+    },
+    {
+      "id": "hessdalen",
+      "titulo": "Luces de Hessdalen",
+      "categoria": "Fenómenos atmosféricos",
+      "ubicacion": "Valle de Hessdalen, Noruega.",
+      "evidencia": "Se han observado luces inusuales y se han realizado campañas de medición instrumental.",
+      "hipotesis": "Se proponen varias explicaciones físicas; no hay una explicación única para todos los reportes.",
+      "especulacion": "Que las luces sean naves inteligentes confirmadas.",
+      "fuentes": "Proyecto Hessdalen; mediciones ópticas, radar y publicaciones científicas.",
+      "estado": "Observaciones reales; causa de cada evento debe analizarse por separado.",
+      "palabras_clave": [
+        "hessdalen",
+        "luces",
+        "noruega",
+        "fenomenos luminosos",
+        "fenómenos luminosos"
+      ]
+    },
+    {
+      "id": "blc1",
+      "titulo": "Señal BLC1",
+      "categoria": "Radioastronomía",
+      "ubicacion": "Señal candidata detectada en observaciones de Próxima Centauri.",
+      "evidencia": "La señal fue investigada como posible candidata SETI y resultó compatible con interferencia de origen humano.",
+      "hipotesis": "Se estudian los filtros y procedimientos para descartar interferencias.",
+      "especulacion": "Que haya sido una transmisión extraterrestre confirmada.",
+      "fuentes": "Publicaciones de Breakthrough Listen y análisis en Nature Astronomy.",
+      "estado": "Candidata descartada como interferencia terrestre.",
+      "palabras_clave": [
+        "blc1",
+        "proxima centauri",
+        "próxima centauri",
+        "seti"
+      ]
+    },
+    {
+      "id": "marea",
+      "titulo": "Grandes inundaciones antiguas",
+      "categoria": "Geología e historia",
+      "ubicacion": "Registros geológicos y tradiciones de múltiples regiones.",
+      "evidencia": "Existen inundaciones regionales antiguas y cambios costeros documentados por geología y arqueología.",
+      "hipotesis": "Se comparan relatos culturales con cronologías y evidencias locales.",
+      "especulacion": "Que un único diluvio global reciente esté demostrado por todas las tradiciones.",
+      "fuentes": "Registros sedimentarios, paleoclimatología y arqueología regional.",
+      "estado": "Inundaciones regionales comprobadas; diluvio global no establecido.",
+      "palabras_clave": [
+        "diluvio global",
+        "inundaciones antiguas",
+        "marea",
+        "cataclismo"
+      ]
+    }
+  ]
+}
