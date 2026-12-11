@@ -19,10 +19,23 @@ export function buscarExpedientes(query, limit = 5) {
   }).filter(x => x.score > 0).sort((a,b) => b.score-a.score).slice(0,Math.max(1,Math.min(10,limit)));
 }
 export function compararExpedientes(query, limit = 4) {
-  const parts = String(query).split(/\s+(?:vs\.?|versus|contra|comparar|comparacion|diferencia entre|relacion entre)\s+/i);
-  if (parts.length < 2) return [];
-  const left = buscarExpedientes(parts[0], 1), right = buscarExpedientes(parts.slice(1).join(" "), 1);
-  return [...left, ...right].slice(0,limit);
+  const value = String(query ?? "").trim();
+  const patterns = [
+    /^diferencias?\\s+entre\\s+(.+?)\\s+y\\s+(.+)$/i,
+    /^relaci[oó]n\\s+entre\\s+(.+?)\\s+y\\s+(.+)$/i,
+    /^compar(?:a|ar)\\s+(.+?)\\s+(?:con|y)\\s+(.+)$/i,
+    /^(.+?)\\s+(?:vs\\.?|versus|contra)\\s+(.+)$/i
+  ];
+  let match = null;
+  for (const pattern of patterns) {
+    match = value.match(pattern);
+    if (match) break;
+  }
+  if (!match) return [];
+  const left = buscarExpedientes(match[1], 1);
+  const right = buscarExpedientes(match[2], 1);
+  if (!left.length || !right.length || left[0].id === right[0].id) return [];
+  return [...left, ...right].slice(0, Math.max(2, Math.min(4, limit)));
 }
 export function obtenerBaseExpedientes() { return { version: base.version, total: base.expedientes.length }; }
 export async function fetchExternalContext(query, { enabled = false, timeoutMs = 1800, provider } = {}) {
