@@ -21,10 +21,10 @@ export function buscarExpedientes(query, limit = 5) {
 export function compararExpedientes(query, limit = 4) {
   const value = String(query ?? "").trim();
   const patterns = [
-    /^diferencias?\\s+entre\\s+(.+?)\\s+y\\s+(.+)$/i,
-    /^relaci[oó]n\\s+entre\\s+(.+?)\\s+y\\s+(.+)$/i,
-    /^compar(?:a|ar)\\s+(.+?)\\s+(?:con|y)\\s+(.+)$/i,
-    /^(.+?)\\s+(?:vs\\.?|versus|contra)\\s+(.+)$/i
+    /^diferencias?\s+entre\s+(.+?)\s+y\s+(.+)$/i,
+    /^relaci[oó]n\s+entre\s+(.+?)\s+y\s+(.+)$/i,
+    /^compar(?:a|ar)\s+(.+?)\s+(?:con|y)\s+(.+)$/i,
+    /^(.+?)\s+(?:vs\.?|versus|contra)\s+(.+)$/i
   ];
   let match = null;
   for (const pattern of patterns) {
