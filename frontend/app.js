@@ -108,7 +108,7 @@
     socket.on("disconnect",reason=>{setBackendStatus("disconnected");log("Backend desconectado: "+reason);});
     socket.on("connect_error",error=>{setBackendStatus("disconnected");if(error?.message==="UNAUTHORIZED"){sessionStorage.removeItem("archivo33-control-token");controlToken="";log("Token rechazado. Recarga e introduce el token correcto.");}else{log("Reconectando: "+(error.message||"sin respuesta"));}});
     socket.io.on("reconnect_attempt",()=>setBackendStatus("connecting"));
-    socket.on("connection_status",data=>{tiktokStatus=data?.status||"disabled";publicLiveEnabled=data?.publicLiveEnabled===true;if(socket.connected)setBackendStatus("connected");});
+    socket.on("connection_status",data=>{tiktokStatus=data?.status||"disabled";publicLiveEnabled=data?.publicLiveEnabled===true&&data?.status==="connected";if(socket.connected)setBackendStatus("connected");});
     socket.on("queue_update",data=>queueEl.textContent=data?.length??0);
     socket.on("incoming_event",data=>{eventKind=data.type||"chat";setLiveStatus(eventKind.toUpperCase());$("captionLabel").textContent=(data.username||"USUARIO").toUpperCase();log(eventKind.toUpperCase()+" · "+(data.username||"Anónimo")+" · "+(data.text||""));});
     socket.on("filtered_event",data=>log("CHAT FILTRADO: "+(data.reason||"spam")));
