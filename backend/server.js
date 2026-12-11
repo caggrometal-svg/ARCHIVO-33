@@ -51,6 +51,7 @@ const io = new Server(server, {
 queue.io = io;
 
 const windows = new Map();
+const socketWindows = new Map();
 function rateLimit({ limit, windowMs }) {
   return (req, res, next) => {
     const key = String(req.ip || req.socket.remoteAddress || "unknown");
@@ -201,7 +202,7 @@ async function connectTikTok() {
     connection.on("error", error => {
       if (current !== activeGeneration) return;
       const diagnostic = safeError(error);
-      console.error("[tiktok] connector_error", JSON.stringify({ ...diagnostic, info: String(error?.info || "").slice(0, 300) }));
+      console.error("[tiktok] connector_error", JSON.stringify(diagnostic));
       if (tiktokState === "connected" || connection.isConnected) scheduleReconnect("connector_error", error, current);
     });
     connection.on(WebcastEvent.CHAT, data => { if (current === activeGeneration) queueEvent("chat", data); });
@@ -264,6 +265,12 @@ io.use((socket, next) => {
   if (!origin || !allowedOrigins.includes(origin) || !authorizedToken(socket.handshake.auth?.token)) {
     return next(new Error("UNAUTHORIZED"));
   }
+  const ip = String(socket.handshake.address || "unknown");
+  const now = Date.now();
+  let bucket = socketWindows.get(ip);
+  if (!bucket || now - bucket.start >= 60000) { bucket = { start: now, count: 0 }; socketWindows.set(ip, bucket); }
+  bucket.count += 1;
+  if (bucket.count > 12) return next(new Error("RATE_LIMITED"));
   next();
 });
 io.on("connection", socket => {
@@ -271,6 +278,10 @@ io.on("connection", socket => {
   socket.emit("connection_status", { status: tiktokState, username: process.env.TIKTOK_USERNAME || null, lastEventAt: tiktokLastEventAt, lastError: tiktokLastError, publicLiveEnabled });
   socket.on("simulate_event", payload => {
     if (!simulationEnabled) return;
+    const now = Date.now();
+    if (!socket.data.simulationWindow || now - socket.data.simulationWindow.start >= 60000) socket.data.simulationWindow = { start: now, count: 0 };
+    socket.data.simulationWindow.count += 1;
+    if (socket.data.simulationWindow.count > 10) return;
     const type = ["gift", "chat", "follow"].includes(payload?.type) ? payload.type : null;
     if (type) queueEvent(type, { text: normalizeText(payload?.text || "Evento de prueba", 300), nickname: "Prueba Android" });
   });
