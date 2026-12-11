@@ -1,21 +1,17 @@
 (() => {
-  const configuredUrl = document
-    .querySelector('meta[name="archivo33-backend-url"]')
-    ?.content.trim();
-  const localHosts = ["localhost", "127.0.0.1"];
-  const isLocal = localHosts.includes(window.location.hostname);
-  const sameOrigin = window.location.origin;
+  const configuredUrl = String(window.ARCHIVO33_BACKEND_URL || document
+    .querySelector('meta[name="archivo33-backend-url"]')?.content || "").trim();
+  const isLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
   const backendUrl = configuredUrl
-    ? (new URL(configuredUrl, sameOrigin).origin === sameOrigin
-        ? sameOrigin
-        : configuredUrl.replace(/\/$/, ""))
-    : (isLocal ? "http://localhost:3000" : sameOrigin);
+    ? configuredUrl.replace(/\/$/, "")
+    : (isLocal ? "http://localhost:3000" : "https://archivo-33-1.onrender.com");
 
   const statusEl = document.getElementById("status");
   const stateEl = document.getElementById("systemState");
   const queueEl = document.getElementById("queueCount");
   const logEl = document.getElementById("log");
   const overlay = document.getElementById("startOverlay");
+  const voiceSelect = document.getElementById("voiceSelect");
   let socket = null;
   let audioUnlocked = false;
   let voices = [];
@@ -31,24 +27,24 @@
   }
 
   function setBackendStatus(status) {
-    const labels = {
-      connecting: "CONECTANDO",
-      connected: "CONECTADO",
-      disconnected: "DESCONECTADO / SIMULACIÓN"
-    };
+    const labels = { connecting: "CONECTANDO", connected: "CONECTADO", disconnected: "DESCONECTADO" };
     const normalized = labels[status] ? status : "disconnected";
     statusEl.textContent = labels[normalized];
     statusEl.className = "status " + normalized;
-    const tiktokLabel = tiktokStatus === "connected"
-      ? "TikTok LIVE conectado"
-      : "TikTok LIVE en simulación";
     stateEl.textContent = normalized === "connected"
-      ? "BACKEND OK · " + tiktokLabel
+      ? "BACKEND OK · " + (tiktokStatus === "connected" ? "TIKTOK LIVE CONECTADO" : "TIKTOK LIVE EN SIMULACIÓN")
       : labels[normalized];
   }
 
   function loadVoices() {
     voices = window.speechSynthesis?.getVoices?.() || [];
+    if (!voiceSelect) return;
+    const selected = voiceSelect.value;
+    voiceSelect.replaceChildren(new Option("Voz española automática", "auto"));
+    voices.filter(voice => voice.lang?.toLowerCase().startsWith("es")).forEach((voice, index) => {
+      voiceSelect.add(new Option(voice.name + " (" + voice.lang + ")", String(index)));
+    });
+    if ([...voiceSelect.options].some(option => option.value === selected)) voiceSelect.value = selected;
   }
 
   if ("speechSynthesis" in window) {
@@ -57,8 +53,11 @@
   }
 
   function chooseVoice() {
-    const preferences = ["es-CL", "es-MX", "es-ES"];
-    for (const language of preferences) {
+    if (voiceSelect?.value !== "auto") {
+      const selected = voices[Number(voiceSelect.value)];
+      if (selected?.lang?.toLowerCase().startsWith("es")) return selected;
+    }
+    for (const language of ["es-CL", "es-MX", "es-ES"]) {
       const voice = voices.find(item => item.lang?.toLowerCase() === language.toLowerCase());
       if (voice) return voice;
     }
@@ -69,26 +68,9 @@
     socket?.emit("audio_finished");
   }
 
-  function speak(text) {
-    if (!audioUnlocked || !("speechSynthesis" in window)) {
-      addLog("Audio no habilitado. Pulsa ACTIVAR AUDIO para continuar.");
-      finishAudio();
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(String(text).slice(0, 220));
-    utterance.lang = "es-CL";
-    utterance.pitch = 0.85;
-    utterance.rate = 1.05;
-    const voice = chooseVoice();
-    if (voice) utterance.voice = voice;
-    utterance.onend = finishAudio;
-    utterance.onerror = finishAudio;
-    window.speechSynthesis.speak(utterance);
-  }
-
-  document.getElementById("startButton").addEventListener("click", () => {
+  function unlockAudio() {
     if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
       const unlock = new SpeechSynthesisUtterance("Audio de Archivo treinta y tres activado.");
       unlock.lang = "es-CL";
       unlock.volume = 0.01;
@@ -98,8 +80,29 @@
     }
     audioUnlocked = true;
     overlay.classList.add("hidden");
-    addLog("Audio habilitado. Voz: " + (chooseVoice()?.name || "voz predeterminada en español") + ".");
-  });
+    addLog("Audio desbloqueado. Voz: " + (chooseVoice()?.name || "español predeterminado") + ".");
+  }
+
+  document.getElementById("startButton").addEventListener("click", unlockAudio);
+  document.getElementById("audioUnlock").addEventListener("click", unlockAudio);
+
+  function speak(text) {
+    if (!audioUnlocked || !("speechSynthesis" in window)) {
+      addLog("Pulsa ACTIVAR AUDIO para escuchar las respuestas.");
+      finishAudio();
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(String(text).slice(0, 220));
+    const voice = chooseVoice();
+    utterance.lang = voice?.lang || "es-CL";
+    utterance.pitch = 0.85;
+    utterance.rate = 1.05;
+    if (voice) utterance.voice = voice;
+    utterance.onend = finishAudio;
+    utterance.onerror = finishAudio;
+    window.speechSynthesis.speak(utterance);
+  }
 
   function connect() {
     setBackendStatus("connecting");
@@ -108,14 +111,12 @@
       addLog("No se pudo cargar Socket.IO. Revisa la conexión a Internet.");
       return;
     }
-
     socket = window.io(backendUrl, {
       reconnection: true,
       reconnectionAttempts: Infinity,
       reconnectionDelay: 1500,
       timeout: 8000
     });
-
     socket.on("connect", () => {
       setBackendStatus("connected");
       addLog("Backend conectado: " + backendUrl);
@@ -133,11 +134,10 @@
       if (socket.connected) setBackendStatus("connected");
     });
     socket.on("queue_update", data => {
-      queueEl.textContent = data.length ?? 0;
+      queueEl.textContent = Array.isArray(data) ? data.length : (data?.length ?? 0);
     });
     socket.on("incoming_event", data => {
-      addLog((data.type || "evento").toUpperCase() + " · " +
-        (data.username || "Anónimo") + " · " + (data.text || ""));
+      addLog((data.type || "evento").toUpperCase() + " · " + (data.username || "Anónimo") + " · " + (data.text || ""));
     });
     socket.on("play_response", data => {
       addLog("ARCHIVO 33: " + data.text, "response");
