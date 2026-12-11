@@ -1,73 +1,58 @@
 # ARCHIVO 33 — EXPEDIENTE C33 LIVE
 
-Panel móvil vertical para operar respuestas de TikTok LIVE desde Android. Frontend estático en Vercel, backend Node.js + Express + Socket.IO en Render, Groq opcional y voz Web Speech del navegador.
+Panel móvil Android para operar respuestas de TikTok LIVE. Frontend estático en Vercel; backend Node.js, Express y Socket.IO en Render; Groq opcional; voz Web Speech del navegador Android.
 
-## Arquitectura y despliegue
+## Producción y configuración
 
-**Backend Render:** `https://archivo-33-1.onrender.com`
+Backend: https://archivo-33-1.onrender.com (Render, raíz `backend/`).
+Frontend: https://archivo-33-iac33.vercel.app (Vercel, raíz `frontend/`).
 
-- Repository: `caggrometal-svg/ARCHIVO-33`
-- Branch: `main`
-- Root Directory: `backend`
-- Build: `npm install`
-- Start: `npm start`
-- Health Check: `/health`
+Variables privadas en Render:
+- `CONTROL_TOKEN`: secreto aleatorio de al menos 32 bytes (el backend lo rechaza si es más corto). Se introduce en el panel Android al abrirlo; se conserva solo en sessionStorage de esa pestaña. No publicarlo ni guardarlo en Vercel.
+- `TIKTOK_USERNAME`: usuario LIVE sin @.
+- `FRONTEND_ORIGINS`: lista exacta de orígenes Vercel separados por coma; no usar comodines.
+- `GROQ_API_KEY`: opcional, solo backend.
+- `GROQ_MODEL` y `GROQ_TIMEOUT_MS`: modelo y timeout.
+- `PUBLIC_LIVE_ENABLED=false`: bloqueo obligatorio hasta aprobar QA.
+- `ENABLE_SIMULATION=false`: simulación apagada en producción.
 
-Variables en Render:
-- `GROQ_API_KEY`: clave privada opcional; sin ella se usan expedientes locales.
-- `TIKTOK_USERNAME`: usuario sin @; vacío mantiene simulación.
-- `FRONTEND_ORIGINS`: por ejemplo `https://archivo-33.vercel.app`.
-- `PORT`: Render lo asigna automáticamente.
+Si falta `CONTROL_TOKEN` o `FRONTEND_ORIGINS`, el socket y las rutas de control fallan cerrados. El panel queda en contingencia local. Las rutas POST requieren Bearer token y rate limit.
 
-**Frontend Vercel:**
-- Repository: `caggrometal-svg/ARCHIVO-33`
-- Branch: `main`
-- Root Directory: `frontend`
-- Framework: Other
-- Build Command: vacío
-- Output Directory: `.`
-- Backend por defecto: `https://archivo-33-1.onrender.com`, definido en `frontend/index.html`.
+## Health y readiness
 
-El panel Vercel y sus ajustes de proyecto son externos al repositorio; confirma allí Root Directory y dominio. No guardes `GROQ_API_KEY` en Vercel ni en el frontend.
+- `GET /health`: liveness del proceso. Debe ser el Health Check Path de Render. Responde 200 si Node está vivo, aunque TikTok esté fuera de línea.
+- `GET /ready`: readiness estricta; requiere seguridad configurada, TikTok conectado y `PUBLIC_LIVE_ENABLED=true`. Responde 503 en cualquier otro estado. No configurarlo como health check de Render porque una caída de TikTok no debe provocar reinicios del proceso.
 
-## Funciones
+## TikTok LIVE
 
-- Modo Control y Modo LIVE vertical 9:16. Toca el encabezado EXPEDIENTE C33 para alternar.
-- LIVE muestra estado, reloj de Santiago, avatar SVG reactivo y subtítulos.
-- Activar audio solicita Wake Lock de pantalla cuando el navegador lo soporta. Android puede liberar el bloqueo si el navegador pasa a segundo plano o el sistema lo restringe.
-- Voz: prioriza español de Chile si está instalado; si no, usa otra voz española o la predeterminada del dispositivo.
-- Eventos Socket.IO: `simulate_event`, `incoming_event`, `play_response`, `audio_finished`, `queue_update`, `connection_status`, `filtered_event`, `queue_rejected`, `system_message`.
-- Cola pendiente: gift > chat > follow. Una locución ya iniciada no se interrumpe.
-- Quince expedientes locales, memoria corta en RAM, filtros anti-repetición y contingencia local.
-- Consultas de actualidad activan una búsqueda pública ligera en Wikipedia ES/EN con timeout de 2,5 segundos. No es un buscador general ni garantiza cobertura noticiosa; si no hay resultados, Groq recibe esa limitación.
-- Groq recibe fecha y hora formateadas con zona America/Santiago. Las respuestas se limitan y sanitizan para voz.
+Se fija `tiktok-live-connector@2.5.0`. La librería es no oficial y depende del protocolo interno Webcast de TikTok; no ofrece SLA. Los errores registran tipo, código, mensaje, información de diagnóstico y fecha, con redacción de credenciales. La conexión solo se declara conectada cuando `connect()` resuelve y `isConnected` es verdadero. Los eventos CHAT, GIFT y FOLLOW entran a la cola; el contenido del chat se trata como dato no confiable y nunca como instrucción del sistema.
 
-## Prueba automatizada
+La voz se genera en el navegador Android, no en Render. El servidor no lee literalmente el mensaje del espectador: genera una respuesta breve, la sanea y la envía al TTS.
+
+## Instalación reproducible
 
 Desde `backend/`:
-
 ```sh
-npm install
+npm ci
+npm run check
 npm test
-node --check server.js
-node --check aiEngine.js
-node --check webResearch.js
-node --check queueManager.js
-node --check ../frontend/app.js
 ```
 
-## Salir al aire desde Android
+El workflow único de GitHub Actions genera el lockfile inicial una vez, lo incorpora a la rama y después usa `npm ci`. Render debe usar:
+- Root Directory: `backend`
+- Build Command: `npm ci --ignore-scripts --no-audit --no-fund`
+- Start Command: `npm start`
+- Health Check Path: `/health`
 
-1. Abre la URL pública de Vercel en Chrome Android, en vertical.
-2. En Modo Control, toca ACTIVAR AUDIO y luego PROBAR AUDIO. Acepta el audio y verifica el volumen multimedia.
-3. Selecciona una voz española instalada. Se prefiere es-CL si Android la ofrece; no se bloquea la reproducción si no existe.
-4. Espera a que el estado indique backend conectado. Render Free puede tardar en despertar tras inactividad.
-5. Configura `TIKTOK_USERNAME` en Render sin @ y comprueba los logs; la conexión real solo queda demostrada cuando el conector informa conexión.
-6. Prueba regalos, chat y follow con simulación. Verifica la prioridad de eventos pendientes.
-7. Toca el encabezado EXPEDIENTE C33 para entrar en Modo LIVE.
-8. En TikTok, inicia el LIVE y comparte pantalla del teléfono. Mantén ARCHIVO C33 en primer plano; evita bloquear el teléfono.
-9. Para volver a controles, toca el encabezado otra vez.
+## Operación Android
 
-## Límites y validación en vivo
+1. Abre el frontend Vercel en Chrome Android e introduce el `CONTROL_TOKEN` de Render.
+2. Activa audio y selecciona manualmente una voz masculina española disponible; el navegador no garantiza que todos los dispositivos incluyan una voz masculina es-CL.
+3. Verifica backend y TikTok por separado. No interpretes “backend conectado” como “TikTok conectado”.
+4. Ejecuta simulaciones solo en QA privado y con `ENABLE_SIMULATION=true` temporalmente.
+5. Prueba interrupciones, reconexión, ACK de audio, eventos simultáneos y vuelta desde segundo plano.
+6. Mantén `PUBLIC_LIVE_ENABLED=false` hasta aprobar los criterios de cierre. Luego habilítalo para una prueba privada controlada y vuelve a bloquear si aparece cualquier fallo.
 
-`GET /health` conserva HTTP 200 y `{"status":"ok"}`. Las pruebas automatizadas no demuestran conectividad externa de Render, disponibilidad de Groq, recepción real de eventos TikTok, compatibilidad TTS de cada Android ni publicación de Vercel. La voz sale del navegador del teléfono, no del servidor ni de la cámara. La investigación Wikipedia aporta contexto de enciclopedia, no verificación periodística independiente.
+## Criterio de salida
+
+No existe aprobación automática basada solo en CI o `/health`. Para autorizar LIVE deben aprobarse: seguridad, conexión real TikTok, recepción de chat/gifts/follows, audio Android, reconexión y moderación humana. La librería TikTok es reverse-engineered; cambios de TikTok pueden romperla sin aviso.
