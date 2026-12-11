@@ -11,7 +11,10 @@ import { AIEngine, sanitizeSpeech } from "./aiEngine.js";
 const app = express();
 const server = http.createServer(app);
 const port = Number(process.env.PORT || 3000);
-const allowedOrigins = (process.env.FRONTEND_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
+const allowedOrigins = (process.env.FRONTEND_ORIGINS || "").split(",").map(x => x.trim()).filter(value => {
+  try { const parsed = new URL(value); return parsed.protocol === "https:" && parsed.origin === value; }
+  catch { return false; }
+});
 const controlToken = String(process.env.CONTROL_TOKEN || "");
 const simulationEnabled = process.env.ENABLE_SIMULATION === "true";
 const publicLiveEnabled = process.env.PUBLIC_LIVE_ENABLED === "true";
@@ -241,7 +244,9 @@ app.get("/ready", (_req, res) => {
   });
 });
 app.post("/api/responder", rateLimit({ limit: 6, windowMs: 60000 }), requireControl, async (req, res) => {
-  const query = normalizeText(req.body?.query ?? req.body?.text ?? "");
+  const rawQuery = req.body?.query ?? req.body?.text;
+  if (typeof rawQuery !== "string") return res.status(400).json({ status: "error", message: "query debe ser texto." });
+  const query = normalizeText(rawQuery);
   if (!query) return res.status(400).json({ status: "error", message: "Falta el campo query." });
   if (query.length > 800) return res.status(413).json({ status: "error", message: "La consulta supera 800 caracteres." });
   if (moderateChat(query)) return res.status(422).json({ status: "rejected", message: "La consulta no puede enviarse a locución." });
@@ -271,6 +276,7 @@ io.use((socket, next) => {
   if (!bucket || now - bucket.start >= 60000) { bucket = { start: now, count: 0 }; socketWindows.set(ip, bucket); }
   bucket.count += 1;
   if (bucket.count > 12) return next(new Error("RATE_LIMITED"));
+  if (socketWindows.size > 5000) for (const [key, value] of socketWindows) if (now - value.start > 120000) socketWindows.delete(key);
   next();
 });
 io.on("connection", socket => {
