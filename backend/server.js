@@ -94,7 +94,10 @@ function rejectChatSpam(text, username = "Anónimo") {
 
 function queueEvent(type, data = {}) {
   try {
-    const text = String(data.comment || data.text || "").slice(0, 1200);
+    const eventText = data.comment || data.text || data.giftName ||
+      data.gift?.name || data.giftDetails?.giftName ||
+      (type === "follow" ? "Nuevo seguidor" : type === "gift" ? "Regalo recibido" : "");
+    const text = String(eventText).slice(0, 1200);
     const username = data.user?.nickname || data.nickname || data.user?.uniqueId ||
       data.uniqueId || data.username || "Anónimo";
     if (type === "chat") {
@@ -196,6 +199,7 @@ app.post("/simulate", (req, res) => {
 });
 
 io.on("connection", socket => {
+  queue.setAudioClient(socket.id);
   socket.emit("connection_status", {
     status: tiktokState,
     username: process.env.TIKTOK_USERNAME || null
@@ -205,7 +209,8 @@ io.on("connection", socket => {
     if (!safeType) return;
     queueEvent(safeType, { text: String(text || "Evento de prueba").slice(0, 300), nickname: "Prueba Android" });
   });
-  socket.on("audio_finished", () => io.emit("audio_finished"));
+  socket.on("audio_finished", () => queue.acknowledgeAudio(socket.id));
+  socket.on("disconnect", () => queue.clearAudioClient(socket.id));
 });
 
 const port = Number(process.env.PORT || 3000);
