@@ -32,7 +32,7 @@ async function searchWikipedia(endpoint, query, signal) {
   return Object.values(payload?.query?.pages || {})
     .filter(page => page?.title && page?.extract)
     .slice(0, 3)
-    .map(page => ({ title: page.title, extract: String(page.extract).slice(0, 420), url: "https://" + (endpoint.includes("/es.") ? "es" : "en") + ".wikipedia.org/wiki/" + encodeURIComponent(page.title.replace(/ /g, "_")) }));
+    .map(page => ({ title: page.title, extract: String(page.extract).slice(0, 420), url: "https://" + (endpoint.includes("es.wikipedia.org") ? "es" : "en") + ".wikipedia.org/wiki/" + encodeURIComponent(page.title.replace(/ /g, "_")) }));
 }
 
 export async function researchPublicSources(question, timeoutMs = 2500) {
