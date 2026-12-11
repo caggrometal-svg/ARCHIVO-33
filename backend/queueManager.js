@@ -14,6 +14,9 @@ export class QueueManager {
   }
 
   setAudioClient(socketId) {
+    if (this.audioClientId && this.audioClientId !== socketId && this.audioWaiter) {
+      this.audioWaiter.finish();
+    }
     this.audioClientId = socketId;
   }
 
