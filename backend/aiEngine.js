@@ -1,4 +1,4 @@
-import Groq from "@groq/sdk";
+import Groq from "groq-sdk";
 
 const CASES = [
   "EXPEDIENTE 001: El incidente de Tunguska sigue planteando preguntas sobre la naturaleza de la explosión. La hipótesis científica principal es un objeto cósmico que estalló en la atmósfera.",
