@@ -54,7 +54,7 @@ function emitStatus() {
 
 function queueEvent(type, data = {}) {
   const text = String(data.comment || data.text || "").slice(0, 1200);
-  queue.enqueue({
+  return queue.enqueue({
     type,
     text,
     username: data.nickname || data.uniqueId || data.username || "Anónimo",
