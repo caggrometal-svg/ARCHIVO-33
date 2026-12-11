@@ -1,7 +1,8 @@
 export class QueueManager {
-  constructor(io, { maxSize = 15 } = {}) {
+  constructor(io, { maxSize = 15, audioTimeoutMs = 18000 } = {}) {
     this.io = io;
     this.maxSize = maxSize;
+    this.audioTimeoutMs = audioTimeoutMs;
     this.items = [];
     this.busy = false;
   }
@@ -15,39 +16,74 @@ export class QueueManager {
   }
 
   enqueue(item) {
-    const entry = { ...item, priority: this.priority(item.type, item.text), createdAt: Date.now() };
+    const entry = {
+      ...item,
+      priority: this.priority(item.type, item.text),
+      createdAt: Date.now()
+    };
+
     if (this.items.length >= this.maxSize) {
-      const lowest = this.items.reduce((min, current, index, arr) => current.priority < arr[min].priority ? index : min, 0);
-      if (this.items[lowest].priority >= entry.priority) return false;
-      this.items.splice(lowest, 1);
+      const lowestIndex = this.items.reduce(
+        (lowest, current, index, items) =>
+          current.priority < items[lowest].priority ? index : lowest,
+        0
+      );
+      if (this.items[lowestIndex].priority >= entry.priority) return false;
+      this.items.splice(lowestIndex, 1);
     }
+
     this.items.push(entry);
     this.items.sort((a, b) => b.priority - a.priority || a.createdAt - b.createdAt);
-    this.io.emit("queue_update", { length: this.items.length });
-    this.process();
+    this.emitQueueSize();
+    void this.process();
     return true;
   }
 
-  async process() {
-    if (this.busy || !this.items.length) return;
-    this.busy = true;
-    const item = this.items.shift();
+  emitQueueSize() {
     this.io.emit("queue_update", { length: this.items.length });
-    this.io.emit("incoming_event", item);
+  }
+
+  waitForAudio() {
+    return new Promise(resolve => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        this.io.off("audio_finished", finish);
+        resolve();
+      };
+      const timeout = setTimeout(finish, this.audioTimeoutMs);
+      this.io.once("audio_finished", finish);
+    });
+  }
+
+  async process() {
+    if (this.busy || this.items.length === 0) return;
+    this.busy = true;
+
+    const item = this.items.shift();
+    this.emitQueueSize();
+    this.io.emit("incoming_event", {
+      type: item.type,
+      text: item.text,
+      username: item.username || "Anónimo"
+    });
+
     try {
       const response = await item.respond();
-      this.io.emit("play_response", { text: response, type: item.type, username: item.username || "Anónimo" });
-      await new Promise(resolve => {
-        const timeout = setTimeout(resolve, 18000);
-        const done = () => { clearTimeout(timeout); resolve(); };
-        this.io.once("audio_finished", done);
+      this.io.emit("play_response", {
+        text: String(response || "Expediente abierto. No hay una conclusión verificada."),
+        type: item.type,
+        username: item.username || "Anónimo"
       });
+      await this.waitForAudio();
     } catch (error) {
-      console.error("[queue]", error.message);
-      this.io.emit("system_message", "No se pudo procesar el evento.");
+      console.error("[queue] Error procesando evento:", error?.message || error);
+      this.io.emit("system_message", "Evento registrado. La respuesta automática no estuvo disponible.");
     } finally {
       this.busy = false;
-      setTimeout(() => this.process(), 250);
+      setTimeout(() => void this.process(), 200);
     }
   }
 }
