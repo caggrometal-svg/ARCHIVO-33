@@ -112,17 +112,12 @@
 
   function unlockAudio() {
     if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-      const unlock = new SpeechSynthesisUtterance("Audio de Archivo treinta y tres activado.");
-      unlock.lang = "es-CL";
-      unlock.volume = 0.01;
-      window.speechSynthesis.speak(unlock);
-      window.speechSynthesis.cancel();
+      window.speechSynthesis.resume();
       loadVoices();
     }
     audioUnlocked = true;
     overlay.classList.add("hidden");
-    addLog("Audio desbloqueado. Voz: " + (chooseVoice()?.name || "español predeterminado") + ".");
+    addLog("Audio habilitado. Voz: " + (chooseVoice()?.name || "español predeterminado") + ".");
   }
 
   document.getElementById("startButton").addEventListener("click", unlockAudio);
@@ -134,15 +129,20 @@
       if (notifyServer) finishAudio();
       return;
     }
-    window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(String(text).slice(0, 220));
     const voice = chooseVoice();
+    let completed = false;
+    const complete = () => {
+      if (completed) return;
+      completed = true;
+      if (notifyServer) finishAudio();
+    };
     utterance.lang = voice?.lang || "es-CL";
     utterance.pitch = 0.85;
     utterance.rate = 1.05;
     if (voice) utterance.voice = voice;
-    utterance.onend = () => { if (notifyServer) finishAudio(); };
-    utterance.onerror = () => { if (notifyServer) finishAudio(); };
+    utterance.onend = complete;
+    utterance.onerror = complete;
     window.speechSynthesis.speak(utterance);
   }
 
