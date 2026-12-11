@@ -45,7 +45,8 @@ export class AIEngine {
     this.historyLimit = historyLimit;
     this.history = [];
     this.lastCaseIndex = -1;
-    this.lastFallbackIndex = -1;\n    this.groqBlockedUntil = 0;
+    this.lastFallbackIndex = -1;
+    this.groqBlockedUntil = 0;
   }
 
   remember(entry) {
