@@ -1,5 +1,5 @@
 import { buscarExpedientes, compararExpedientes } from "./buscador_expedientes.js";
-const MAX_CHARS = 320;
+const MAX_CHARS = 220;
 export function sanitizeSpeech(value = "") {
   return String(value).normalize("NFKC").replace(/[\u0000-\u001F\u007F-\u009F]/g," ")
     .replace(/[\u{1F000}-\u{1FAFF}\u{2000}-\u{2BFF}]/gu,"")
@@ -39,8 +39,8 @@ export class AIEngine {
   }
   async answer({text="",type="chat",username="Anónimo"}={}) {
     const query=String(text).trim().slice(0,1200);
-    if(type==="follow")return "Nuevo seguidor registrado. Bienvenido al Expediente C33.";
-    if(type==="gift")return "Regalo recibido y registrado. Gracias por apoyar la investigación.";
+    if(type==="follow")return "Expediente 33: nuevo seguidor registrado. Bienvenido.";
+    if(type==="gift")return "Expediente 33: regalo recibido y registrado. Gracias por apoyar la investigación.";
     if(!query)return "Escribe una consulta para abrir el expediente.";
     const comparison=compararExpedientes(query), found=comparison.length?comparison:buscarExpedientes(query,3);
     const context=found.length?found.map(summarize).join("\n"):localAnswer(query);
