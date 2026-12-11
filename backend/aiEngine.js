@@ -36,7 +36,7 @@ function localAnswer(query) {
   const comparison = compararExpedientes(query);
   if (comparison.length > 1) {
     return "Comparación. " + comparison.slice(0, 2).map(item =>
-      item.titulo + ": evidencia " + (item.evidencia || "no detallada") + ". Estado " + (item.estado || "no evaluado") + ". Hipótesis " + (item.especulacion || item.hipotesis || "no documentada")
+      item.titulo + ": evidencia " + (item.evidencia || "no detallada") + ". Hipótesis " + (item.hipotesis || "no documentada") + ". Especulación " + (item.especulacion || "no documentada") + ". Estado " + (item.estado || "no evaluado") + ". Fuente " + (typeof item.fuentes === "string" ? item.fuentes : "no especificada")
     ).join(" ");
   }
   const found = comparison.length ? comparison : buscarExpedientes(query, 3);
