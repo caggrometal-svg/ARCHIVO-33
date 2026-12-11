@@ -40,12 +40,12 @@ export function sanitizeSpeech(value = "") {
 
 export class AIEngine {
   constructor({ historyLimit = 12 } = {}) {
-    this.client = process.env.GROQ_API_KEY ? new Groq({ apiKey: process.env.GROQ_API_KEY }) : null;
+    this.client = process.env.GROQ_API_KEY ? new Groq({ apiKey: process.env.GROQ_API_KEY, timeout: 12000, maxRetries: 0 }) : null;
     this.model = "llama-3.3-70b-versatile";
     this.historyLimit = historyLimit;
     this.history = [];
     this.lastCaseIndex = -1;
-    this.lastFallbackIndex = -1;
+    this.lastFallbackIndex = -1;\n    this.groqBlockedUntil = 0;
   }
 
   remember(entry) {
@@ -55,8 +55,9 @@ export class AIEngine {
 
   recentContext() {
     return this.history.slice(-5).map(item =>
-      item.type + ": " + String(item.text || item.response || "").slice(0, 100)
-    ).join("\n");
+      item.type + " | mensaje: " + String(item.text || "").slice(0, 90) +
+      " | respuesta: " + String(item.response || "").slice(0, 110)
+    ).join("\\n");
   }
 
   nextIndex(length, previous) {
@@ -87,7 +88,7 @@ export class AIEngine {
     if (type === "follow" || type === "gift") {
       return this.expediente({ type, username, text: cleanText });
     }
-    if (!cleanText || !this.client) {
+    if (!cleanText || !this.client || Date.now() < this.groqBlockedUntil) {
       return this.fallback({ type, username, text: cleanText });
     }
 
@@ -115,9 +116,10 @@ export class AIEngine {
       const status = error?.status || error?.statusCode;
       const message = error?.message || "error desconocido";
       if (status === 429 || /rate.?limit|quota|billing|insufficient_quota/i.test(message)) {
-        console.warn("[groq] Cuota o límite alcanzado; usando respuesta local.");
+        this.groqBlockedUntil = Date.now() + 60_000;
+        console.warn("[groq] Cuota o límite alcanzado; se pausa Groq durante 60 segundos.");
       } else {
-        console.warn("[groq] Error de generación; usando respuesta local:", message);
+        console.warn("[groq] Error de generación; usando respuesta local:", String(message).slice(0, 180));
       }
       return this.fallback({ type, username, text: cleanText });
     }
