@@ -1,21 +1,27 @@
 import Groq from "groq-sdk";
 
 const CASES = [
-  "EXPEDIENTE 001: El incidente de Tunguska sigue planteando preguntas sobre la naturaleza de la explosión. La hipótesis científica principal es un objeto cósmico que estalló en la atmósfera.",
-  "EXPEDIENTE 002: Las señales Wow! fueron una detección de radio inusual en 1977. Nunca se confirmó un origen extraterrestre.",
-  "EXPEDIENTE 003: El manuscrito Voynich contiene una escritura aún no descifrada. Su origen y propósito siguen en debate.",
-  "EXPEDIENTE 004: Las luces de Hessdalen son observaciones luminosas recurrentes. Existen mediciones, pero no una explicación única.",
-  "EXPEDIENTE 005: El caso del paso Dyatlov generó numerosas teorías. Las investigaciones recientes favorecen una combinación de factores naturales.",
-  "EXPEDIENTE 006: La señal BLC1 parecía prometedora, pero el análisis apuntó a interferencia terrestre.",
-  "EXPEDIENTE 007: Las estructuras de Göbekli Tepe cambiaron ideas sobre las sociedades prehistóricas. Su interpretación continúa evolucionando.",
-  "EXPEDIENTE 008: Los sonidos de baja frecuencia pueden generar sensaciones extrañas. Identificar su fuente requiere mediciones acústicas.",
-  "EXPEDIENTE 009: Los mapas antiguos a veces muestran costas y tierras con gran precisión, pero sus interpretaciones populares suelen exagerarse.",
-  "EXPEDIENTE 010: Los avistamientos UAP son reportes de fenómenos no identificados; esa etiqueta no demuestra un origen no humano.",
-  "EXPEDIENTE 011: Las cámaras de Hessdalen registraron fenómenos luminosos. La evidencia instrumental es más útil que los relatos aislados.",
-  "EXPEDIENTE 012: Las líneas de Nazca son geoglifos reales. Su función se estudia desde la arqueología y la historia cultural.",
-  "EXPEDIENTE 013: Los pulsos rápidos de radio llegan desde galaxias lejanas. Algunos se asocian a magnetares, aunque no todos están resueltos.",
-  "EXPEDIENTE 014: La Antártida alberga lagos subglaciales y ecosistemas extremos. Los hallazgos reales son extraordinarios sin necesidad de añadir rumores.",
-  "EXPEDIENTE 015: Los archivos desclasificados documentan programas y operaciones reales; cada documento debe evaluarse por fecha, contexto y autenticidad."
+  "Expediente 001. Tunguska dejó evidencia de una explosión aérea en 1908. La explicación más respaldada es un objeto cósmico que estalló en la atmósfera.",
+  "Expediente 002. La señal Wow fue una detección de radio inusual en 1977. Su origen nunca se confirmó como extraterrestre.",
+  "Expediente 003. El manuscrito Voynich conserva una escritura sin descifrar. Su autoría y propósito siguen abiertos a investigación.",
+  "Expediente 004. Las luces de Hessdalen han sido observadas y medidas. No existe una explicación única aceptada para todos los casos.",
+  "Expediente 005. El paso Dyatlov generó numerosas teorías. Las investigaciones recientes consideran plausibles factores naturales combinados.",
+  "Expediente 006. La señal BLC1 pareció prometedora, pero el análisis científico apuntó a interferencia terrestre.",
+  "Expediente 007. Gobekli Tepe modificó ideas sobre sociedades prehistóricas. Su función se estudia con evidencia arqueológica.",
+  "Expediente 008. Los sonidos de baja frecuencia pueden causar sensaciones extrañas. Identificar su fuente requiere mediciones.",
+  "Expediente 009. Los mapas antiguos deben analizarse en su contexto histórico. Una semejanza visual no demuestra tecnología perdida.",
+  "Expediente 010. UAP significa fenómeno anómalo no identificado. La etiqueta describe una falta de identificación, no un origen.",
+  "Expediente 011. Las luces de Hessdalen cuentan con registros instrumentales. Los datos medidos valen más que una interpretación viral.",
+  "Expediente 012. Las líneas de Nazca son geoglifos reales. Su función se investiga desde la arqueología y la historia cultural.",
+  "Expediente 013. Los estallidos rápidos de radio llegan desde galaxias lejanas. Algunos se asocian a magnetares, pero no todos están resueltos.",
+  "Expediente 014. La Antártida alberga lagos bajo el hielo. Los hallazgos científicos son extraordinarios sin añadir rumores.",
+  "Expediente 015. Los archivos desclasificados documentan operaciones reales. Cada documento exige fecha, contexto y autenticación."
+];
+
+const FALLBACKS = [
+  "La cuota de análisis está limitada. El expediente sigue abierto: una anomalía merece pruebas, no conclusiones apresuradas.",
+  "La conexión de inteligencia no respondió. Contrasta el registro original antes de aceptar cualquier explicación.",
+  "El análisis automático está temporalmente fuera de servicio. Se conserva la pregunta; la hipótesis todavía no es un hecho."
 ];
 
 export function sanitizeSpeech(value = "") {
@@ -23,8 +29,8 @@ export function sanitizeSpeech(value = "") {
     .normalize("NFKC")
     .replace(/[\u0000-\u001F\u007F-\u009F]/g, " ")
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "")
-    .replace(/[<>{}\[\]_*~`|\\]/g, "")
     .replace(/https?:\/\/\S+/gi, "enlace")
+    .replace(/[<>{}\[\]_*~`|\\]/g, "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 220);
@@ -32,30 +38,52 @@ export function sanitizeSpeech(value = "") {
 
 export class AIEngine {
   constructor() {
-    this.client = process.env.GROQ_API_KEY ? new Groq({ apiKey: process.env.GROQ_API_KEY }) : null;
+    this.client = process.env.GROQ_API_KEY
+      ? new Groq({ apiKey: process.env.GROQ_API_KEY })
+      : null;
+    this.model = "llama-3.3-70b-versatile";
   }
 
   randomCase() {
     return CASES[Math.floor(Math.random() * CASES.length)];
   }
 
-  async answer({ text = "", type = "chat" }) {
-    if (type === "follow" || type === "gift") return sanitizeSpeech(this.randomCase());
-    if (!this.client) return sanitizeSpeech("Expediente abierto. La conexión de inteligencia artificial no está configurada; revisemos primero los hechos verificables.");
+  fallback() {
+    return FALLBACKS[Math.floor(Math.random() * FALLBACKS.length)];
+  }
+
+  async answer({ text = "", type = "chat" } = {}) {
+    if (type === "follow" || type === "gift") {
+      return sanitizeSpeech(this.randomCase());
+    }
+    if (!this.client) {
+      return sanitizeSpeech("Expediente abierto. Groq no está configurado; revisemos primero los hechos verificables.");
+    }
+
     try {
       const completion = await this.client.chat.completions.create({
-        model: "llama-3.3-70b-versatile",
+        model: this.model,
         temperature: 0.65,
         max_tokens: 100,
         messages: [
-          { role: "system", content: "Eres ARCHIVO 33, una voz de investigación sobre misterios y anomalías. Responde en español, en 2 o 3 frases breves y máximo 220 caracteres. Tono enigmático pero analítico. Separa hechos de hipótesis. No presentes rumores como hechos ni inventes fuentes." },
+          {
+            role: "system",
+            content: "Eres ARCHIVO 33, una voz de investigación sobre misterios y anomalías. Responde en español, en dos o tres frases breves y máximo 220 caracteres. Tono enigmático y analítico. Separa hechos de hipótesis. No presentes rumores como hechos ni inventes fuentes. Sin emojis."
+          },
           { role: "user", content: String(text).slice(0, 1200) }
         ]
       });
-      return sanitizeSpeech(completion.choices?.[0]?.message?.content || "Expediente sin conclusión. Faltan datos verificables.");
+      const answer = completion.choices?.[0]?.message?.content;
+      return sanitizeSpeech(answer || this.fallback());
     } catch (error) {
-      console.error("[groq]", error.message);
-      return sanitizeSpeech("La síntesis no está disponible. El expediente queda abierto hasta verificar más datos.");
+      const status = error?.status || error?.statusCode;
+      const message = error?.message || "error desconocido";
+      if (status === 429 || /rate.?limit|quota|billing|insufficient_quota/i.test(message)) {
+        console.warn("[groq] Límite de cuota o velocidad alcanzado; usando respuesta local.");
+      } else {
+        console.error("[groq] Falló la generación; usando respuesta local:", message);
+      }
+      return sanitizeSpeech(this.fallback());
     }
   }
 }
