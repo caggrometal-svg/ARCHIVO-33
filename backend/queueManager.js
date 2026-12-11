@@ -5,24 +5,33 @@ export class QueueManager {
     this.audioTimeoutMs = audioTimeoutMs;
     this.items = [];
     this.busy = false;
-    this.lastAudioFinishedAt = 0;
+    this.audioClientId = null;
+    this.audioWaiter = null;
   }
 
-  // Orden estable solicitado: gift -> chat -> follow.
   priority(type) {
-    if (type === "gift") return 3;
-    if (type === "chat") return 2;
-    if (type === "follow") return 1;
-    return 0;
+    return type === "gift" ? 3 : type === "chat" ? 2 : type === "follow" ? 1 : 0;
+  }
+
+  setAudioClient(socketId) {
+    this.audioClientId = socketId;
+  }
+
+  clearAudioClient(socketId) {
+    if (this.audioClientId !== socketId) return;
+    this.audioClientId = null;
+    if (this.audioWaiter) this.audioWaiter.finish();
+  }
+
+  acknowledgeAudio(socketId) {
+    if (!this.audioWaiter || this.audioWaiter.socketId !== socketId) return false;
+    this.audioWaiter.finish();
+    return true;
   }
 
   enqueue(item) {
     if (!item || typeof item.respond !== "function") return false;
-    const entry = {
-      ...item,
-      priority: this.priority(item.type),
-      createdAt: Date.now()
-    };
+    const entry = { ...item, priority: this.priority(item.type), createdAt: Date.now() };
 
     if (this.items.length >= this.maxSize) {
       const lowestIndex = this.items.reduce(
@@ -38,28 +47,32 @@ export class QueueManager {
     }
 
     this.items.push(entry);
-    this.items.sort((a, b) => b.priority - a.priority || a.createdAt - b.createdAt);
+    this.sortQueue();
     this.emitQueueSize();
     void this.process();
     return true;
+  }
+
+  sortQueue() {
+    this.items.sort((a, b) => b.priority - a.priority || a.createdAt - b.createdAt);
   }
 
   emitQueueSize() {
     this.io.emit("queue_update", { length: this.items.length, processing: this.busy });
   }
 
-  waitForAudio() {
+  waitForAudio(socketId) {
     return new Promise(resolve => {
       let settled = false;
+      const timeout = setTimeout(finish, this.audioTimeoutMs);
       const finish = () => {
         if (settled) return;
         settled = true;
         clearTimeout(timeout);
-        this.io.off("audio_finished", finish);
+        if (this.audioWaiter?.finish === finish) this.audioWaiter = null;
         resolve();
       };
-      const timeout = setTimeout(finish, this.audioTimeoutMs);
-      this.io.once("audio_finished", finish);
+      this.audioWaiter = { socketId, finish };
     });
   }
 
@@ -69,30 +82,45 @@ export class QueueManager {
 
     const item = this.items.shift();
     this.emitQueueSize();
-    this.io.emit("incoming_event", {
-      type: item.type,
-      text: item.text,
-      username: item.username || "Anónimo"
-    });
 
     try {
-      const response = await item.respond();
-      // Registrar el listener antes de emitir para no perder una confirmación rápida.
-      const audioConfirmation = this.waitForAudio();
-      this.io.emit("play_response", {
+      this.io.emit("incoming_event", {
+        type: item.type,
+        text: item.text,
+        username: item.username || "Anónimo"
+      });
+
+      const response = item.preparedResponse ?? await item.respond();
+
+      // Si llegó un regalo mientras se generaba una respuesta de menor prioridad,
+      // se conserva la respuesta y se vuelve a ordenar antes de iniciar la locución.
+      if (this.items.some(pending => pending.priority > item.priority)) {
+        item.preparedResponse = response;
+        this.items.push(item);
+        this.sortQueue();
+        return;
+      }
+
+      const clientId = this.audioClientId;
+      if (!clientId) {
+        this.io.emit("system_message", "Respuesta lista; no hay navegador conectado para reproducir audio.");
+        return;
+      }
+
+      const confirmation = this.waitForAudio(clientId);
+      this.io.to(clientId).emit("play_response", {
         text: String(response || "Expediente abierto. No hay una conclusión verificada."),
         type: item.type,
         username: item.username || "Anónimo"
       });
-      // No se procesa el siguiente evento hasta recibir audio_finished o agotar timeout.
-      await audioConfirmation;
+      await confirmation;
     } catch (error) {
       console.error("[queue] Error procesando evento:", error?.message || error);
       this.io.emit("system_message", "Evento registrado. La respuesta automática no estuvo disponible.");
     } finally {
       this.busy = false;
       this.emitQueueSize();
-      setTimeout(() => void this.process(), 150);
+      if (this.items.length) queueMicrotask(() => void this.process());
     }
   }
 }
