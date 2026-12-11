@@ -57,7 +57,7 @@ export class AIEngine {
     return this.history.slice(-5).map(item =>
       item.type + " | mensaje: " + String(item.text || "").slice(0, 90) +
       " | respuesta: " + String(item.response || "").slice(0, 110)
-    ).join("\\n");
+    ).join("\n");
   }
 
   nextIndex(length, previous) {
