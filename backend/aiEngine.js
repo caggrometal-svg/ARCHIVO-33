@@ -13,7 +13,7 @@ function localAnswer(query) {
   const comparison = compararExpedientes(query);
   const found = comparison.length ? comparison : buscarExpedientes(query,3);
   if (!found.length) return "No encontré ese tema en la base local. No voy a inventar una respuesta: indica un nombre, lugar o documento más concreto.";
-  if (found.length > 1) return "Comparación: " + found.slice(0,2).map(x=>x.titulo + ": " + x.estado).join(" ");
+  if (comparison.length > 1) return "Comparación: " + comparison.slice(0,2).map(x=>x.titulo + ": " + x.estado).join(" ");
   return summarize(found[0]);
 }
 export class AIEngine {
