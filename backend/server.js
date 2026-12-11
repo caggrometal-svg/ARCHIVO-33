@@ -229,7 +229,7 @@ async function connectTikTok() {
     if (current === activeGeneration) scheduleReconnect("connect_failed", error, current);
   } finally {
     clearTimeout(timeoutId);
-    connecting = false;
+    if (current === activeGeneration) connecting = false;
   }
 }
 
