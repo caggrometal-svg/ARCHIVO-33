@@ -58,7 +58,7 @@ async function connectTikTok() {
     tiktokConnection = new TikTokLiveConnection(username);
     tiktokConnection.on(WebcastEvent.CHAT, data => queueEvent("chat", data));
     tiktokConnection.on(WebcastEvent.GIFT, data => queueEvent("gift", data));
-    tiktokConnection.on(WebcastEvent.MEMBER, data => queueEvent("follow", data));
+    tiktokConnection.on(WebcastEvent.FOLLOW, data => queueEvent("follow", data));
     await tiktokConnection.connect();
     tiktokState = "connected";
     console.log("[tiktok] Conectado a @" + username);
