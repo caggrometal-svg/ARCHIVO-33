@@ -2,9 +2,10 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <meta name="backend-url" content="">
+  <!-- Edita este único valor después de desplegar el backend en Render. Déjalo vacío para usar el mismo dominio. -->
+  <meta name="archivo33-backend-url" content="">
   <title>ARCHIVO 33 // LIVE CONTROL</title>
   <link rel="stylesheet" href="./style.css">
 </head>
@@ -12,13 +13,13 @@
   <main class="app">
     <header class="topbar">
       <div class="brand"><span class="pulse"></span> ARCHIVO <b>33</b></div>
-      <div id="status" class="status simulation">SIMULACIÓN ACTIVA</div>
+      <div id="status" class="status connecting" role="status" aria-live="polite">CONECTANDO</div>
     </header>
     <section class="hero">
       <div class="eyebrow">SISTEMA DE ANÁLISIS EN DIRECTO</div>
       <h1>LA VERDAD<br><span>NO SE ARCHIVA.</span></h1>
       <div class="rule"></div>
-      <div class="readout"><span>ESTADO DEL SISTEMA</span><strong id="systemState">EN ESPERA</strong></div>
+      <div class="readout"><span>ESTADO DEL SISTEMA</span><strong id="systemState">CONECTANDO AL BACKEND</strong></div>
       <div class="readout"><span>EVENTOS EN COLA</span><strong id="queueCount">0</strong></div>
     </section>
     <section class="console">
@@ -28,14 +29,14 @@
     <section class="controls">
       <div class="section-title">/// PRUEBA DE RESPUESTA</div>
       <div class="button-grid">
-        <button data-type="gift">SIMULAR GIFT</button>
-        <button data-type="chat">SIMULAR CHAT</button>
-        <button data-type="follow">SIMULAR FOLLOW</button>
+        <button type="button" data-type="gift">SIMULAR GIFT</button>
+        <button type="button" data-type="chat">SIMULAR CHAT</button>
+        <button type="button" data-type="follow">SIMULAR FOLLOW</button>
       </div>
       <label class="test-label" for="testText">MENSAJE DE PRUEBA</label>
       <input id="testText" maxlength="180" placeholder="¿Qué ocultan los archivos?" value="¿Qué sabemos realmente de los UAP?">
-      <button id="sendTest" class="primary">ENVIAR A CONSOLA</button>
-      <button id="audioTest" class="secondary">PROBAR AUDIO</button>
+      <button id="sendTest" class="primary" type="button">ENVIAR PREGUNTA</button>
+      <button id="audioTest" class="secondary" type="button">PROBAR AUDIO</button>
     </section>
     <footer>ARCHIVO 33 <span>·</span> INVESTIGA. CONTRASTA. CONCLUYE.</footer>
   </main>
@@ -44,7 +45,7 @@
       <div class="eyebrow">SISTEMA DE VOZ BLOQUEADO</div>
       <h2>INICIAR<br>ARCHIVO 33</h2>
       <p>Activa el audio con un toque para permitir respuestas habladas en este dispositivo.</p>
-      <button id="startButton" class="primary">ACTIVAR AUDIO</button>
+      <button id="startButton" class="primary" type="button">ACTIVAR AUDIO</button>
     </div>
   </div>
   <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
