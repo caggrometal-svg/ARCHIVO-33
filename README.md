@@ -1,39 +1,103 @@
 # ARCHIVO 33
 
-Panel web para TikTok LIVE: recibe eventos, los ordena por prioridad y genera respuestas breves para leer en voz alta. Incluye simulación táctil y modo local para Android.
+Panel web móvil para TikTok LIVE. Recibe chat, regalos y seguidores; filtra ruido, ordena eventos y reproduce respuestas en español desde el navegador Android. Incluye 15 expedientes locales y contingencia sin conexión.
 
-## Backend desplegado
+## Arquitectura
 
-- URL: https://archivo-33-1.onrender.com
-- Health: https://archivo-33-1.onrender.com/health
-- Respuesta esperada: HTTP 200 y `{"status":"ok"}`.
-- Si TikTok LIVE no está activo o el conector falla, el backend conserva HTTP, Socket.IO y modo simulación.
-- Si Groq falla o alcanza cuota, se utiliza una respuesta local.
+- **Backend:** Node.js 20 o superior, Express y Socket.IO.
+- **Despliegue backend:** Render, servicio ARCHIVO-33-1.
+- **Frontend:** archivos estáticos de frontend/, desplegables en Vercel.
+- **IA:** Groq solo para mensajes de chat válidos. Gifts, follows y contingencia usan respuestas locales.
+- **Audio:** SpeechSynthesis del navegador conectado al panel. No se reproduce desde una cámara Yoosee.
 
-## Mejoras de esta versión
+## Render: backend
 
-- **Anti-spam:** se descartan chats vacíos, repetidos, promocionales, cadenas de caracteres y ráfagas de más de cinco mensajes por usuario en doce segundos. El filtro es temporal y solo vive en memoria.
-- **Ahorro Groq:** gifts y follows reciben uno de los 15 expedientes locales; no llaman al LLM. Groq se reserva para mensajes reales de chat.
-- **Prioridad:** gift → chat → follow. La cola espera `audio_finished` antes de emitir la siguiente respuesta; tiene un timeout de seguridad si el navegador no confirma.
-- **Memoria corta:** el motor conserva hasta doce interacciones recientes en memoria para dar contexto y evitar repetir el mismo expediente o respaldo consecutivamente. Se pierde al reiniciar el backend.
-- **Contingencia Android:** si el socket cae, el estado indica DESCONECTADO y los botones pueden responder con expedientes locales. El modo local no necesita Render ni consume cuota de Groq.
-- **Diseño OLED vertical:** fondo negro `#000000`, verde `#00FF41`, rojo `#FF003C`, controles táctiles y márgenes seguros para pantalla móvil.
+Servicio esperado: https://archivo-33-1.onrender.com
 
-## Vercel + Android
+Configuración del Web Service:
 
-1. **Importar el repositorio.** Entra en [Vercel](https://vercel.com/), importa `caggrometal-svg/ARCHIVO-33` y selecciona `main`.
-2. **Configurar frontend.** Root Directory: `frontend`; Framework Preset: `Other`; Build Command vacío; Output Directory: `.`. El backend predeterminado es `https://archivo-33-1.onrender.com`. Puede sobrescribirse mediante la meta `archivo33-backend-url` o `window.ARCHIVO33_BACKEND_URL`.
-3. **Abrir en Android.** En Chrome abre el dominio Vercel, toca ACTIVAR AUDIO y selecciona una voz `es-*`. El indicador superior muestra CONECTANDO, CONECTADO o DESCONECTADO.
-4. **Probar cola y filtro.** Con el socket conectado, pulsa SIMULAR FOLLOW, SIMULAR CHAT y SIMULAR GIFT. Para probar prioridad, pulsa los tres rápidamente: la cola debe procesar gift, chat y follow, y esperar a que termine cada lectura. Envía dos veces el mismo mensaje o varios mensajes vacíos/repetitivos: deben aparecer como CHAT FILTRADO y no generar respuesta LLM.
-5. **Probar contingencia.** Desactiva temporalmente la conexión del teléfono o espera a que aparezca DESCONECTADO. Pulsa ACTIVAR MODO LOCAL y luego LEER EXPEDIENTE LOCAL o SIMULAR CHAT/GIFT/FOLLOW. La voz y los expedientes deben seguir funcionando sin conexión; al recuperar Internet, vuelve a modo online.
-
-## Variables opcionales del backend
-
-| Variable | Uso |
+| Campo | Valor |
 |---|---|
-| `PORT` | Puerto HTTP asignado por Render. |
-| `GROQ_API_KEY` | Clave privada de Groq; nunca debe ir en el frontend. |
-| `TIKTOK_USERNAME` | Usuario del LIVE sin `@`. Vacío activa simulación. |
-| `FRONTEND_ORIGINS` | Orígenes Vercel permitidos, separados por coma. Vacío permite cualquier origen. |
+| Repository | caggrometal-svg/ARCHIVO-33 |
+| Branch | main |
+| Root Directory | backend |
+| Runtime | Node |
+| Build Command | npm install |
+| Start Command | npm start |
+| Health Check Path | /health |
 
-La voz se reproduce en el navegador Android, no en la cámara Yoosee. La memoria del motor y los filtros son volátiles y se reinician al reiniciar el backend.
+Variables de entorno:
+
+| Variable | Requerida | Uso |
+|---|---|---|
+| PORT | No | Render la asigna automáticamente. |
+| GROQ_API_KEY | No | Clave privada de Groq. Vacía: respuestas locales. |
+| TIKTOK_USERNAME | No | Usuario sin @. Vacío: modo simulación. |
+| FRONTEND_ORIGINS | No | Dominios frontend separados por coma. Vacío permite cualquier origen. |
+
+No guardes la clave Groq en Vercel ni en archivos del frontend. Tras desplegar, comprueba manualmente:
+
+- GET /health debe devolver HTTP 200 y {"status":"ok"}.
+- GET / informa el estado general y el modo TikTok.
+- Render Free puede suspender el servicio por inactividad; la primera conexión puede tardar en despertar.
+
+## Vercel: frontend
+
+1. Importa caggrometal-svg/ARCHIVO-33 y selecciona main.
+2. Root Directory: frontend.
+3. Framework Preset: Other.
+4. Build Command: vacío.
+5. Output Directory: .
+6. El frontend usa por defecto https://archivo-33-1.onrender.com. Para cambiarlo, define window.ARCHIVO33_BACKEND_URL antes de cargar app.js o modifica la meta archivo33-backend-url en index.html.
+
+El cliente Socket.IO se carga desde el CDN oficial. Si ese script no está disponible, el panel conserva el modo local y los expedientes descargados en el frontend.
+
+## Cola, audio y resiliencia
+
+- Prioridad de eventos pendientes: **gift → chat → follow**. Una locución que ya comenzó no se interrumpe; los regalos adelantan los eventos aún pendientes.
+- El backend envía la respuesta solo al navegador operador conectado. audio_finished se acepta únicamente desde ese mismo socket.
+- El navegador confirma al terminar o fallar la locución. Si no llega confirmación, el backend libera la cola tras 18 segundos.
+- Si el navegador se desconecta, la espera de audio se libera y el backend continúa.
+- TikTok realiza una conexión inicial y, ante caída/error, reintenta con espera progresiva de 15 segundos hasta un máximo de 5 minutos. Sin TIKTOK_USERNAME, queda en simulación sin reintentos.
+- Groq usa un timeout de 12 segundos y no reintenta internamente. Al detectar cuota agotada, pausa nuevas llamadas durante 60 segundos y usa respaldo local.
+- La memoria conserva hasta 12 interacciones en RAM; el contexto enviado a Groq utiliza las últimas cinco. Se borra al reiniciar el proceso.
+- El filtro anti-spam elimina mensajes vacíos, repeticiones, promociones, duplicados por usuario durante 90 segundos y ráfagas superiores a cinco mensajes en 12 segundos. No bloquea saludos o respuestas breves como hola, sí, no u ok.
+
+## Pruebas automatizadas
+
+Desde el directorio backend/:
+
+~~~bash
+npm install
+npm test
+node --check server.js
+node --check aiEngine.js
+node --check queueManager.js
+~~~
+
+Las pruebas cubren prioridad pendiente, autorización de confirmación de audio, saneamiento de voz y expedientes locales. No sustituyen una prueba real de Render, Android o TikTok LIVE.
+
+## Validación en Android
+
+1. Abre el frontend en Chrome Android y toca **ACTIVAR AUDIO**.
+2. Selecciona una voz es-* y toca **PROBAR AUDIO**.
+3. Confirma que el indicador distingue backend conectado/desconectado y TikTok conectado/simulación.
+4. Pulsa gift, chat y follow rápidamente. La locución debe respetar la prioridad de eventos pendientes y no solaparse.
+5. Repite un mensaje y envía spam de prueba. Los rechazados deben figurar como filtrados y no llamar a Groq.
+6. Activa **MODO LOCAL**, apaga la conexión del teléfono y prueba los tres botones y **LEER EXPEDIENTE LOCAL**.
+7. Recupera Internet, espera la reconexión del socket y vuelve a modo online.
+
+## Validación en TikTok LIVE
+
+1. Configura TIKTOK_USERNAME en Render sin @ y confirma que el usuario puede iniciar un LIVE.
+2. Reinicia o despliega el backend. Comprueba que el estado pasa a conectado; si no hay LIVE, debe permanecer operativo en simulación y reintentar con espera progresiva.
+3. Durante un LIVE de prueba, envía chat, realiza un follow y un gift real.
+4. Comprueba que los tres tipos llegan, que gifts adelantan eventos pendientes y que una locución activa termina antes de la siguiente.
+5. Revisa logs de Render: errores del conector no deben tumbar Express ni producir un ciclo de reintentos rápido.
+
+## Límites conocidos
+
+- La voz se reproduce en el navegador Android conectado, no en el dispositivo TikTok ni en una cámara.
+- La memoria, los filtros y la cola no son persistentes.
+- La prioridad no corta una frase que ya está sonando.
+- La simulación valida la tubería interna, no acredita que TikTok esté entregando eventos reales.
