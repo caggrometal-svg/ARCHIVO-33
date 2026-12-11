@@ -84,8 +84,10 @@ function rejectChatSpam(text, username = "Anónimo") {
   }
 
   recentMessages.set(key, { time: now });
+  if (recentMessages.size > 5000) recentMessages.delete(recentMessages.keys().next().value);
   if (!window || now - window.started >= USER_WINDOW_MS) {
     userWindows.set(user, { started: now, count: 1 });
+    if (userWindows.size > 3000) userWindows.delete(userWindows.keys().next().value);
   } else {
     window.count += 1;
   }
@@ -231,7 +233,8 @@ io.on("connection", socket => {
     status: tiktokState,
     username: process.env.TIKTOK_USERNAME || null
   });
-  socket.on("simulate_event", ({ type, text } = {}) => {
+  socket.on("simulate_event", payload => {
+    const { type, text } = payload || {};
     const safeType = normalizeSimulationType(type);
     if (!safeType) return;
     queueEvent(safeType, { text: String(text || "Evento de prueba").slice(0, 300), nickname: "Prueba Android" });
