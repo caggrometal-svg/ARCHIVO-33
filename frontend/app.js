@@ -41,8 +41,10 @@
     if (!voiceSelect) return;
     const selected = voiceSelect.value;
     voiceSelect.replaceChildren(new Option("Voz española automática", "auto"));
-    voices.filter(voice => voice.lang?.toLowerCase().startsWith("es")).forEach((voice, index) => {
-      voiceSelect.add(new Option(voice.name + " (" + voice.lang + ")", String(index)));
+    voices.forEach((voice, index) => {
+      if (voice.lang?.toLowerCase().startsWith("es")) {
+        voiceSelect.add(new Option(voice.name + " (" + voice.lang + ")", String(index)));
+      }
     });
     if ([...voiceSelect.options].some(option => option.value === selected)) voiceSelect.value = selected;
   }
