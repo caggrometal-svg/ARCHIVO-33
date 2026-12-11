@@ -2,7 +2,22 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buscarExpedientes, compararExpedientes, obtenerBaseExpedientes } from "../buscador_expedientes.js";
 import { sanitizeSpeech } from "../aiEngine.js";
-test("base con al menos 30 expedientes",()=>assert.ok(obtenerBaseExpedientes().total>=30));
-test("búsqueda ignora tildes",()=>assert.equal(buscarExpedientes("gobekli tepe")[0]?.id,"gobekli-tepe"));
-test("comparación devuelve ambos expedientes",()=>assert.deepEqual(compararExpedientes("Roswell vs MK-Ultra").map(x=>x.id),["roswell","mk-ultra"]));
-test("sanitización elimina HTML, emoji y URL",()=>{const s=sanitizeSpeech("Prueba https://x.cl <b>hola</b> 😀");assert.ok(!s.includes("https://"));assert.ok(!s.includes("<b>"));});
+
+test("base con al menos 30 expedientes", () => assert.ok(obtenerBaseExpedientes().total >= 30));
+test("búsqueda ignora tildes", () => assert.equal(buscarExpedientes("gobekli tepe")[0]?.id, "gobekli-tepe"));
+test("comparación devuelve ambos expedientes", () => assert.deepEqual(compararExpedientes("Roswell vs MK-Ultra").map(x => x.id), ["roswell", "mk-ultra"]));
+test("sanitización elimina HTML, emoji y URL", () => {
+  const speech = sanitizeSpeech("Prueba https://x.cl <b>hola</b> 😀");
+  assert.ok(!speech.includes("https://"));
+  assert.ok(!speech.includes("<b>"));
+  assert.ok(!speech.includes("😀"));
+});
+test("la locución omite datos de contacto y limita a 220 caracteres", () => {
+  const speech = sanitizeSpeech("Contacto prueba@example.com y +56 9 1234 5678 " + "x".repeat(300));
+  assert.ok(!speech.includes("prueba@example.com"));
+  assert.ok(!speech.includes("1234 5678"));
+  assert.ok(speech.length <= 220);
+});
+test("la locución rechaza contenido explícito no apto", () => {
+  assert.match(sanitizeSpeech("contenido de pornografía explícita"), /No puedo reproducir/);
+});
