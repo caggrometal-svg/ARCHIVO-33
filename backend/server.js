@@ -57,7 +57,7 @@ function queueEvent(type, data = {}) {
   return queue.enqueue({
     type,
     text,
-    username: data.nickname || data.uniqueId || data.username || "Anónimo",
+    username: data.user?.nickname || data.nickname || data.user?.uniqueId || data.uniqueId || data.username || "Anónimo",
     respond: () => ai.answer({ text, type })
   });
 }
