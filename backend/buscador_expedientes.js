@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 const base = JSON.parse(readFileSync(new URL("./expedientes_base.json", import.meta.url), "utf8"));
-const normalizar = value => String(value ?? "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+const normalizar = value => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const stop = new Set(["que","como","cual","cuando","donde","para","sobre","entre","esta","este","esto","una","uno","los","las","del","con","por","hay","fue","son","the","and","vs","contra","comparar","comparacion","diferencia","relacion"]);
-const tokens = value => normalizar(value).split(/\\s+/).filter(t => t.length > 2 && !stop.has(t));
+const tokens = value => normalizar(value).split(/\s+/).filter(t => t.length > 2 && !stop.has(t));
 export function buscarExpedientes(query, limit = 5) {
   const q = normalizar(query); if (!q) return [];
   const terms = tokens(q);
@@ -19,7 +19,7 @@ export function buscarExpedientes(query, limit = 5) {
   }).filter(x => x.score > 0).sort((a,b) => b.score-a.score).slice(0,Math.max(1,Math.min(10,limit)));
 }
 export function compararExpedientes(query, limit = 4) {
-  const parts = String(query).split(/\\s+(?:vs\\.?|versus|contra|comparar|comparacion|diferencia entre|relacion entre)\\s+/i);
+  const parts = String(query).split(/\s+(?:vs\.?|versus|contra|comparar|comparacion|diferencia entre|relacion entre)\s+/i);
   if (parts.length < 2) return [];
   const left = buscarExpedientes(parts[0], 1), right = buscarExpedientes(parts.slice(1).join(" "), 1);
   return [...left, ...right].slice(0,limit);
