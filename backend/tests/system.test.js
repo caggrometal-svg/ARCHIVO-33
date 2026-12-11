@@ -32,7 +32,7 @@ test("queue emits pending events in gift, chat, follow priority", async () => {
   await waitFor(() => io.events.filter(event => event.name === "incoming_event").length === 3);
   assert.deepEqual(
     io.events.filter(event => event.name === "incoming_event").map(event => event.payload.type),
-    ["follow", "gift", "chat"]
+    ["gift", "chat", "follow"]
   );
 });
 
