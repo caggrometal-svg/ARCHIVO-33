@@ -84,7 +84,7 @@ Las pruebas cubren prioridad pendiente, autorización de confirmación de audio,
 
 1. Abre https://archivo-33-iac33.vercel.app en Chrome Android en orientación vertical.
 2. Toca **ACTIVAR AUDIO** y concede sonido al navegador; esta acción táctil desbloquea SpeechSynthesis.
-3. En **VOZ EN ESPAÑOL**, elige una voz `es-*` disponible y pulsa **PROBAR AUDIO**.
+3. En **VOZ CHILENA**, el panel exige una voz `es-CL`. Si no aparece, instala/descarga Español (Chile) en los ajustes de texto a voz de Android; no se sustituye silenciosamente por una voz española neutra. Pulsa **PROBAR AUDIO**.
 4. Comprueba el indicador del backend. En Render Free, espera a que el servicio despierte si estaba suspendido.
 5. Pulsa **SIMULAR GIFT**, **SIMULAR CHAT** y **SIMULAR FOLLOW**. Si llegan juntos, el orden de los pendientes debe ser gift, chat y follow; una frase ya iniciada no se interrumpe.
 6. Prueba **ENVIAR PREGUNTA** y **LEER EXPEDIENTE LOCAL**. Las respuestas pasan por saneamiento de texto antes de llegar al TTS.
