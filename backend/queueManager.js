@@ -84,22 +84,22 @@ export class QueueManager {
     this.emitQueueSize();
 
     try {
-      this.io.emit("incoming_event", {
-        type: item.type,
-        text: item.text,
-        username: item.username || "Anónimo"
-      });
-
       const response = item.preparedResponse ?? await item.respond();
 
-      // Si llegó un regalo mientras se generaba una respuesta de menor prioridad,
-      // se conserva la respuesta y se vuelve a ordenar antes de iniciar la locución.
+      // Si llegó un evento de mayor prioridad durante la generación,
+      // se conserva la respuesta y se reordena antes de anunciarla o reproducirla.
       if (this.items.some(pending => pending.priority > item.priority)) {
         item.preparedResponse = response;
         this.items.push(item);
         this.sortQueue();
         return;
       }
+
+      this.io.emit("incoming_event", {
+        type: item.type,
+        text: item.text,
+        username: item.username || "Anónimo"
+      });
 
       const clientId = this.audioClientId;
       if (!clientId) {
