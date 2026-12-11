@@ -10,7 +10,7 @@ button,input,select{font:inherit}
 .pulse{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:7px;box-shadow:0 0 12px var(--green)}
 .status{font-size:10px;letter-spacing:.8px;padding:7px 8px;border:1px solid currentColor;text-align:center}
 .status.connected{color:var(--green)}
-.status.connecting,.status.reconnecting{color:var(--amber)}
+.status.connecting,.status.reconnecting{color:var(--red)}
 .status.disconnected,.status.simulation{color:var(--red)}
 .hero{padding:17px 15px;background:linear-gradient(135deg,#071109,#030503);border:1px solid var(--line)}
 .eyebrow,.section-title{color:var(--green);font-size:10px;letter-spacing:1.7px}
