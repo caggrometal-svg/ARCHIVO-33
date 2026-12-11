@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test tests/*.test.js",
+    "test": "node --test",
     "check": "node --check server.js && node --check aiEngine.js && node --check queueManager.js && node --check buscador_expedientes.js"
   },
   "dependencies": {
