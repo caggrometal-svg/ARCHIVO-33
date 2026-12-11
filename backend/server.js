@@ -57,7 +57,7 @@ const windows = new Map();
 const socketWindows = new Map();
 function rateLimit({ limit, windowMs }) {
   return (req, res, next) => {
-    const key = String(req.ip || req.socket.remoteAddress || "unknown");
+    const key = String(req.ip || req.socket.remoteAddress || "unknown") + ":" + req.path;
     const now = Date.now();
     let bucket = windows.get(key);
     if (!bucket || now - bucket.start >= windowMs) {
