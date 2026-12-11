@@ -80,13 +80,32 @@
     voices = window.speechSynthesis?.getVoices?.() || [];
     if (!voiceSelect) return;
     const selected = voiceSelect.value;
-    voiceSelect.replaceChildren(new Option("Voz española automática", "auto"));
-    voices.forEach((voice, index) => {
-      if (voice.lang?.toLowerCase().startsWith("es")) {
-        voiceSelect.add(new Option(voice.name + " (" + voice.lang + ")", String(index)));
-      }
+    const chileanVoices = voices
+      .map((voice, index) => ({ voice, index }))
+      .filter(({ voice }) => voice.lang?.toLowerCase().replace("_", "-") === "es-cl");
+    voiceSelect.replaceChildren();
+    if (!chileanVoices.length) {
+      voiceSelect.add(new Option("Voz chilena no disponible en este Android", "unavailable"));
+      voiceSelect.disabled = true;
+      updateVoiceStatus(false);
+      return;
+    }
+    voiceSelect.disabled = false;
+    voiceSelect.add(new Option("Español de Chile (automática)", "auto"));
+    chileanVoices.forEach(({ voice, index }) => {
+      voiceSelect.add(new Option(voice.name + " (Chile)", String(index)));
     });
     if ([...voiceSelect.options].some(option => option.value === selected)) voiceSelect.value = selected;
+    updateVoiceStatus(true);
+  }
+
+  function updateVoiceStatus(available) {
+    const status = document.getElementById("voiceStatus");
+    if (!status) return;
+    status.textContent = available
+      ? "Voz chilena detectada (es-CL)."
+      : "Este teléfono no ofrece una voz es-CL. Instala/descarga Español (Chile) en los ajustes de texto a voz de Android.";
+    status.dataset.available = String(available);
   }
 
   if ("speechSynthesis" in window) {
@@ -97,14 +116,11 @@
   function chooseVoice() {
     if (voiceSelect?.value !== "auto") {
       const selected = voices[Number(voiceSelect.value)];
-      if (selected?.lang?.toLowerCase().startsWith("es")) return selected;
+      if (selected?.lang?.toLowerCase().replace("_", "-") === "es-cl") return selected;
     }
-    for (const language of ["es-CL", "es-MX", "es-ES"]) {
-      const voice = voices.find(item => item.lang?.toLowerCase() === language.toLowerCase());
-      if (voice) return voice;
-    }
-    return voices.find(item => item.lang?.toLowerCase().startsWith("es")) || null;
+    return voices.find(item => item.lang?.toLowerCase().replace("_", "-") === "es-cl") || null;
   }
+
 
   function sanitizeSpeech(value = "") {
     return String(value)
@@ -134,7 +150,8 @@
     }
     audioUnlocked = true;
     overlay.classList.add("hidden");
-    addLog("Audio habilitado. Voz: " + (chooseVoice()?.name || "español predeterminado") + ".");
+    const voice = chooseVoice();
+    addLog(voice ? "Audio habilitado. Voz chilena: " + voice.name + "." : "Audio habilitado, pero no hay voz chilena es-CL instalada.");
   }
 
   document.getElementById("startButton").addEventListener("click", unlockAudio);
@@ -148,6 +165,11 @@
     }
     const utterance = new SpeechSynthesisUtterance(sanitizeSpeech(text));
     const voice = chooseVoice();
+    if (!voice) {
+      addLog("No se reproduce voz neutra: instala una voz Español (Chile) es-CL en Android.");
+      if (notifyServer) finishAudio();
+      return;
+    }
     let completed = false;
     const complete = () => {
       if (completed) return;
@@ -155,8 +177,8 @@
       if (notifyServer) finishAudio();
     };
     utterance.lang = voice?.lang || "es-CL";
-    utterance.pitch = 0.85;
-    utterance.rate = 1.05;
+    utterance.pitch = 1.0;
+    utterance.rate = 0.96;
     if (voice) utterance.voice = voice;
     utterance.onend = complete;
     utterance.onerror = complete;
