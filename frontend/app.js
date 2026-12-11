@@ -76,35 +76,38 @@
     updateModeUI();
   }
 
+  function isSpanishVoice(voice) {
+    return voice.lang?.toLowerCase().startsWith("es");
+  }
+
+  function isLikelyMaleVoice(voice) {
+    return /male|masculin|jorge|pablo|diego|carlos|miguel|andres|andrés|juan|david|raul|raúl|enrique|jorge/i.test(voice.name || "");
+  }
+
   function loadVoices() {
     voices = window.speechSynthesis?.getVoices?.() || [];
     if (!voiceSelect) return;
     const selected = voiceSelect.value;
-    const chileanVoices = voices
+    const spanishVoices = voices
       .map((voice, index) => ({ voice, index }))
-      .filter(({ voice }) => voice.lang?.toLowerCase().replace("_", "-") === "es-cl");
+      .filter(({ voice }) => isSpanishVoice(voice));
     voiceSelect.replaceChildren();
-    if (!chileanVoices.length) {
-      voiceSelect.add(new Option("Voz chilena no disponible en este Android", "unavailable"));
-      voiceSelect.disabled = true;
-      updateVoiceStatus(false);
-      return;
-    }
-    voiceSelect.disabled = false;
-    voiceSelect.add(new Option("Español de Chile (automática)", "auto"));
-    chileanVoices.forEach(({ voice, index }) => {
-      voiceSelect.add(new Option(voice.name + " (Chile)", String(index)));
+    voiceSelect.add(new Option("Automática · masculina preferida", "auto"));
+    spanishVoices.forEach(({ voice, index }) => {
+      const genderHint = isLikelyMaleVoice(voice) ? " · posible masculina" : "";
+      voiceSelect.add(new Option(voice.name + " (" + voice.lang + genderHint + ")", String(index)));
     });
+    voiceSelect.disabled = spanishVoices.length === 0;
+    updateVoiceStatus(spanishVoices.length > 0);
     if ([...voiceSelect.options].some(option => option.value === selected)) voiceSelect.value = selected;
-    updateVoiceStatus(true);
   }
 
   function updateVoiceStatus(available) {
     const status = document.getElementById("voiceStatus");
     if (!status) return;
     status.textContent = available
-      ? "Voz chilena detectada (es-CL)."
-      : "Este teléfono no ofrece una voz es-CL. Instala/descarga Español (Chile) en los ajustes de texto a voz de Android.";
+      ? "Voces en español disponibles. Se prioriza una voz masculina cuando puede identificarse."
+      : "Android no informa voces en español. Revisa el motor de texto a voz del teléfono.";
     status.dataset.available = String(available);
   }
 
@@ -114,11 +117,19 @@
   }
 
   function chooseVoice() {
-    if (voiceSelect?.value !== "auto") {
+    if (voiceSelect?.value && voiceSelect.value !== "auto") {
       const selected = voices[Number(voiceSelect.value)];
-      if (selected?.lang?.toLowerCase().replace("_", "-") === "es-cl") return selected;
+      if (selected && isSpanishVoice(selected)) return selected;
     }
-    return voices.find(item => item.lang?.toLowerCase().replace("_", "-") === "es-cl") || null;
+    const spanish = voices.filter(isSpanishVoice);
+    const languagePriority = ["es-cl", "es-mx", "es-us", "es-es"];
+    for (const language of languagePriority) {
+      const group = spanish.filter(item => item.lang?.toLowerCase().replace("_", "-") === language);
+      const male = group.find(isLikelyMaleVoice);
+      if (male) return male;
+      if (group.length) return group[0];
+    }
+    return spanish.find(isLikelyMaleVoice) || spanish[0] || null;
   }
 
 
@@ -151,7 +162,7 @@
     audioUnlocked = true;
     overlay.classList.add("hidden");
     const voice = chooseVoice();
-    addLog(voice ? "Audio habilitado. Voz chilena: " + voice.name + "." : "Audio habilitado, pero no hay voz chilena es-CL instalada.");
+    addLog("Audio habilitado. Voz: " + (voice?.name || "español predeterminado") + ".");
   }
 
   document.getElementById("startButton").addEventListener("click", unlockAudio);
@@ -166,9 +177,7 @@
     const utterance = new SpeechSynthesisUtterance(sanitizeSpeech(text));
     const voice = chooseVoice();
     if (!voice) {
-      addLog("No se reproduce voz neutra: instala una voz Español (Chile) es-CL en Android.");
-      if (notifyServer) finishAudio();
-      return;
+      addLog("No hay una voz española instalada; se usará la voz predeterminada del dispositivo.");
     }
     let completed = false;
     const complete = () => {
@@ -176,9 +185,9 @@
       completed = true;
       if (notifyServer) finishAudio();
     };
-    utterance.lang = voice?.lang || "es-CL";
-    utterance.pitch = 1.0;
-    utterance.rate = 0.96;
+    utterance.lang = voice?.lang || "es-ES";
+    utterance.pitch = 0.85;
+    utterance.rate = 1.05;
     if (voice) utterance.voice = voice;
     utterance.onend = complete;
     utterance.onerror = complete;
