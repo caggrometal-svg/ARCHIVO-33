@@ -281,6 +281,11 @@ io.use((socket, next) => {
   next();
 });
 io.on("connection", socket => {
+  if (queue.audioClientId && queue.audioClientId !== socket.id) {
+    socket.emit("system_message", "Ya existe un panel de audio autorizado conectado.");
+    socket.disconnect(true);
+    return;
+  }
   queue.setAudioClient(socket.id);
   socket.emit("connection_status", { status: tiktokState, username: process.env.TIKTOK_USERNAME || null, lastEventAt: tiktokLastEventAt, lastError: tiktokLastError, publicLiveEnabled });
   socket.on("simulate_event", payload => {
