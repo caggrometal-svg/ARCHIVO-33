@@ -12,28 +12,68 @@
   const logEl = document.getElementById("log");
   const overlay = document.getElementById("startOverlay");
   const voiceSelect = document.getElementById("voiceSelect");
+  const modeToggle = document.getElementById("modeToggle");
+  const modeState = document.getElementById("modeState");
   let socket = null;
   let audioUnlocked = false;
   let voices = [];
   let tiktokStatus = "simulation";
+  let backendStatus = "connecting";
+  let localMode = false;
+  let lastLocalCase = -1;
+  const localHistory = [];
+  const LOCAL_CASES = [
+    "Expediente local 001. Tunguska dejó registros de una explosión aérea en 1908. La hipótesis principal apunta a un objeto cósmico.",
+    "Expediente local 002. La señal Wow fue detectada en 1977. Su origen sigue sin confirmación extraterrestre.",
+    "Expediente local 003. El manuscrito Voynich continúa sin descifrado aceptado. La evidencia todavía no cierra el caso.",
+    "Expediente local 004. Hessdalen registra luces inusuales. Cada explicación debe contrastarse con mediciones.",
+    "Expediente local 005. El caso Dyatlov acumula hipótesis. Los documentos originales importan más que los relatos virales.",
+    "Expediente local 006. BLC1 pareció una señal prometedora. El análisis posterior señaló interferencia terrestre.",
+    "Expediente local 007. Gobekli Tepe cambió preguntas sobre la prehistoria. Su función sigue bajo estudio arqueológico.",
+    "Expediente local 008. Un UAP es algo aún no identificado. La etiqueta no demuestra un origen extraordinario.",
+    "Expediente local 009. Los archivos desclasificados existen. Fecha, procedencia y contexto determinan lo que realmente prueban.",
+    "Expediente local 010. Las líneas de Nazca son geoglifos verificables. Su interpretación exige evidencia arqueológica.",
+    "Expediente local 011. Hay lagos bajo el hielo antártico. El hallazgo científico no necesita adornos.",
+    "Expediente local 012. Los mapas antiguos deben leerse en su época. Una semejanza no demuestra tecnología perdida.",
+    "Expediente local 013. Los estallidos rápidos de radio llegan desde el espacio profundo. Algunos tienen origen natural conocido.",
+    "Expediente local 014. Una anomalía merece investigación. Una conclusión exige pruebas reproducibles.",
+    "Expediente local 015. Cuestiona también la versión oficial. Busca documentos primarios y separa hechos de hipótesis."
+  ];
 
   function addLog(message, kind = "event") {
     const paragraph = document.createElement("p");
     paragraph.textContent = "[" + new Date().toLocaleTimeString("es-CL") + "] " + message;
-    if (kind === "response") paragraph.style.borderLeftColor = "#ff003c";
+    if (kind === "response") paragraph.style.borderLeftColor = "#FF003C";
     if (logEl.querySelector(".muted")) logEl.replaceChildren();
     logEl.prepend(paragraph);
-    while (logEl.children.length > 30) logEl.lastElementChild.remove();
+    while (logEl.children.length > 24) logEl.lastElementChild.remove();
+  }
+
+  function updateModeUI() {
+    modeState.textContent = localMode ? "MODO LOCAL ACTIVO" :
+      (backendStatus === "connected" ? "MODO ONLINE" : "MODO LOCAL DISPONIBLE");
+    modeToggle.textContent = localMode ? "VOLVER A MODO ONLINE" : "ACTIVAR MODO LOCAL";
+    modeToggle.setAttribute("aria-pressed", String(localMode));
   }
 
   function setBackendStatus(status) {
-    const labels = { connecting: "CONECTANDO", connected: "CONECTADO", disconnected: "DESCONECTADO" };
-    const normalized = labels[status] ? status : "disconnected";
-    statusEl.textContent = labels[normalized];
-    statusEl.className = "status " + normalized;
-    stateEl.textContent = normalized === "connected"
-      ? "BACKEND OK · " + (tiktokStatus === "connected" ? "TIKTOK LIVE CONECTADO" : "TIKTOK LIVE EN SIMULACIÓN")
-      : labels[normalized];
+    const labels = {
+      connecting: "CONECTANDO",
+      connected: "CONECTADO",
+      disconnected: "DESCONECTADO"
+    };
+    backendStatus = labels[status] ? status : "disconnected";
+    statusEl.textContent = labels[backendStatus];
+    statusEl.className = "status " + backendStatus;
+    if (backendStatus === "connected") {
+      stateEl.textContent = "BACKEND OK · " +
+        (tiktokStatus === "connected" ? "TIKTOK LIVE CONECTADO" : "TIKTOK LIVE EN SIMULACIÓN");
+    } else if (backendStatus === "connecting") {
+      stateEl.textContent = "REINTENTANDO CONEXIÓN · MODO LOCAL DISPONIBLE";
+    } else {
+      stateEl.textContent = "SIN SERVIDOR · MODO LOCAL DISPONIBLE";
+    }
+    updateModeUI();
   }
 
   function loadVoices() {
@@ -106,40 +146,63 @@
     window.speechSynthesis.speak(utterance);
   }
 
+  function localResponse(type, text) {
+    const indexPool = LOCAL_CASES.map((_, index) => index).filter(index => index !== lastLocalCase);
+    const index = indexPool[Math.floor(Math.random() * indexPool.length)] ?? 0;
+    lastLocalCase = index;
+    const response = LOCAL_CASES[index];
+    localHistory.push({ type, text: String(text || "").slice(0, 100), response });
+    if (localHistory.length > 8) localHistory.shift();
+    addLog("CONTINGENCIA " + type.toUpperCase() + ": " + response, "response");
+    speak(response);
+  }
+
   function connect() {
     setBackendStatus("connecting");
     if (typeof window.io !== "function") {
       setBackendStatus("disconnected");
-      addLog("No se pudo cargar Socket.IO. Revisa la conexión a Internet.");
+      addLog("Socket.IO no disponible. Puedes usar expedientes locales.");
       return;
     }
     socket = window.io(backendUrl, {
       reconnection: true,
       reconnectionAttempts: Infinity,
       reconnectionDelay: 1500,
+      reconnectionDelayMax: 8000,
       timeout: 8000
     });
     socket.on("connect", () => {
       setBackendStatus("connected");
       addLog("Backend conectado: " + backendUrl);
     });
-    socket.on("disconnect", () => {
+    socket.on("disconnect", reason => {
       setBackendStatus("disconnected");
-      addLog("Backend desconectado. Reintentando conexión.");
+      addLog("Backend desconectado (" + reason + "). Modo local disponible.");
     });
     socket.on("connect_error", error => {
       setBackendStatus("connecting");
-      addLog("Conexión pendiente: " + (error.message || "sin respuesta"));
+      addLog("Reconectando: " + (error.message || "sin respuesta") + ".");
+    });
+    socket.io.on("reconnect_attempt", attempt => {
+      setBackendStatus("connecting");
+      if (attempt === 1 || attempt % 5 === 0) addLog("Intento de reconexión " + attempt + ".");
     });
     socket.on("connection_status", data => {
       tiktokStatus = data?.status || "simulation";
       if (socket.connected) setBackendStatus("connected");
     });
     socket.on("queue_update", data => {
-      queueEl.textContent = Array.isArray(data) ? data.length : (data?.length ?? 0);
+      queueEl.textContent = data?.length ?? 0;
     });
     socket.on("incoming_event", data => {
-      addLog((data.type || "evento").toUpperCase() + " · " + (data.username || "Anónimo") + " · " + (data.text || ""));
+      addLog((data.type || "evento").toUpperCase() + " · " +
+        (data.username || "Anónimo") + " · " + (data.text || ""));
+    });
+    socket.on("filtered_event", data => {
+      addLog("CHAT FILTRADO: " + (data.reason || "spam"));
+    });
+    socket.on("queue_rejected", data => {
+      addLog("EVENTO RECHAZADO: cola llena (" + data.type + ").");
     });
     socket.on("play_response", data => {
       addLog("ARCHIVO 33: " + data.text, "response");
@@ -149,17 +212,29 @@
   }
 
   function sendSimulation(type, text) {
-    if (!socket?.connected) {
-      addLog("Backend desconectado. No se pudo enviar la simulación.");
+    if (localMode || !socket?.connected) {
+      if (!localMode) addLog("Servidor no disponible. Respuesta local activada para este evento.");
+      localResponse(type, text);
       return;
     }
     socket.emit("simulate_event", { type, text });
   }
 
+  modeToggle.addEventListener("click", () => {
+    localMode = !localMode;
+    updateModeUI();
+    addLog(localMode ? "Modo local activado. No consume Groq ni requiere conexión." : "Modo online seleccionado.");
+  });
+
+  document.getElementById("localCase").addEventListener("click", () => {
+    localResponse("expediente", "lectura local");
+  });
+
   document.querySelectorAll("[data-type]").forEach(button => {
     button.addEventListener("click", () => {
       const type = button.dataset.type;
       sendSimulation(type, document.getElementById("testText").value || "Evento de prueba");
+      if (localMode || !socket?.connected) return;
       addLog("Simulación solicitada: " + type.toUpperCase());
     });
   });
@@ -178,5 +253,6 @@
     }
   });
 
+  updateModeUI();
   connect();
 })();
