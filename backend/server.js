@@ -23,10 +23,7 @@ app.use(cors({
 app.use(express.json({ limit: "32kb" }));
 
 const io = new Server(server, {
-  cors: {
-    origin: allowedOrigins.length ? allowedOrigins : "*",
-    methods: ["GET", "POST"]
-  }
+  cors: { origin: allowedOrigins.length ? allowedOrigins : "*", methods: ["GET", "POST"] }
 });
 const queue = new QueueManager(io);
 const ai = new AIEngine();
@@ -36,11 +33,8 @@ let tiktokState = "simulation";
 let tiktokConnectStarted = false;
 let tiktokDisconnectHandled = false;
 
-app.get("/", (_req, res) => {
-  res.json({ name: "ARCHIVO 33", status: "ok", mode: tiktokState });
-});
+app.get("/", (_req, res) => res.json({ name: "ARCHIVO 33", status: "ok", mode: tiktokState }));
 
-// Health check intentionally returns a stable, minimal contract for Render.
 app.get("/health", (_req, res) => {
   res.status(200).json({ status: "ok" });
 });
@@ -53,13 +47,18 @@ function emitStatus() {
 }
 
 function queueEvent(type, data = {}) {
-  const text = String(data.comment || data.text || "").slice(0, 1200);
-  return queue.enqueue({
-    type,
-    text,
-    username: data.user?.nickname || data.nickname || data.user?.uniqueId || data.uniqueId || data.username || "Anónimo",
-    respond: () => ai.answer({ text, type })
-  });
+  try {
+    const text = String(data.comment || data.text || "").slice(0, 1200);
+    return queue.enqueue({
+      type,
+      text,
+      username: data.user?.nickname || data.nickname || data.user?.uniqueId || data.uniqueId || data.username || "Anónimo",
+      respond: () => ai.answer({ text, type })
+    });
+  } catch (error) {
+    console.warn("[events] Evento descartado:", error?.message || error);
+    return false;
+  }
 }
 
 function handleTikTokUnavailable(reason = "conexión no disponible") {
@@ -71,8 +70,8 @@ function handleTikTokUnavailable(reason = "conexión no disponible") {
   const connection = tiktokConnection;
   tiktokConnection = null;
   if (connection) {
-    Promise.resolve(connection.disconnect()).catch(error => {
-      console.warn("[tiktok] Error al cerrar conexión:", error.message);
+    Promise.resolve().then(() => connection.disconnect()).catch(error => {
+      console.warn("[tiktok] Error al cerrar conexión:", error?.message || error);
     });
   }
 }
@@ -102,15 +101,24 @@ async function connectTikTok() {
       handleTikTokUnavailable("error del conector");
     });
 
-    await connection.connect();
+    let timeoutId;
+    const timeout = new Promise((_, reject) => {
+      timeoutId = setTimeout(() => reject(new Error("Tiempo de espera agotado al conectar con TikTok LIVE")), 12000);
+      timeoutId.unref?.();
+    });
+    try {
+      await Promise.race([connection.connect(), timeout]);
+    } finally {
+      clearTimeout(timeoutId);
+    }
     if (!tiktokDisconnectHandled) {
       tiktokState = "connected";
       console.log("[tiktok] Conectado a @" + username);
       emitStatus();
     }
   } catch (error) {
-    console.warn("[tiktok] No se pudo conectar:", error?.message || error);
-    handleTikTokUnavailable("TikTok LIVE no está disponible o rechazó la conexión");
+    console.warn("[tiktok] No hay LIVE activo o no se pudo conectar:", error?.message || error);
+    handleTikTokUnavailable("TikTok LIVE no disponible");
   }
 }
 
@@ -120,21 +128,13 @@ function normalizeSimulationType(type) {
 
 app.post("/simulate", (req, res) => {
   const type = normalizeSimulationType(req.body?.type);
-  if (!type) {
-    return res.status(400).json({
-      status: "error",
-      message: "type debe ser gift, chat o follow"
-    });
-  }
+  if (!type) return res.status(400).json({ status: "error", message: "type debe ser gift, chat o follow" });
   const text = String(req.body?.text || "Evento de prueba").slice(0, 300);
   const accepted = queueEvent(type, {
     text,
     nickname: String(req.body?.username || "Prueba Android").slice(0, 40)
   });
-  return res.status(accepted ? 202 : 429).json({
-    status: accepted ? "queued" : "queue_full",
-    type
-  });
+  return res.status(accepted ? 202 : 429).json({ status: accepted ? "queued" : "queue_full", type });
 });
 
 io.on("connection", socket => {
@@ -142,7 +142,6 @@ io.on("connection", socket => {
     status: tiktokState,
     username: process.env.TIKTOK_USERNAME || null
   });
-
   socket.on("simulate_event", ({ type, text } = {}) => {
     const safeType = normalizeSimulationType(type);
     if (!safeType) return;
@@ -151,8 +150,6 @@ io.on("connection", socket => {
       nickname: "Prueba Android"
     });
   });
-
-  // QueueManager listens on the server-side Socket.IO emitter.
   socket.on("audio_finished", () => io.emit("audio_finished"));
 });
 
