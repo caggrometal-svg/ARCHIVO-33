@@ -19,18 +19,19 @@ const CASES = [
 ];
 
 const FALLBACKS = [
-  "La cuota de análisis está limitada. El expediente sigue abierto: una anomalía merece pruebas, no conclusiones apresuradas.",
-  "La conexión de inteligencia no respondió. Contrasta el registro original antes de aceptar cualquier explicación.",
-  "El análisis automático está temporalmente fuera de servicio. Se conserva la pregunta; la hipótesis todavía no es un hecho."
+  "Expediente abierto: el poder controla el relato, pero no puede reemplazar las pruebas. Busca el documento original y cuestiona cada versión.",
+  "La cuota de análisis fue limitada. Hay preguntas que incomodan al poder; exige registros verificables antes de aceptar una respuesta.",
+  "Groq no respondió. La versión oficial también debe investigarse: contrasta archivos, fechas y testimonios antes de sacar conclusiones."
 ];
 
 export function sanitizeSpeech(value = "") {
   return String(value)
     .normalize("NFKC")
     .replace(/[\u0000-\u001F\u007F-\u009F]/g, " ")
-    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "")
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2000}-\u{2BFF}]/gu, "")
     .replace(/https?:\/\/\S+/gi, "enlace")
     .replace(/[<>{}\[\]_*~`|\\]/g, "")
+    .replace(/[^\p{L}\p{N}\p{P}\p{Zs}¿¡]/gu, "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 220);
@@ -53,22 +54,18 @@ export class AIEngine {
   }
 
   async answer({ text = "", type = "chat" } = {}) {
-    if (type === "follow" || type === "gift") {
-      return sanitizeSpeech(this.randomCase());
-    }
-    if (!this.client) {
-      return sanitizeSpeech("Expediente abierto. Groq no está configurado; revisemos primero los hechos verificables.");
-    }
+    if (type === "follow" || type === "gift") return sanitizeSpeech(this.randomCase());
+    if (!this.client) return sanitizeSpeech(this.fallback());
 
     try {
       const completion = await this.client.chat.completions.create({
         model: this.model,
-        temperature: 0.65,
+        temperature: 0.75,
         max_tokens: 100,
         messages: [
           {
             role: "system",
-            content: "Eres ARCHIVO 33, una voz de investigación sobre misterios y anomalías. Responde en español, en dos o tres frases breves y máximo 220 caracteres. Tono enigmático y analítico. Separa hechos de hipótesis. No presentes rumores como hechos ni inventes fuentes. Sin emojis."
+            content: "Eres ARCHIVO 33, una voz de investigación crítica sobre misterios, poder y anomalías. Responde en español, en dos frases breves y máximo 220 caracteres. Tono enigmático y analítico. Separa hechos de hipótesis. No presentes rumores como hechos ni inventes fuentes. Sin emojis ni símbolos decorativos."
           },
           { role: "user", content: String(text).slice(0, 1200) }
         ]
@@ -79,9 +76,9 @@ export class AIEngine {
       const status = error?.status || error?.statusCode;
       const message = error?.message || "error desconocido";
       if (status === 429 || /rate.?limit|quota|billing|insufficient_quota/i.test(message)) {
-        console.warn("[groq] Límite de cuota o velocidad alcanzado; usando respuesta local.");
+        console.warn("[groq] Cuota o límite alcanzado; usando respuesta local.");
       } else {
-        console.error("[groq] Falló la generación; usando respuesta local:", message);
+        console.warn("[groq] Error de generación; usando respuesta local:", message);
       }
       return sanitizeSpeech(this.fallback());
     }
