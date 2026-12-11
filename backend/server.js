@@ -147,7 +147,9 @@ function queueEvent(type, data = {}) {
 }
 function scheduleReconnect(reason, error, expectedGeneration = activeGeneration) {
   if (expectedGeneration !== activeGeneration) return;
-  if (tiktokState === "disconnected" && reconnectTimer) return;
+  if (reconnectTimer) return;
+  activeGeneration = ++generation;
+  connecting = false;
   tiktokState = "disconnected";
   tiktokLastError = { reason, ...safeError(error || new Error(reason)), at: new Date().toISOString() };
   console.error("[tiktok] connection_lost", JSON.stringify(tiktokLastError));
@@ -197,7 +199,7 @@ async function connectTikTok() {
       if (current !== activeGeneration) return;
       const diagnostic = safeError(error);
       console.error("[tiktok] connector_error", JSON.stringify({ ...diagnostic, info: String(error?.info || "").slice(0, 300) }));
-      if (tiktokState === "connecting" || !connection.isConnected) scheduleReconnect("connector_error", error, current);
+      if (tiktokState === "connected" || connection.isConnected) scheduleReconnect("connector_error", error, current);
     });
     connection.on(WebcastEvent.CHAT, data => { if (current === activeGeneration) queueEvent("chat", data); });
     connection.on(WebcastEvent.GIFT, data => { if (current === activeGeneration) queueEvent("gift", data); });
