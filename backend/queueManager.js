@@ -67,15 +67,16 @@ export class QueueManager {
   waitForAudio(socketId) {
     return new Promise(resolve => {
       let settled = false;
-      const timeout = setTimeout(finish, this.audioTimeoutMs);
+      let timeout = null;
       const finish = () => {
         if (settled) return;
         settled = true;
-        clearTimeout(timeout);
+        if (timeout) clearTimeout(timeout);
         if (this.audioWaiter?.finish === finish) this.audioWaiter = null;
         resolve();
       };
       this.audioWaiter = { socketId, finish };
+      timeout = setTimeout(finish, this.audioTimeoutMs);
     });
   }
 
