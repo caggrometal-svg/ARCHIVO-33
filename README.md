@@ -43,12 +43,15 @@ No guardes la clave Groq en Vercel ni en archivos del frontend. Tras desplegar, 
 
 ## Vercel: frontend
 
-1. Importa caggrometal-svg/ARCHIVO-33 y selecciona main.
-2. Root Directory: frontend.
-3. Framework Preset: Other.
-4. Build Command: vacío.
-5. Output Directory: .
-6. El frontend usa por defecto https://archivo-33-1.onrender.com. Para cambiarlo, define window.ARCHIVO33_BACKEND_URL antes de cargar app.js o modifica la meta archivo33-backend-url en index.html.
+Proyecto conectado: **archivo-33**. Repositorio: `caggrometal-svg/ARCHIVO-33`, rama `main`.
+
+- URL pública asignada: https://archivo-33.vercel.app
+- Root Directory: `frontend`.
+- Framework Preset: Other (sitio estático).
+- Build Command: vacío; Output Directory: `.`.
+- No requiere variables de entorno en Vercel: el backend predeterminado está definido en `frontend/index.html` como `https://archivo-33-1.onrender.com`.
+- Si necesitas cambiarlo, define `window.ARCHIVO33_BACKEND_URL` antes de cargar `app.js` o modifica la meta `archivo33-backend-url` en `index.html`.
+- Si `FRONTEND_ORIGINS` está restringida en Render, agrega `https://archivo-33.vercel.app` a esa variable y redepliega el backend.
 
 El cliente Socket.IO se carga desde el CDN oficial. Si ese script no está disponible, el panel conserva el modo local y los expedientes descargados en el frontend.
 
@@ -79,10 +82,12 @@ Las pruebas cubren prioridad pendiente, autorización de confirmación de audio,
 
 ## Validación en Android
 
-1. Abre el frontend en Chrome Android y toca **ACTIVAR AUDIO**.
-2. Selecciona una voz es-* y toca **PROBAR AUDIO**.
-3. Confirma que el indicador distingue backend conectado/desconectado y TikTok conectado/simulación.
-4. Pulsa gift, chat y follow rápidamente. La locución debe respetar la prioridad de eventos pendientes y no solaparse.
+1. Abre https://archivo-33.vercel.app en Chrome Android en orientación vertical.
+2. Toca **ACTIVAR AUDIO** y concede sonido al navegador; esta acción táctil desbloquea SpeechSynthesis.
+3. En **VOZ EN ESPAÑOL**, elige una voz `es-*` disponible y pulsa **PROBAR AUDIO**.
+4. Comprueba el indicador del backend. En Render Free, espera a que el servicio despierte si estaba suspendido.
+5. Pulsa **SIMULAR GIFT**, **SIMULAR CHAT** y **SIMULAR FOLLOW**. Si llegan juntos, el orden de los pendientes debe ser gift, chat y follow; una frase ya iniciada no se interrumpe.
+6. Prueba **ENVIAR PREGUNTA** y **LEER EXPEDIENTE LOCAL**. Las respuestas pasan por saneamiento de texto antes de llegar al TTS.
 5. Repite un mensaje y envía spam de prueba. Los rechazados deben figurar como filtrados y no llamar a Groq.
 6. Activa **MODO LOCAL**, apaga la conexión del teléfono y prueba los tres botones y **LEER EXPEDIENTE LOCAL**.
 7. Recupera Internet, espera la reconexión del socket y vuelve a modo online.
