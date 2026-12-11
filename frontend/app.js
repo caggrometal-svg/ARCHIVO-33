@@ -6,6 +6,7 @@
   const overlay=$("startOverlay"), voiceSelect=$("voiceSelect"), modeToggle=$("modeToggle");
   let socket=null, audioUnlocked=false, voices=[], tiktokStatus="disabled", backendStatus="connecting";
   let controlToken=sessionStorage.getItem("archivo33-control-token")||"";
+  let publicLiveEnabled=false;
   let localMode=false, liveMode=false, lastLocalCase=-1, currentUtterance=null, wakeLock=null, eventKind="system";
   const LOCAL_CASES=[
     "Expediente local 001. Tunguska dejó registros de una explosión aérea en 1908. La hipótesis principal apunta a un objeto cósmico.",
@@ -107,7 +108,7 @@
     socket.on("disconnect",reason=>{setBackendStatus("disconnected");log("Backend desconectado: "+reason);});
     socket.on("connect_error",error=>{setBackendStatus("disconnected");if(error?.message==="UNAUTHORIZED"){sessionStorage.removeItem("archivo33-control-token");controlToken="";log("Token rechazado. Recarga e introduce el token correcto.");}else{log("Reconectando: "+(error.message||"sin respuesta"));}});
     socket.io.on("reconnect_attempt",()=>setBackendStatus("connecting"));
-    socket.on("connection_status",data=>{tiktokStatus=data?.status||"disabled";if(socket.connected)setBackendStatus("connected");});
+    socket.on("connection_status",data=>{tiktokStatus=data?.status||"disabled";publicLiveEnabled=data?.publicLiveEnabled===true;if(socket.connected)setBackendStatus("connected");});
     socket.on("queue_update",data=>queueEl.textContent=data?.length??0);
     socket.on("incoming_event",data=>{eventKind=data.type||"chat";setLiveStatus(eventKind.toUpperCase());$("captionLabel").textContent=(data.username||"USUARIO").toUpperCase();log(eventKind.toUpperCase()+" · "+(data.username||"Anónimo")+" · "+(data.text||""));});
     socket.on("filtered_event",data=>log("CHAT FILTRADO: "+(data.reason||"spam")));
@@ -123,7 +124,7 @@
     if(localMode||!socket?.connected){localResponse(type,text);return;}
     socket.emit("simulate_event",{type,text});
   }
-  $("modeSwitch").addEventListener("click",()=>{liveMode=!liveMode;updateMode();});
+  $("modeSwitch").addEventListener("click",()=>{if(!liveMode&&!publicLiveEnabled){log("LIVE público bloqueado: falta habilitación operativa del backend.");return;}liveMode=!liveMode;updateMode();});
   modeToggle.addEventListener("click",()=>{localMode=!localMode;modeToggle.textContent=localMode?"VOLVER A MODO ONLINE":"ACTIVAR MODO LOCAL";modeToggle.setAttribute("aria-pressed",String(localMode));$("modeState").textContent=localMode?"MODO LOCAL ACTIVO":"MODO ONLINE";log(localMode?"Contingencia local activada.":"Modo online seleccionado.");});
   $("localCase").addEventListener("click",()=>localResponse("expediente","lectura local"));
   document.querySelectorAll("[data-type]").forEach(button=>button.addEventListener("click",()=>sendSimulation(button.dataset.type,$("testText").value||"Evento de prueba")));
