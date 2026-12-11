@@ -39,7 +39,7 @@ app.get("/health", (_req, res) => res.status(200).json({ status: "ok" }));
 let tiktokConnection = null;
 let tiktokState = "simulation";
 let tiktokConnectStarted = false;
-let tiktokDisconnectHandled = false;
+let tiktokDisconnectHandled = false;\nlet reconnectTimer = null;\nlet reconnectDelayMs = 15000;\nlet connectionGeneration = 0;\nlet activeGeneration = 0;
 
 function emitStatus() {
   io.emit("connection_status", {
@@ -119,18 +119,32 @@ function queueEvent(type, data = {}) {
   }
 }
 
-function handleTikTokUnavailable(reason = "conexión no disponible") {
-  if (tiktokDisconnectHandled) return;
+function handleTikTokUnavailable(reason = "conexión no disponible", generation = activeGeneration) {
+  if (generation !== activeGeneration || tiktokDisconnectHandled) return;
   tiktokDisconnectHandled = true;
   tiktokState = "simulation";
-  console.warn("[tiktok] " + reason + "; se mantiene el modo simulación.");
+  console.warn("[tiktok] " + String(reason).slice(0, 180) + "; modo simulación activo.");
   emitStatus();
+
   const connection = tiktokConnection;
   tiktokConnection = null;
   if (connection) {
     Promise.resolve().then(() => connection.disconnect()).catch(error => {
-      console.warn("[tiktok] Error al cerrar conexión:", error?.message || error);
+      console.warn("[tiktok] Error al cerrar conexión:", String(error?.message || error).slice(0, 160));
     });
+  }
+
+  const username = (process.env.TIKTOK_USERNAME || "").replace(/^@/, "").trim();
+  if (username && !reconnectTimer) {
+    const delay = reconnectDelayMs;
+    reconnectDelayMs = Math.min(reconnectDelayMs * 2, 300000);
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      tiktokConnectStarted = false;
+      void connectTikTok();
+    }, delay);
+    reconnectTimer.unref?.();
+    console.log("[tiktok] Próximo intento de conexión en " + Math.round(delay / 1000) + " segundos.");
   }
 }
 
@@ -143,25 +157,37 @@ async function connectTikTok() {
     return;
   }
   if (tiktokConnectStarted) return;
+
   tiktokConnectStarted = true;
+  tiktokDisconnectHandled = false;
+  const generation = ++connectionGeneration;
+  activeGeneration = generation;
   tiktokState = "connecting";
   emitStatus();
 
   try {
     const connection = new TikTokLiveConnection(username);
     tiktokConnection = connection;
-    connection.on(WebcastEvent.CHAT, data => queueEvent("chat", data));
-    connection.on(WebcastEvent.GIFT, data => queueEvent("gift", data));
-    connection.on(WebcastEvent.FOLLOW, data => queueEvent("follow", data));
-    connection.on("disconnected", () => handleTikTokUnavailable("TikTok LIVE se desconectó"));
+    connection.on(WebcastEvent.CHAT, data => {
+      if (generation === activeGeneration) queueEvent("chat", data);
+    });
+    connection.on(WebcastEvent.GIFT, data => {
+      if (generation === activeGeneration) queueEvent("gift", data);
+    });
+    connection.on(WebcastEvent.FOLLOW, data => {
+      if (generation === activeGeneration) queueEvent("follow", data);
+    });
+    connection.on("disconnected", () => handleTikTokUnavailable("TikTok LIVE se desconectó", generation));
     connection.on("error", error => {
-      console.warn("[tiktok] Error del conector:", error?.message || error);
-      handleTikTokUnavailable("error del conector");
+      handleTikTokUnavailable("Error del conector: " + (error?.message || "error desconocido"), generation);
     });
 
     let timeoutId;
     const timeout = new Promise((_, reject) => {
-      timeoutId = setTimeout(() => reject(new Error("Tiempo de espera agotado al conectar con TikTok LIVE")), 12000);
+      timeoutId = setTimeout(
+        () => reject(new Error("Tiempo de espera agotado al conectar con TikTok LIVE")),
+        12000
+      );
       timeoutId.unref?.();
     });
     try {
@@ -169,14 +195,15 @@ async function connectTikTok() {
     } finally {
       clearTimeout(timeoutId);
     }
-    if (!tiktokDisconnectHandled) {
+
+    if (generation === activeGeneration && !tiktokDisconnectHandled) {
       tiktokState = "connected";
+      reconnectDelayMs = 15000;
       console.log("[tiktok] Conectado a @" + username);
       emitStatus();
     }
   } catch (error) {
-    console.warn("[tiktok] No hay LIVE activo o no se pudo conectar:", error?.message || error);
-    handleTikTokUnavailable("TikTok LIVE no disponible");
+    handleTikTokUnavailable("TikTok LIVE no disponible: " + (error?.message || "error desconocido"), generation);
   }
 }
 
