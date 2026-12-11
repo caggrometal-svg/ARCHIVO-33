@@ -39,7 +39,11 @@ app.get("/health", (_req, res) => res.status(200).json({ status: "ok" }));
 let tiktokConnection = null;
 let tiktokState = "simulation";
 let tiktokConnectStarted = false;
-let tiktokDisconnectHandled = false;\nlet reconnectTimer = null;\nlet reconnectDelayMs = 15000;\nlet connectionGeneration = 0;\nlet activeGeneration = 0;
+let tiktokDisconnectHandled = false;
+let reconnectTimer = null;
+let reconnectDelayMs = 15000;
+let connectionGeneration = 0;
+let activeGeneration = 0;
 
 function emitStatus() {
   io.emit("connection_status", {
