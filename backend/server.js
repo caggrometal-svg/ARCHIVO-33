@@ -14,6 +14,7 @@ const port = Number(process.env.PORT || 3000);
 const allowedOrigins = (process.env.FRONTEND_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
 const controlToken = String(process.env.CONTROL_TOKEN || "");
 const simulationEnabled = process.env.ENABLE_SIMULATION === "true";
+const publicLiveEnabled = process.env.PUBLIC_LIVE_ENABLED === "true";
 const queue = new QueueManager(null);
 const ai = new AIEngine();
 
@@ -110,7 +111,8 @@ function emitStatus() {
     status: tiktokState,
     username: process.env.TIKTOK_USERNAME || null,
     lastEventAt: tiktokLastEventAt,
-    lastError: tiktokLastError
+    lastError: tiktokLastError,
+    publicLiveEnabled
   });
 }
 function normalizeText(value, max = 1200) {
@@ -229,9 +231,9 @@ app.get("/", (_req, res) => res.json({ name: "ARCHIVO 33", status: "ok", tiktok:
 app.get("/health", (_req, res) => res.status(200).json({ status: "ok", service: "ARCHIVO 33", uptimeSeconds: Math.floor(process.uptime()) }));
 app.get("/ready", (_req, res) => {
   const securityReady = Boolean(controlToken && allowedOrigins.length);
-  const ready = securityReady && tiktokState === "connected";
+  const ready = securityReady && tiktokState === "connected" && publicLiveEnabled;
   res.status(ready ? 200 : 503).json({
-    ready, server: "up", security: securityReady ? "configured" : "misconfigured",
+    ready, publicLiveEnabled, server: "up", security: securityReady ? "configured" : "misconfigured",
     groq: process.env.GROQ_API_KEY ? "configured_optional" : "local_only",
     tiktok: tiktokState, lastTikTokEventAt: tiktokLastEventAt, lastTikTokError: tiktokLastError
   });
@@ -265,7 +267,7 @@ io.use((socket, next) => {
 });
 io.on("connection", socket => {
   queue.setAudioClient(socket.id);
-  socket.emit("connection_status", { status: tiktokState, username: process.env.TIKTOK_USERNAME || null, lastEventAt: tiktokLastEventAt, lastError: tiktokLastError });
+  socket.emit("connection_status", { status: tiktokState, username: process.env.TIKTOK_USERNAME || null, lastEventAt: tiktokLastEventAt, lastError: tiktokLastError, publicLiveEnabled });
   socket.on("simulate_event", payload => {
     if (!simulationEnabled) return;
     const type = ["gift", "chat", "follow"].includes(payload?.type) ? payload.type : null;
