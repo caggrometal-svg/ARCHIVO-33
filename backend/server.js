@@ -59,8 +59,8 @@ function rejectChatSpam(text, username = "Anónimo") {
   const normalized = normalizeChat(text);
   if (!normalized || normalized.length < 2) return "mensaje vacío";
   if (/^(.)\1{5,}$/u.test(normalized.replace(/\s/g, ""))) return "repetición de caracteres";
-  if (/^(hola|holaaa+|jaja+|jeje+|xd|ok|si|sí|no|up|follow|sígueme|seguime)(\s+\1)*$/iu.test(normalized)) {
-    return "mensaje sin contenido";
+  if (/^(jaja+|jeje+|xd+|follow|sígueme|seguime)$/iu.test(normalized)) {
+    return "mensaje de reacción sin contenido";
   }
   if (/(https?:\/\/|www\.)/i.test(String(text)) && normalized.split(" ").length < 12) return "enlace promocional";
   if (/\b(gana dinero rápido|cripto gratis|visita mi perfil|sígueme y te sigo|free followers)\b/i.test(normalized)) {
