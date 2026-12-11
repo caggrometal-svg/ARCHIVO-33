@@ -8,7 +8,7 @@ Backend: https://archivo-33-1.onrender.com (Render, raíz `backend/`).
 Frontend: https://archivo-33-iac33.vercel.app (Vercel, raíz `frontend/`).
 
 Variables privadas en Render:
-- `CONTROL_TOKEN`: secreto aleatorio de al menos 32 bytes. Se introduce en el panel Android al abrirlo; se conserva solo en sessionStorage de esa pestaña. No publicarlo ni guardarlo en Vercel.
+- `CONTROL_TOKEN`: secreto aleatorio de al menos 32 bytes (el backend lo rechaza si es más corto). Se introduce en el panel Android al abrirlo; se conserva solo en sessionStorage de esa pestaña. No publicarlo ni guardarlo en Vercel.
 - `TIKTOK_USERNAME`: usuario LIVE sin @.
 - `FRONTEND_ORIGINS`: lista exacta de orígenes Vercel separados por coma; no usar comodines.
 - `GROQ_API_KEY`: opcional, solo backend.
