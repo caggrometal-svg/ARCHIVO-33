@@ -50,6 +50,11 @@ export class AIEngine {
     this.historyLimit = historyLimit;
     this.history = [];
     this.groqBlockedUntil = 0;
+    this.groqState = process.env.GROQ_API_KEY ? "configured_unchecked" : "local_only";
+    this.groqLastCheckedAt = null;
+  }
+  getGroqStatus() {
+    return { configured: Boolean(process.env.GROQ_API_KEY), state: this.groqState, lastCheckedAt: this.groqLastCheckedAt };
   }
   remember(entry) {
     this.history.push({ ...entry, at: Date.now() });
@@ -57,7 +62,8 @@ export class AIEngine {
   }
   async askGroq(query, context) {
     const key = process.env.GROQ_API_KEY;
-    if (!key || Date.now() < this.groqBlockedUntil) return null;
+    if (!key) { this.groqState = "local_only"; return null; }
+    if (Date.now() < this.groqBlockedUntil) return null;
     const controller = new AbortController();
     const timeoutMs = Math.max(1000, Math.min(Number(process.env.GROQ_TIMEOUT_MS || 9000), 20000));
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -75,12 +81,18 @@ export class AIEngine {
         })
       });
       if (!response.ok) {
+        this.groqState = response.status === 429 ? "rate_limited" : response.status === 401 || response.status === 403 ? "auth_error" : response.status >= 500 ? "unavailable" : "api_error";
+        this.groqLastCheckedAt = new Date().toISOString();
         if (response.status === 429 || response.status >= 500) this.groqBlockedUntil = Date.now() + 30000;
         return null;
       }
       const body = await response.json();
+      this.groqState = "available";
+      this.groqLastCheckedAt = new Date().toISOString();
       return sanitizeSpeech(body.choices?.[0]?.message?.content || "") || null;
     } catch {
+      this.groqState = "unavailable";
+      this.groqLastCheckedAt = new Date().toISOString();
       this.groqBlockedUntil = Date.now() + 15000;
       return null;
     } finally {
