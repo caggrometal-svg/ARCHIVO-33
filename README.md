@@ -1,105 +1,30 @@
 # ARCHIVO 33
 
-Panel web para TikTok LIVE: recibe eventos, los ordena por prioridad y genera respuestas breves para leer en voz alta. Incluye modo de simulación para probar el flujo antes de conectar una transmisión real.
+Panel web para TikTok LIVE: recibe eventos, los ordena por prioridad y genera respuestas breves para leer en voz alta. Incluye simulación táctil para probar desde Android.
 
-## Arquitectura
+## Backend desplegado
 
-- `backend/`: Express, Socket.IO, cola de eventos, conexión opcional a TikTok y respuestas mediante Groq.
-- `frontend/`: interfaz vertical adaptable a Android, consola de eventos y voz del navegador.
-- `GET /health`: comprobación de disponibilidad para Render.
-- `POST /simulate` y el evento Socket.IO `simulate_event`: pruebas de gift, chat y follow.
+- URL: https://archivo-33-1.onrender.com
+- Health: https://archivo-33-1.onrender.com/health
+- Respuesta esperada: HTTP 200 y `{"status":"ok"}`.
+- Si TikTok LIVE no está activo o el conector falla, el backend mantiene HTTP, Socket.IO y el modo simulación.
+- Si Groq falla o alcanza su cuota, se utiliza una respuesta local de respaldo.
 
-La voz se reproduce en el navegador/dispositivo que abre la web. Esta versión no transmite audio a una cámara Yoosee.
+## Vercel + Android en 5 pasos
 
-## 1. Obtener una API key gratuita de Groq
+1. **Importar el repositorio.** Entra en [Vercel](https://vercel.com/), importa `caggrometal-svg/ARCHIVO-33` y selecciona la rama `main`.
+2. **Configurar el frontend.** Define Root Directory `frontend`, Framework Preset `Other`, Build Command vacío y Output Directory `.`. La URL por defecto ya es `https://archivo-33-1.onrender.com`. Se puede sobrescribir con la meta `archivo33-backend-url` o `window.ARCHIVO33_BACKEND_URL`; en localhost se utiliza `http://localhost:3000`.
+3. **Desplegar y abrir en Android.** Pulsa Deploy y abre el dominio Vercel en Chrome Android. El indicador superior muestra `CONECTANDO`, `CONECTADO` o `DESCONECTADO`. Si Render tiene CORS restringido, agrega el origen Vercel exacto a `FRONTEND_ORIGINS`.
+4. **Desbloquear y elegir voz.** Toca `ACTIVAR AUDIO` en la pantalla inicial o el botón permanente `ACTIVAR / DESBLOQUEAR AUDIO`. Elige una voz `es-*` disponible en `VOZ EN ESPAÑOL` y toca `PROBAR AUDIO`.
+5. **Probar los eventos.** Toca `SIMULAR GIFT`, `SIMULAR CHAT` y `SIMULAR FOLLOW`. Cada botón envía el evento al backend; la respuesta aparece en la consola y se reproduce por voz si el audio está desbloqueado.
 
-1. Abre [Groq Console](https://console.groq.com/).
-2. Crea una cuenta o inicia sesión.
-3. En la sección API Keys, crea una clave nueva.
-4. Cópiala y guárdala en un gestor seguro. No la pegues en el código ni la subas a GitHub.
-5. El uso gratuito está sujeto a límites y disponibilidad de Groq. Si falta la clave, se agota la cuota o Groq responde con un error, ARCHIVO 33 usa respuestas locales de respaldo.
+## Variables opcionales del backend
 
-## 2. Desplegar el backend en Render
+| Variable | Uso |
+|---|---|
+| `PORT` | Puerto HTTP asignado por Render. |
+| `GROQ_API_KEY` | Clave privada de Groq; nunca debe ir en el frontend. |
+| `TIKTOK_USERNAME` | Usuario del LIVE sin `@`. Vacío activa simulación. |
+| `FRONTEND_ORIGINS` | Orígenes Vercel permitidos, separados por coma. Vacío permite cualquier origen. |
 
-1. Abre [Render](https://render.com/) e inicia sesión.
-2. Crea un servicio **Web Service** y conecta el repositorio `caggrometal-svg/ARCHIVO-33`.
-3. Selecciona la rama `main`.
-4. Configura:
-   - **Root Directory:** `backend`
-   - **Runtime:** Node
-   - **Build Command:** `npm install`
-   - **Start Command:** `node server.js`
-5. En Environment Variables agrega:
-   - `GROQ_API_KEY`: la clave creada en Groq Console. Puede dejarse vacía para probar el fallback.
-   - `TIKTOK_USERNAME`: usuario público que transmite LIVE, sin `@`. Déjalo vacío durante las primeras pruebas.
-   - `FRONTEND_ORIGINS`: déjalo vacío durante la primera prueba. Después agrega el origen exacto de Vercel, por ejemplo `https://tu-proyecto.vercel.app`.
-   - `PORT`: no hace falta definirlo; Render asigna el puerto automáticamente.
-6. Despliega el servicio y copia la URL pública que Render te entregue. No inventes ni reutilices una URL de ejemplo.
-7. Abre `https://TU-DOMINIO-RENDER/health`, reemplazando el dominio por el real. La respuesta esperada es HTTP 200 y `{"status":"ok"}`.
-
-Si `TIKTOK_USERNAME` está vacío, el backend permanece en modo simulación. Si TikTok no permite conectar o el conector se desconecta, el proceso HTTP y Socket.IO siguen activos y la simulación continúa disponible.
-
-## 3. Configurar y desplegar el frontend en Vercel
-
-1. Abre [Vercel](https://vercel.com/) e importa el mismo repositorio.
-2. Selecciona la rama `main`.
-3. Configura:
-   - **Root Directory:** `frontend`
-   - **Framework Preset:** Other
-   - **Build Command:** vacío / Override desactivado
-   - **Output Directory:** `.`
-4. Antes de desplegar, edita `frontend/index.html` en GitHub y coloca la URL real de Render en el único ajuste de conexión:
-
-   `<meta name="archivo33-backend-url" content="https://TU-DOMINIO-RENDER">`
-
-   Sustituye el ejemplo por el dominio exacto que Render te entregó. No agregues una barra final.
-5. Haz commit del cambio y espera el despliegue de Vercel.
-6. Vuelve a Render y actualiza `FRONTEND_ORIGINS` con el dominio exacto de Vercel, por ejemplo `https://tu-proyecto.vercel.app`. Guarda y vuelve a desplegar si Render lo solicita.
-
-El frontend usa esa meta como única configuración. Si queda vacía, en producción intenta el mismo origen; en localhost usa `http://localhost:3000`. Si la URL configurada coincide con el origen actual, también utiliza el origen actual.
-
-## 4. Probar desde Android
-
-1. Abre la URL real de Vercel en Chrome Android.
-2. Comprueba el indicador superior:
-   - **CONECTANDO:** intentando abrir Socket.IO.
-   - **CONECTADO:** el navegador alcanzó el backend.
-   - **DESCONECTADO / SIMULACIÓN:** no hay conexión activa con el backend; revisa la URL y CORS.
-   El renglón de estado también indica si TikTok LIVE está conectado o permanece en simulación.
-3. Pulsa **ACTIVAR AUDIO** una vez. Esto desbloquea SpeechSynthesis mediante un gesto táctil.
-4. El sistema prioriza voces `es-CL`, `es-MX` y `es-ES`; si no existen, usa la primera voz española disponible en Android. La disponibilidad depende de las voces instaladas en el dispositivo.
-5. Prueba **SIMULAR GIFT**, escribe una pregunta y pulsa **ENVIAR PREGUNTA**, y luego prueba **SIMULAR FOLLOW**.
-6. Pulsa **PROBAR AUDIO** para comprobar la voz sin enviar un evento.
-
-También puedes comprobar la API con una petición POST a `/simulate` y un cuerpo JSON como:
-
-```json
-{ "type": "chat", "text": "¿Qué sabemos de los UAP?" }
-```
-
-Los tipos aceptados son `gift`, `chat` y `follow`. El endpoint responde `202` cuando el evento entra en la cola.
-
-## 5. Validar con un TikTok LIVE real
-
-1. Primero confirma que la simulación funciona de extremo a extremo.
-2. En Render, define `TIKTOK_USERNAME` con el usuario exacto del canal que está transmitiendo LIVE, sin `@`.
-3. Guarda la variable y reinicia/re despliega el servicio.
-4. Abre los logs de Render y verifica si el conector informa conexión. TikTok puede limitar conexiones, cambiar protocolos o rechazar cuentas que no estén transmitiendo.
-5. Con el LIVE activo, prueba un comentario, un regalo y un nuevo seguidor. La recepción de eventos depende del conector y de las restricciones vigentes de TikTok; no se garantiza por el mero despliegue.
-
-## Variables de entorno del backend
-
-| Variable | Uso | Obligatoria |
-|---|---|---|
-| `PORT` | Puerto HTTP; lo asigna Render | No |
-| `GROQ_API_KEY` | API key para respuestas IA | No |
-| `TIKTOK_USERNAME` | Usuario del LIVE sin @ | No |
-| `FRONTEND_ORIGINS` | Orígenes CORS separados por coma | No |
-
-## Seguridad y límites
-
-- Nunca subas `.env`, API keys ni secretos a GitHub.
-- No publiques la clave Groq en el frontend: solo debe existir como variable de entorno del backend en Render.
-- La cuota gratuita de Groq puede cambiar y tiene límites. El fallback local mantiene el flujo de respuesta si Groq falla.
-- La voz se reproduce localmente en Chrome/Android; el dispositivo debe permanecer con la página abierta y el audio habilitado.
-- La conexión TikTok depende de un servicio de terceros no oficial. Si falla, el backend conserva los endpoints de salud y simulación.
+La voz se reproduce en el navegador Android, no en la cámara Yoosee. La conexión TikTok depende de un conector de terceros y de que exista una transmisión LIVE activa.
