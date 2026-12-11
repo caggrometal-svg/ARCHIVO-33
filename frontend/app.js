@@ -1,28 +1,12 @@
 (() => {
-  const configuredUrl = String(window.ARCHIVO33_BACKEND_URL || document
-    .querySelector('meta[name="archivo33-backend-url"]')?.content || "").trim();
-  const isLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
-  const backendUrl = configuredUrl
-    ? configuredUrl.replace(/\/$/, "")
-    : (isLocal ? "http://localhost:3000" : "https://archivo-33-1.onrender.com");
-
-  const statusEl = document.getElementById("status");
-  const stateEl = document.getElementById("systemState");
-  const queueEl = document.getElementById("queueCount");
-  const logEl = document.getElementById("log");
-  const overlay = document.getElementById("startOverlay");
-  const voiceSelect = document.getElementById("voiceSelect");
-  const modeToggle = document.getElementById("modeToggle");
-  const modeState = document.getElementById("modeState");
-  let socket = null;
-  let audioUnlocked = false;
-  let voices = [];
-  let tiktokStatus = "simulation";
-  let backendStatus = "connecting";
-  let localMode = false;
-  let lastLocalCase = -1;
-  const localHistory = [];
-  const LOCAL_CASES = [
+  const configuredUrl = String(window.ARCHIVO33_BACKEND_URL || document.querySelector('meta[name="archivo33-backend-url"]')?.content || "").trim();
+  const backendUrl = configuredUrl.replace(/\/$/, "") || "https://archivo-33-1.onrender.com";
+  const $ = id => document.getElementById(id);
+  const statusEl=$("status"), stateEl=$("systemState"), queueEl=$("queueCount"), logEl=$("log");
+  const overlay=$("startOverlay"), voiceSelect=$("voiceSelect"), modeToggle=$("modeToggle");
+  let socket=null, audioUnlocked=false, voices=[], tiktokStatus="simulation", backendStatus="connecting";
+  let localMode=false, liveMode=false, lastLocalCase=-1, currentUtterance=null, wakeLock=null, eventKind="system";
+  const LOCAL_CASES=[
     "Expediente local 001. Tunguska dejó registros de una explosión aérea en 1908. La hipótesis principal apunta a un objeto cósmico.",
     "Expediente local 002. La señal Wow fue detectada en 1977. Su origen sigue sin confirmación extraterrestre.",
     "Expediente local 003. El manuscrito Voynich continúa sin descifrado aceptado. La evidencia todavía no cierra el caso.",
@@ -39,264 +23,106 @@
     "Expediente local 014. Una anomalía merece investigación. Una conclusión exige pruebas reproducibles.",
     "Expediente local 015. Cuestiona también la versión oficial. Busca documentos primarios y separa hechos de hipótesis."
   ];
-
-  function addLog(message, kind = "event") {
-    const paragraph = document.createElement("p");
-    paragraph.textContent = "[" + new Date().toLocaleTimeString("es-CL") + "] " + message;
-    if (kind === "response") paragraph.style.borderLeftColor = "#FF003C";
-    if (logEl.querySelector(".muted")) logEl.replaceChildren();
-    logEl.prepend(paragraph);
-    while (logEl.children.length > 24) logEl.lastElementChild.remove();
+  function log(message,kind="event"){
+    const p=document.createElement("p");p.textContent="["+new Date().toLocaleTimeString("es-CL")+"] "+message;
+    if(kind==="response")p.classList.add("response");if(logEl.querySelector(".muted"))logEl.replaceChildren();
+    logEl.prepend(p);while(logEl.children.length>20)logEl.lastElementChild.remove();
   }
-
-  function updateModeUI() {
-    modeState.textContent = localMode ? "MODO LOCAL ACTIVO" :
-      (backendStatus === "connected" ? "MODO ONLINE" : "MODO LOCAL DISPONIBLE");
-    modeToggle.textContent = localMode ? "VOLVER A MODO ONLINE" : "ACTIVAR MODO LOCAL";
-    modeToggle.setAttribute("aria-pressed", String(localMode));
+  function updateMode(){
+    $("app").classList.toggle("live-mode",liveMode);
+    $("liveState").textContent=liveMode?"MODO LIVE":"MODO CONTROL";
+    $("modeSwitch").setAttribute("aria-pressed",String(liveMode));
   }
-
-  function setBackendStatus(status) {
-    const labels = {
-      connecting: "CONECTANDO",
-      connected: "CONECTADO",
-      disconnected: "DESCONECTADO"
-    };
-    backendStatus = labels[status] ? status : "disconnected";
-    statusEl.textContent = labels[backendStatus];
-    statusEl.className = "status " + backendStatus;
-    if (backendStatus === "connected") {
-      stateEl.textContent = "BACKEND OK · " +
-        (tiktokStatus === "connected" ? "TIKTOK LIVE CONECTADO" : "TIKTOK LIVE EN SIMULACIÓN");
-    } else if (backendStatus === "connecting") {
-      stateEl.textContent = "REINTENTANDO CONEXIÓN · MODO LOCAL DISPONIBLE";
-    } else {
-      stateEl.textContent = "SIN SERVIDOR · MODO LOCAL DISPONIBLE";
-    }
-    updateModeUI();
+  function setLiveStatus(label){$("liveEvent").textContent=label;$("liveEvent").dataset.kind=eventKind;}
+  function setBackendStatus(status){
+    backendStatus=status;const labels={connecting:"CONECTANDO",connected:"EN VIVO",disconnected:"CONTINGENCIA"};
+    statusEl.textContent=labels[status]||"CONTINGENCIA";statusEl.className="status "+status;
+    stateEl.textContent=status==="connected"?(tiktokStatus==="connected"?"TIKTOK LIVE CONECTADO":"BACKEND CONECTADO · TIKTOK EN SIMULACIÓN"):status==="connecting"?"REINTENTANDO CONEXIÓN":"SIN SERVIDOR · EXPEDIENTES LOCALES";
+    if(status!=="connected"){setLiveStatus(status==="connecting"?"CONECTANDO":"CONTINGENCIA");$("avatarWrap").classList.toggle("offline",status==="disconnected");}
+    else {$("avatarWrap").classList.remove("offline");setLiveStatus(tiktokStatus==="connected"?"EN VIVO":"SISTEMA CONECTADO");}
+    $("modeState").textContent=localMode?"MODO LOCAL ACTIVO":status==="connected"?"MODO ONLINE":"CONTINGENCIA LOCAL";
   }
-
-  function loadVoices() {
-    voices = window.speechSynthesis?.getVoices?.() || [];
-    if (!voiceSelect) return;
-    const selected = voiceSelect.value;
-    const chileanVoices = voices
-      .map((voice, index) => ({ voice, index }))
-      .filter(({ voice }) => voice.lang?.toLowerCase().replace("_", "-") === "es-cl");
-    voiceSelect.replaceChildren();
-    if (!chileanVoices.length) {
-      voiceSelect.add(new Option("Voz chilena no disponible en este Android", "unavailable"));
-      voiceSelect.disabled = true;
-      updateVoiceStatus(false);
-      return;
-    }
-    voiceSelect.disabled = false;
-    voiceSelect.add(new Option("Español de Chile (automática)", "auto"));
-    chileanVoices.forEach(({ voice, index }) => {
-      voiceSelect.add(new Option(voice.name + " (Chile)", String(index)));
-    });
-    if ([...voiceSelect.options].some(option => option.value === selected)) voiceSelect.value = selected;
-    updateVoiceStatus(true);
+  function loadVoices(){
+    voices=window.speechSynthesis?.getVoices?.()||[];const previous=voiceSelect.value;
+    const spanish=voices.map((voice,index)=>({voice,index})).filter(x=>/^es([_-]|$)/i.test(x.voice.lang||""));
+    voiceSelect.replaceChildren();voiceSelect.disabled=false;
+    voiceSelect.add(new Option("Automática · español", "auto"));
+    spanish.forEach(({voice,index})=>voiceSelect.add(new Option(voice.name+" · "+voice.lang,String(index))));
+    if([...voiceSelect.options].some(o=>o.value===previous))voiceSelect.value=previous;
+    $("voiceStatus").textContent=spanish.length?spanish.length+" voz o voces en español disponibles.":"No se detectó voz española; se usará la voz predeterminada del teléfono.";
   }
-
-  function updateVoiceStatus(available) {
-    const status = document.getElementById("voiceStatus");
-    if (!status) return;
-    status.textContent = available
-      ? "Voz chilena detectada (es-CL)."
-      : "Este teléfono no ofrece una voz es-CL. Instala/descarga Español (Chile) en los ajustes de texto a voz de Android.";
-    status.dataset.available = String(available);
+  if("speechSynthesis"in window){loadVoices();window.speechSynthesis.onvoiceschanged=loadVoices;}
+  function chooseVoice(){
+    if(voiceSelect.value!=="auto"){const v=voices[Number(voiceSelect.value)];if(v)return v;}
+    return voices.find(v=>/^es[-_]cl$/i.test(v.lang))||voices.find(v=>/^es([_-]|$)/i.test(v.lang))||null;
   }
-
-  if ("speechSynthesis" in window) {
-    loadVoices();
-    window.speechSynthesis.onvoiceschanged = loadVoices;
+  function sanitize(value){
+    return String(value||"").normalize("NFKC").replace(/[\u0000-\u001F\u007F-\u009F]/g," ")
+      .replace(/\p{Extended_Pictographic}/gu,"").replace(/https?:\/\/\S+/gi,"")
+      .replace(/[<>{}\[\]_*~|\\`]/g,"").replace(/[^\p{L}\p{N}\p{P}\p{Zs}¿¡]/gu,"")
+      .replace(/\s+/g," ").trim().slice(0,220);
   }
-
-  function chooseVoice() {
-    if (voiceSelect?.value !== "auto") {
-      const selected = voices[Number(voiceSelect.value)];
-      if (selected?.lang?.toLowerCase().replace("_", "-") === "es-cl") return selected;
-    }
-    return voices.find(item => item.lang?.toLowerCase().replace("_", "-") === "es-cl") || null;
+  async function requestWakeLock(){
+    if(!("wakeLock"in navigator))return;
+    try{wakeLock=await navigator.wakeLock.request("screen");wakeLock.addEventListener("release",()=>{wakeLock=null;});}
+    catch(error){log("No se pudo mantener la pantalla activa: "+(error?.message||"permiso no disponible"));}
   }
-
-
-  function sanitizeSpeech(value = "") {
-    return String(value)
-      .normalize("NFKC")
-      .replace(/[\u0000-\u001F\u007F-\u009F]/g, " ")
-      .replace(/\p{Extended_Pictographic}/gu, "")
-      .replace(/https?:\/\/\S+/gi, "enlace")
-      .replace(/[<>{}\[\]_*~|\\]/g, "")
-      .replace(/\x60/g, "")
-      .replace(/[^\p{L}\p{N}\p{P}\p{Zs}¿¡]/gu, "")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 220);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&audioUnlocked&&!wakeLock)void requestWakeLock();});
+  function unlockAudio(){
+    if("speechSynthesis"in window){window.speechSynthesis.resume();const u=new SpeechSynthesisUtterance("Audio habilitado.");u.volume=0;u.lang="es-CL";window.speechSynthesis.speak(u);loadVoices();}
+    audioUnlocked=true;overlay.classList.add("hidden");void requestWakeLock();log("Audio activado. Voz: "+(chooseVoice()?.name||"predeterminada del dispositivo")+".");
   }
-  function finishAudio() {
-    socket?.emit("audio_finished");
-  }
-
-  function unlockAudio() {
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.resume();
-      const unlock = new SpeechSynthesisUtterance("Audio habilitado.");
-      unlock.lang = "es-CL";
-      unlock.volume = 0;
-      window.speechSynthesis.speak(unlock);
-      loadVoices();
-    }
-    audioUnlocked = true;
-    overlay.classList.add("hidden");
-    const voice = chooseVoice();
-    addLog(voice ? "Audio habilitado. Voz chilena: " + voice.name + "." : "Audio habilitado, pero no hay voz chilena es-CL instalada.");
-  }
-
-  document.getElementById("startButton").addEventListener("click", unlockAudio);
-  document.getElementById("audioUnlock").addEventListener("click", unlockAudio);
-
-  function speak(text, notifyServer = true) {
-    if (!audioUnlocked || !("speechSynthesis" in window)) {
-      addLog("Pulsa ACTIVAR AUDIO para escuchar las respuestas.");
-      if (notifyServer) finishAudio();
-      return;
-    }
-    const utterance = new SpeechSynthesisUtterance(sanitizeSpeech(text));
-    const voice = chooseVoice();
-    if (!voice) {
-      addLog("No se reproduce voz neutra: instala una voz Español (Chile) es-CL en Android.");
-      if (notifyServer) finishAudio();
-      return;
-    }
-    let completed = false;
-    const complete = () => {
-      if (completed) return;
-      completed = true;
-      if (notifyServer) finishAudio();
-    };
-    utterance.lang = voice?.lang || "es-CL";
-    utterance.pitch = 1.0;
-    utterance.rate = 0.96;
-    if (voice) utterance.voice = voice;
-    utterance.onend = complete;
-    utterance.onerror = complete;
+  $("startButton").addEventListener("click",unlockAudio);$("audioUnlock").addEventListener("click",unlockAudio);
+  function finishAudio(){socket?.emit("audio_finished");}
+  function setSpeaking(active){$("avatarWrap").classList.toggle("speaking",active);}
+  function speak(text,notifyServer=true,type="chat"){
+    const clean=sanitize(text);
+    if(!audioUnlocked||!("speechSynthesis"in window)||!clean){if(notifyServer)finishAudio();$("subtitle").textContent=clean||"ACTIVA EL AUDIO";return;}
+    const utterance=new SpeechSynthesisUtterance(clean),voice=chooseVoice();currentUtterance=utterance;
+    utterance.lang=voice?.lang||"es-CL";utterance.voice=voice||null;utterance.rate=0.98;utterance.pitch=0.94;
+    utterance.onstart=()=>{setSpeaking(true);$("subtitle").textContent=clean;};
+    utterance.onboundary=()=>setSpeaking(true);
+    const complete=()=>{setSpeaking(false);if(currentUtterance===utterance)currentUtterance=null;if(notifyServer)finishAudio();};
+    utterance.onend=complete;utterance.onerror=complete;
+    if(type==="gift")$("avatarWrap").classList.add("gift");
     window.speechSynthesis.speak(utterance);
   }
-
-  function localResponse(type, text) {
-    const indexPool = LOCAL_CASES.map((_, index) => index).filter(index => index !== lastLocalCase);
-    const index = indexPool[Math.floor(Math.random() * indexPool.length)] ?? 0;
-    lastLocalCase = index;
-    const response = LOCAL_CASES[index];
-    localHistory.push({ type, text: String(text || "").slice(0, 100), response });
-    if (localHistory.length > 8) localHistory.shift();
-    addLog("CONTINGENCIA " + type.toUpperCase() + ": " + response, "response");
-    speak(response, false);
+  function localResponse(type,text){
+    const pool=LOCAL_CASES.map((_,i)=>i).filter(i=>i!==lastLocalCase),index=pool[Math.floor(Math.random()*pool.length)]??0;
+    lastLocalCase=index;const response=LOCAL_CASES[index];eventKind=type;setLiveStatus(type.toUpperCase());
+    $("captionLabel").textContent="EXPEDIENTE "+String(index+1).padStart(3,"0");$("subtitle").textContent=response;
+    log("CONTINGENCIA "+type.toUpperCase()+": "+response,"response");speak(response,false,type);
   }
-
-  function connect() {
+  function connect(){
     setBackendStatus("connecting");
-    if (typeof window.io !== "function") {
-      setBackendStatus("disconnected");
-      addLog("Socket.IO no disponible. Puedes usar expedientes locales.");
-      return;
-    }
-    socket = window.io(backendUrl, {
-      reconnection: true,
-      reconnectionAttempts: Infinity,
-      reconnectionDelay: 1500,
-      reconnectionDelayMax: 8000,
-      timeout: 8000
+    if(typeof window.io!=="function"){setBackendStatus("disconnected");log("Socket.IO no disponible. Contingencia local activa.");return;}
+    socket=window.io(backendUrl,{reconnection:true,reconnectionAttempts:Infinity,reconnectionDelay:1500,reconnectionDelayMax:8000,timeout:8000});
+    socket.on("connect",()=>{setBackendStatus("connected");log("Backend conectado.");});
+    socket.on("disconnect",reason=>{setBackendStatus("disconnected");log("Backend desconectado: "+reason);});
+    socket.on("connect_error",error=>{setBackendStatus("connecting");log("Reconectando: "+(error.message||"sin respuesta"));});
+    socket.io.on("reconnect_attempt",()=>setBackendStatus("connecting"));
+    socket.on("connection_status",data=>{tiktokStatus=data?.status||"simulation";if(socket.connected)setBackendStatus("connected");});
+    socket.on("queue_update",data=>queueEl.textContent=data?.length??0);
+    socket.on("incoming_event",data=>{eventKind=data.type||"chat";setLiveStatus(eventKind.toUpperCase());$("captionLabel").textContent=(data.username||"USUARIO").toUpperCase();log(eventKind.toUpperCase()+" · "+(data.username||"Anónimo")+" · "+(data.text||""));});
+    socket.on("filtered_event",data=>log("CHAT FILTRADO: "+(data.reason||"spam")));
+    socket.on("queue_rejected",data=>log("EVENTO RECHAZADO: cola llena ("+data.type+")."));
+    socket.on("play_response",data=>{
+      if(localMode){socket.emit("audio_finished");return;}
+      $("subtitle").textContent=data.text||"";$("captionLabel").textContent="EXPEDIENTE C33";
+      log("ARCHIVO C33: "+data.text,"response");speak(data.text,true,data.type);
     });
-    socket.on("connect", () => {
-      setBackendStatus("connected");
-      addLog("Backend conectado: " + backendUrl);
-    });
-    socket.on("disconnect", reason => {
-      setBackendStatus("disconnected");
-      addLog("Backend desconectado (" + reason + "). Modo local disponible.");
-    });
-    socket.on("connect_error", error => {
-      setBackendStatus("connecting");
-      addLog("Reconectando: " + (error.message || "sin respuesta") + ".");
-    });
-    socket.io.on("reconnect_attempt", attempt => {
-      setBackendStatus("connecting");
-      if (attempt === 1 || attempt % 5 === 0) addLog("Intento de reconexión " + attempt + ".");
-    });
-    socket.on("connection_status", data => {
-      tiktokStatus = data?.status || "simulation";
-      if (socket.connected) setBackendStatus("connected");
-    });
-    socket.on("queue_update", data => {
-      queueEl.textContent = data?.length ?? 0;
-    });
-    socket.on("incoming_event", data => {
-      addLog((data.type || "evento").toUpperCase() + " · " +
-        (data.username || "Anónimo") + " · " + (data.text || ""));
-    });
-    socket.on("filtered_event", data => {
-      addLog("CHAT FILTRADO: " + (data.reason || "spam"));
-    });
-    socket.on("queue_rejected", data => {
-      addLog("EVENTO RECHAZADO: cola llena (" + data.type + ").");
-    });
-    socket.on("play_response", data => {
-      if (localMode) {
-        addLog("Respuesta del servidor omitida: modo local activo.");
-        socket.emit("audio_finished");
-        return;
-      }
-      addLog("ARCHIVO 33: " + data.text, "response");
-      speak(data.text);
-    });
-    socket.on("system_message", message => addLog(message));
+    socket.on("system_message",message=>log(message));
   }
-
-  function sendSimulation(type, text) {
-    if (localMode || !socket?.connected) {
-      if (!localMode) addLog("Servidor no disponible. Respuesta local activada para este evento.");
-      localResponse(type, text);
-      return;
-    }
-    socket.emit("simulate_event", { type, text });
+  function sendSimulation(type,text){
+    if(localMode||!socket?.connected){localResponse(type,text);return;}
+    socket.emit("simulate_event",{type,text});
   }
-
-  modeToggle.addEventListener("click", () => {
-    localMode = !localMode;
-    updateModeUI();
-    addLog(localMode ? "Modo local activado. No consume Groq ni requiere conexión." : "Modo online seleccionado.");
-  });
-
-  document.getElementById("localCase").addEventListener("click", () => {
-    localResponse("expediente", "lectura local");
-  });
-
-  document.querySelectorAll("[data-type]").forEach(button => {
-    button.addEventListener("click", () => {
-      const type = button.dataset.type;
-      sendSimulation(type, document.getElementById("testText").value || "Evento de prueba");
-      if (localMode || !socket?.connected) return;
-      addLog("Simulación solicitada: " + type.toUpperCase());
-    });
-  });
-
-  document.getElementById("sendTest").addEventListener("click", () => {
-    sendSimulation("chat", document.getElementById("testText").value || "¿Qué sabemos?");
-  });
-  document.getElementById("audioTest").addEventListener("click", () => {
-    speak("Sistema de voz de Archivo treinta y tres operativo.");
-  });
-
-  document.addEventListener("keydown", event => {
-    if (event.key.toLowerCase() === "h") {
-      overlay.classList.toggle("hidden");
-      if (!overlay.classList.contains("hidden")) audioUnlocked = false;
-    }
-  });
-
-  updateModeUI();
-  connect();
+  $("modeSwitch").addEventListener("click",()=>{liveMode=!liveMode;updateMode();});
+  modeToggle.addEventListener("click",()=>{localMode=!localMode;modeToggle.textContent=localMode?"VOLVER A MODO ONLINE":"ACTIVAR MODO LOCAL";modeToggle.setAttribute("aria-pressed",String(localMode));$("modeState").textContent=localMode?"MODO LOCAL ACTIVO":"MODO ONLINE";log(localMode?"Contingencia local activada.":"Modo online seleccionado.");});
+  $("localCase").addEventListener("click",()=>localResponse("expediente","lectura local"));
+  document.querySelectorAll("[data-type]").forEach(button=>button.addEventListener("click",()=>sendSimulation(button.dataset.type,$("testText").value||"Evento de prueba")));
+  $("sendTest").addEventListener("click",()=>sendSimulation("chat",$("testText").value||"¿Qué sabemos?"));
+  $("audioTest").addEventListener("click",()=>speak("Sistema de voz de Expediente C33 operativo.",false));
+  function tick(){$("clock").textContent=new Intl.DateTimeFormat("es-CL",{timeZone:"America/Santiago",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date());}
+  tick();setInterval(tick,1000);updateMode();connect();
 })();

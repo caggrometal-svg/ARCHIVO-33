@@ -26,5 +26,6 @@ jobs:
         run: |
           node --check backend/server.js
           node --check backend/aiEngine.js
+          node --check backend/webResearch.js
           node --check backend/queueManager.js
           node --check frontend/app.js

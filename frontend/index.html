@@ -5,58 +5,76 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#000000">
   <meta name="archivo33-backend-url" content="https://archivo-33-1.onrender.com">
-  <title>ARCHIVO 33 // LIVE CONTROL</title>
+  <title>EXPEDIENTE C33 // LIVE</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <main class="app">
+  <main class="app" id="app">
     <header class="topbar">
-      <div class="brand"><span class="pulse"></span> ARCHIVO <b>33</b></div>
+      <button class="brand" id="modeSwitch" type="button" aria-label="Cambiar entre Modo Control y Modo LIVE">
+        <span class="pulse"></span> EXPEDIENTE <b>C33</b>
+      </button>
       <div id="status" class="status connecting" role="status" aria-live="polite">CONECTANDO</div>
     </header>
-    <section class="hero">
-      <div class="eyebrow">SISTEMA DE ANÁLISIS EN DIRECTO</div>
-      <h1>LA VERDAD<br><span>NO SE ARCHIVA.</span></h1>
-      <div class="rule"></div>
-      <div class="readout"><span>ESTADO DEL SISTEMA</span><strong id="systemState">CONECTANDO AL BACKEND</strong></div>
-      <div class="readout"><span>EVENTOS EN COLA</span><strong id="queueCount">0</strong></div>
-    </section>
-    <section class="console">
-      <div class="section-title">/// CONSOLA DE EVENTOS</div>
-      <div id="log" class="log" aria-live="polite"><p class="muted">Esperando actividad...</p></div>
-    </section>
-    <section class="controls">
-      <div class="section-title">/// PRUEBA DE RESPUESTA</div>
-      <div class="button-grid">
-        <button type="button" data-type="gift">SIMULAR GIFT</button>
-        <button type="button" data-type="chat">SIMULAR CHAT</button>
-        <button type="button" data-type="follow">SIMULAR FOLLOW</button>
+    <section class="live-stage" aria-live="polite">
+      <div class="live-meta"><span id="liveEvent">SISTEMA EN ESPERA</span><span id="clock">--:--:--</span></div>
+      <div class="avatar-wrap" id="avatarWrap">
+        <svg class="avatar" id="avatar" viewBox="0 0 240 240" role="img" aria-label="Entidad de análisis C33">
+          <defs>
+            <radialGradient id="core"><stop offset="0" stop-color="#00ff66" stop-opacity=".25"/><stop offset=".7" stop-color="#00ff66" stop-opacity=".04"/><stop offset="1" stop-color="#00ff66" stop-opacity="0"/></radialGradient>
+            <filter id="glow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <circle cx="120" cy="120" r="104" fill="none" stroke="#17452a" stroke-width="1"/>
+          <circle cx="120" cy="120" r="88" fill="url(#core)" stroke="#00ff66" stroke-opacity=".65"/>
+          <circle cx="120" cy="120" r="61" fill="#020704" stroke="#00ff66" stroke-width="2" filter="url(#glow)"/>
+          <path d="M120 62 L165 120 L120 178 L75 120 Z" fill="none" stroke="#00ff66" stroke-width="1.5"/>
+          <circle cx="120" cy="120" r="12" fill="#00ff66" filter="url(#glow)"/>
+          <path class="scanner" d="M24 120 H216" stroke="#00ff66" stroke-width="1.5" opacity=".9"/>
+          <g class="freq" stroke="#00ff66" stroke-width="3"><path d="M48 204v-12 M62 204v-22 M76 204v-9 M90 204v-30 M104 204v-16 M118 204v-25 M132 204v-11 M146 204v-28 M160 204v-15 M174 204v-23 M188 204v-10"/></g>
+        </svg>
       </div>
-      <label class="test-label" for="testText">MENSAJE DE PRUEBA</label>
-      <input id="testText" maxlength="180" placeholder="¿Qué ocultan los archivos?" value="¿Qué sabemos realmente de los UAP?">
-      <button id="sendTest" class="primary" type="button">ENVIAR PREGUNTA</button>
-      <label class="test-label" for="voiceSelect">VOZ CHILENA</label>
-      <select id="voiceSelect" aria-label="Seleccionar voz español de Chile"><option value="auto">Buscando voz es-CL...</option></select>
-      <p id="voiceStatus" class="voice-status" aria-live="polite">Buscando voz chilena en Android...</p>
-      <button id="audioUnlock" class="secondary" type="button">ACTIVAR / DESBLOQUEAR AUDIO</button>
-      <button id="audioTest" class="secondary" type="button">PROBAR AUDIO</button>
+      <div class="caption-label" id="captionLabel">ARCHIVO ABIERTO</div>
+      <div class="subtitle" id="subtitle">SISTEMA PREPARADO</div>
+      <div class="live-foot"><span id="liveState">MODO CONTROL</span><span>ARCHIVO 33</span></div>
     </section>
-    <section class="contingency" aria-label="Modo de contingencia">
-      <div class="section-title">/// CONTINGENCIA SIN INTERNET</div>
-      <div class="mode-row">
-        <span id="modeState">MODO ONLINE</span>
-        <button id="modeToggle" class="mode-toggle" type="button" aria-pressed="false">ACTIVAR MODO LOCAL</button>
-      </div>
-      <p class="contingency-copy">Si el servidor se desconecta, puedes seguir usando expedientes y voz desde este teléfono.</p>
-      <button id="localCase" class="local-button" type="button">LEER EXPEDIENTE LOCAL</button>
+    <section class="control-panel" id="controlPanel">
+      <section class="readouts">
+        <div class="readout"><span>ESTADO DEL BACKEND</span><strong id="systemState">CONECTANDO</strong></div>
+        <div class="readout"><span>EVENTOS EN COLA</span><strong id="queueCount">0</strong></div>
+      </section>
+      <section class="console">
+        <div class="section-title">/// CONSOLA DE EVENTOS</div>
+        <div id="log" class="log" aria-live="polite"><p class="muted">Esperando actividad...</p></div>
+      </section>
+      <section class="controls">
+        <div class="section-title">/// PRUEBA DE RESPUESTA</div>
+        <div class="button-grid">
+          <button type="button" data-type="gift">SIMULAR GIFT</button>
+          <button type="button" data-type="chat">SIMULAR CHAT</button>
+          <button type="button" data-type="follow">SIMULAR FOLLOW</button>
+        </div>
+        <label class="test-label" for="testText">MENSAJE DE PRUEBA</label>
+        <input id="testText" maxlength="180" value="¿Qué sabemos realmente de los UAP?">
+        <button id="sendTest" class="primary" type="button">ENVIAR PREGUNTA</button>
+        <label class="test-label" for="voiceSelect">VOZ EN ESPAÑOL</label>
+        <select id="voiceSelect" aria-label="Seleccionar voz en español"><option value="auto">Seleccionando voz...</option></select>
+        <p id="voiceStatus" class="voice-status" aria-live="polite">Buscando voces instaladas en Android...</p>
+        <button id="audioUnlock" class="secondary" type="button">ACTIVAR AUDIO</button>
+        <button id="audioTest" class="secondary" type="button">PROBAR AUDIO</button>
+      </section>
+      <section class="contingency">
+        <div class="section-title">/// CONTINGENCIA</div>
+        <div class="mode-row"><span id="modeState">MODO ONLINE</span><button id="modeToggle" class="mode-toggle" type="button" aria-pressed="false">ACTIVAR MODO LOCAL</button></div>
+        <p class="contingency-copy">Si se interrumpe la conexión, los expedientes locales siguen disponibles.</p>
+        <button id="localCase" class="local-button" type="button">LEER EXPEDIENTE LOCAL</button>
+      </section>
     </section>
-    <footer>ARCHIVO 33 <span>·</span> INVESTIGA. CONTRASTA. CONCLUYE.</footer>
+    <footer id="controlFooter">INVESTIGA · CONTRASTA · CONCLUYE</footer>
   </main>
   <div id="startOverlay" class="overlay">
     <div class="overlay-card">
-      <div class="eyebrow">SISTEMA DE VOZ BLOQUEADO</div>
-      <h2>INICIAR<br>ARCHIVO 33</h2>
-      <p>Activa el audio con un toque para permitir respuestas habladas en este dispositivo.</p>
+      <div class="eyebrow">SISTEMA DE VOZ</div><h2>EXPEDIENTE<br>C33</h2>
+      <p>Activa el audio con un toque. La pantalla solicitará mantenerse encendida durante el directo.</p>
       <button id="startButton" class="primary" type="button">ACTIVAR AUDIO</button>
     </div>
   </div>
