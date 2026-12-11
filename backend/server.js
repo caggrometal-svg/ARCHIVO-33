@@ -93,7 +93,8 @@ function safeError(error) {
   const message = String(source?.message || error?.info || error?.reason || error?.message || "error sin mensaje")
     .replace(/(cookie|sessionid|token|authorization|api[_-]?key)=?[^\s,;]*/gi, "$1=[REDACTED]")
     .slice(0, 500);
-  const stack = String(source?.stack || error?.stack || "").replace(/(cookie|sessionid|token|authorization|api[_-]?key)=?[^\\s,;]*/gi, "$1=[REDACTED]").slice(0, 1800);\n  return { name: String(source?.name || error?.name || "Error").slice(0, 80), code, message, stack };
+  const stack = String(source?.stack || error?.stack || "").replace(/(cookie|sessionid|token|authorization|api[_-]?key)=?[^\s,;]*/gi, "$1=[REDACTED]").slice(0, 1800);
+  return { name: String(source?.name || error?.name || "Error").slice(0, 80), code, message, stack };
 }
 
 let tiktokConnection = null;
