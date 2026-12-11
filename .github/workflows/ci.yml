@@ -1,0 +1,30 @@
+name: ARCHIVO 33 CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm install --no-audit --no-fund
+      - name: Run automated tests
+        working-directory: backend
+        run: npm test
+      - name: Check JavaScript syntax
+        run: |
+          node --check backend/server.js
+          node --check backend/aiEngine.js
+          node --check backend/queueManager.js
+          node --check frontend/app.js
