@@ -20,12 +20,14 @@ export function sanitizeSpeech(value = "") {
   return text.slice(0, MAX_SPEECH_CHARS);
 }
 function summarize(item) {
-  const sources = Array.isArray(item.fuentes) ? item.fuentes.slice(0, 3).map(x => typeof x === "string" ? x : x?.titulo || x?.nombre || x?.url).filter(Boolean).join(", ") : "";
-  const speculation = item.especulacion || item.hipotesis || "No hay hipótesis documentada en esta ficha.";
+  const sources = Array.isArray(item.fuentes)
+    ? item.fuentes.slice(0, 3).map(x => typeof x === "string" ? x : x?.titulo || x?.nombre || x?.url).filter(Boolean).join(", ")
+    : typeof item.fuentes === "string" ? item.fuentes : "";
   return [
     item.titulo,
     "Evidencia registrada: " + (item.evidencia || "sin detalle documental"),
-    "Hipótesis: " + speculation,
+    "Hipótesis: " + (item.hipotesis || "no documentada"),
+    "Especulación: " + (item.especulacion || "no documentada"),
     "Estado: " + (item.estado || "no evaluado"),
     "Fuentes atribuidas: " + (sources || "no especificadas en la ficha")
   ].join(". ");
