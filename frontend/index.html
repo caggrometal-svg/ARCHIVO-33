@@ -4,8 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <!-- Edita este único valor después de desplegar el backend en Render. Déjalo vacío para usar el mismo dominio. -->
-  <meta name="archivo33-backend-url" content="">
+  <meta name="archivo33-backend-url" content="https://archivo-33-1.onrender.com">
   <title>ARCHIVO 33 // LIVE CONTROL</title>
   <link rel="stylesheet" href="./style.css">
 </head>
@@ -36,6 +35,9 @@
       <label class="test-label" for="testText">MENSAJE DE PRUEBA</label>
       <input id="testText" maxlength="180" placeholder="¿Qué ocultan los archivos?" value="¿Qué sabemos realmente de los UAP?">
       <button id="sendTest" class="primary" type="button">ENVIAR PREGUNTA</button>
+      <label class="test-label" for="voiceSelect">VOZ EN ESPAÑOL</label>
+      <select id="voiceSelect" aria-label="Seleccionar voz en español"><option value="auto">Voz española automática</option></select>
+      <button id="audioUnlock" class="secondary" type="button">ACTIVAR / DESBLOQUEAR AUDIO</button>
       <button id="audioTest" class="secondary" type="button">PROBAR AUDIO</button>
     </section>
     <footer>ARCHIVO 33 <span>·</span> INVESTIGA. CONTRASTA. CONCLUYE.</footer>
