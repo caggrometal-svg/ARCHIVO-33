@@ -45,13 +45,13 @@ No guardes la clave Groq en Vercel ni en archivos del frontend. Tras desplegar, 
 
 Proyecto conectado: **archivo-33**. Repositorio: `caggrometal-svg/ARCHIVO-33`, rama `main`.
 
-- URL pública asignada: https://archivo-33.vercel.app
+- URL pública asignada: https://archivo-33-iac33.vercel.app
 - Root Directory: `frontend`.
 - Framework Preset: Other (sitio estático).
 - Build Command: vacío; Output Directory: `.`.
 - No requiere variables de entorno en Vercel: el backend predeterminado está definido en `frontend/index.html` como `https://archivo-33-1.onrender.com`.
 - Si necesitas cambiarlo, define `window.ARCHIVO33_BACKEND_URL` antes de cargar `app.js` o modifica la meta `archivo33-backend-url` en `index.html`.
-- Si `FRONTEND_ORIGINS` está restringida en Render, agrega `https://archivo-33.vercel.app` a esa variable y redepliega el backend.
+- Si `FRONTEND_ORIGINS` está restringida en Render, agrega `https://archivo-33-iac33.vercel.app` a esa variable y redepliega el backend.
 
 El cliente Socket.IO se carga desde el CDN oficial. Si ese script no está disponible, el panel conserva el modo local y los expedientes descargados en el frontend.
 
@@ -82,7 +82,7 @@ Las pruebas cubren prioridad pendiente, autorización de confirmación de audio,
 
 ## Validación en Android
 
-1. Abre https://archivo-33.vercel.app en Chrome Android en orientación vertical.
+1. Abre https://archivo-33-iac33.vercel.app en Chrome Android en orientación vertical.
 2. Toca **ACTIVAR AUDIO** y concede sonido al navegador; esta acción táctil desbloquea SpeechSynthesis.
 3. En **VOZ EN ESPAÑOL**, elige una voz `es-*` disponible y pulsa **PROBAR AUDIO**.
 4. Comprueba el indicador del backend. En Render Free, espera a que el servicio despierte si estaba suspendido.
