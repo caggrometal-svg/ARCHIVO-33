@@ -5,20 +5,22 @@ export class QueueManager {
     this.audioTimeoutMs = audioTimeoutMs;
     this.items = [];
     this.busy = false;
+    this.lastAudioFinishedAt = 0;
   }
 
-  priority(type, text = "") {
+  // Orden estable solicitado: gift -> chat -> follow.
+  priority(type) {
     if (type === "gift") return 3;
-    if (type === "chat" && /[?¿]|qué|que|por qué|como|cómo|quién|quien|dónde|donde|verdad|ovni|misterio/i.test(text)) return 2;
-    if (type === "chat") return 1;
-    if (type === "follow") return 0;
-    return 1;
+    if (type === "chat") return 2;
+    if (type === "follow") return 1;
+    return 0;
   }
 
   enqueue(item) {
+    if (!item || typeof item.respond !== "function") return false;
     const entry = {
       ...item,
-      priority: this.priority(item.type, item.text),
+      priority: this.priority(item.type),
       createdAt: Date.now()
     };
 
@@ -28,7 +30,10 @@ export class QueueManager {
           current.priority < items[lowest].priority ? index : lowest,
         0
       );
-      if (this.items[lowestIndex].priority >= entry.priority) return false;
+      if (this.items[lowestIndex].priority >= entry.priority) {
+        this.io.emit("queue_rejected", { type: item.type, reason: "queue_full" });
+        return false;
+      }
       this.items.splice(lowestIndex, 1);
     }
 
@@ -40,7 +45,7 @@ export class QueueManager {
   }
 
   emitQueueSize() {
-    this.io.emit("queue_update", { length: this.items.length });
+    this.io.emit("queue_update", { length: this.items.length, processing: this.busy });
   }
 
   waitForAudio() {
@@ -77,13 +82,15 @@ export class QueueManager {
         type: item.type,
         username: item.username || "Anónimo"
       });
+      // No se procesa el siguiente evento hasta recibir audio_finished o agotar timeout.
       await this.waitForAudio();
     } catch (error) {
       console.error("[queue] Error procesando evento:", error?.message || error);
       this.io.emit("system_message", "Evento registrado. La respuesta automática no estuvo disponible.");
     } finally {
       this.busy = false;
-      setTimeout(() => void this.process(), 200);
+      this.emitQueueSize();
+      setTimeout(() => void this.process(), 150);
     }
   }
 }
