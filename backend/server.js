@@ -240,7 +240,7 @@ app.get("/ready", (_req, res) => {
   const ready = securityReady && tiktokState === "connected" && publicLiveEnabled;
   res.status(ready ? 200 : 503).json({
     ready, publicLiveEnabled, server: "up", security: securityReady ? "configured" : "misconfigured",
-    groq: process.env.GROQ_API_KEY ? "configured_optional" : "local_only",
+    groq: ai.getGroqStatus(),
     tiktok: tiktokState, lastTikTokEventAt: tiktokLastEventAt, lastTikTokError: tiktokLastError ? { reason: tiktokLastError.reason, code: tiktokLastError.code, at: tiktokLastError.at } : null
   });
 });
