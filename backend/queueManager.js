@@ -77,13 +77,15 @@ export class QueueManager {
 
     try {
       const response = await item.respond();
+      // Registrar el listener antes de emitir para no perder una confirmación rápida.
+      const audioConfirmation = this.waitForAudio();
       this.io.emit("play_response", {
         text: String(response || "Expediente abierto. No hay una conclusión verificada."),
         type: item.type,
         username: item.username || "Anónimo"
       });
       // No se procesa el siguiente evento hasta recibir audio_finished o agotar timeout.
-      await this.waitForAudio();
+      await audioConfirmation;
     } catch (error) {
       console.error("[queue] Error procesando evento:", error?.message || error);
       this.io.emit("system_message", "Evento registrado. La respuesta automática no estuvo disponible.");
