@@ -113,6 +113,10 @@
   function unlockAudio() {
     if ("speechSynthesis" in window) {
       window.speechSynthesis.resume();
+      const unlock = new SpeechSynthesisUtterance("Audio habilitado.");
+      unlock.lang = "es-CL";
+      unlock.volume = 0;
+      window.speechSynthesis.speak(unlock);
       loadVoices();
     }
     audioUnlocked = true;
