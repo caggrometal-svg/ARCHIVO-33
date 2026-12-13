@@ -1,6 +1,7 @@
 (() => {
-  const configuredUrl = String(window.ARCHIVO33_BACKEND_URL || document.querySelector('meta[name="archivo33-backend-url"]')?.content || "").trim();
   const isFeaturePreview = window.location.hostname === "archivo-33-git-feat-archive33-internet-tor-iac33.vercel.app";
+  const metaBackendUrl = document.querySelector('meta[name="archivo33-backend-url"]')?.content || "";
+  const configuredUrl = String(window.ARCHIVO33_BACKEND_URL || (isFeaturePreview ? "" : metaBackendUrl)).trim();
   const defaultBackendUrl = isFeaturePreview ? "https://archivo-33-tor-staging.onrender.com" : "https://archivo-33-1.onrender.com";
   const backendUrl = configuredUrl.replace(/\/$/, "") || defaultBackendUrl;
   const $ = id => document.getElementById(id);
