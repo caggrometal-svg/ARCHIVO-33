@@ -53,6 +53,17 @@ if (!onion.response.ok || onion.body.status !== 200 || !String(onion.body.text |
   throw new Error("RENDER_ONION_FAILED: " + JSON.stringify(onion.body).slice(0, 500));
 }
 
+const research = await fetchJson(base + "/api/responder", {
+  method: "POST",
+  headers: { "content-type": "application/json", accept: "application/json", origin: previewOrigin },
+  body: JSON.stringify({ query: "NASA Artemis program" })
+});
+const liveSources = Array.isArray(research.body.sources) ? research.body.sources : [];
+if (!research.response.ok || research.body.status !== "ok" || liveSources.length === 0 ||
+    !liveSources.every(source => /^https?:\/\//i.test(source.url || ""))) {
+  throw new Error("RENDER_LIVE_RESEARCH_FAILED: " + JSON.stringify(research.body).slice(0, 700));
+}
+
 const socketUrl = base + "/socket.io/?EIO=4&transport=polling";
 const socket = await fetch(socketUrl, {
   headers: { origin: previewOrigin },
@@ -72,6 +83,8 @@ console.log(JSON.stringify({
   torExitIpReturned: Boolean(tor.exitIp),
   onionHttpStatus: onion.body.status,
   onionCharacters: onion.body.text.length,
+  liveWebSources: liveSources.length,
+  sourceProviders: [...new Set(liveSources.map(source => source.source))],
   socketIoHandshake: socket.ok,
   frontendOriginAllowed: allowedOrigin === previewOrigin,
   previewOrigin
