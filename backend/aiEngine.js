@@ -55,19 +55,20 @@ export class AIEngine {
   getGroqStatus() {
     const key = readGroqKey();
     return {
-      configured: Boolean(key),
+      configured: Boolean(key.trim()),
       formatValid: groqKeyFormatValid(key),
       model: this.model,
       verified: this.groqStatus.verified,
-      status: key ? this.groqStatus.status : "not_configured",
+      status: key.trim() ? this.groqStatus.status : "not_configured",
       lastCheckedAt: this.groqStatus.lastCheckedAt,
-      error: this.groqStatus.error
+      error: this.groqStatus.error,
+      providerCode: this.groqStatus.providerCode || null
     };
   }
 
   async requestGroq(messages, maxTokens = 120) {
     const key = readGroqKey();
-    if (!key) {
+    if (!key.trim()) {
       this.groqStatus = { ...this.groqStatus, configured: false, verified: false, status: "not_configured", error: "missing_key" };
       return { ok: false, error: "missing_key" };
     }
