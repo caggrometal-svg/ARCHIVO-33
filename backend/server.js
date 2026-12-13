@@ -8,6 +8,7 @@ import { TikTokLiveConnection, WebcastEvent, ControlEvent } from "tiktok-live-co
 import { QueueManager } from "./queueManager.js";
 import { AIEngine } from "./aiEngine.js";
 import { normalizeTikTokUsername, normalizeTikTokEvent, safeTikTokErrorDetails, nextTikTokReconnectDelay } from "./tiktokRuntime.js";
+import { evaluateReadiness } from "./readiness.js";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -40,17 +41,29 @@ const MAX_USER_MESSAGES = 5;
 app.get("/", (_req, res) => res.json({ name: "ARCHIVO 33", status: "ok", mode: tiktokState }));
 app.get("/health", (_req, res) => res.status(200).json({ status: "ok", service: "ARCHIVO 33" }));
 
-app.get("/ready", async (_req, res) => {
+app.get("/ready", (_req, res) => {
   const groq = ai.getGroqStatus();
   const checks = {
     process: true,
-    tiktok: { status: tiktokState, connected: tiktokState === "connected", usernameConfigured: Boolean(normalizeTikTokUsername(process.env.TIKTOK_USERNAME)) },
-    groq: { configured: groq.configured, formatValid: groq.formatValid, verified: groq.verified, status: groq.status },
+    tiktok: {
+      status: tiktokState,
+      connected: tiktokState === "connected",
+      usernameConfigured: Boolean(normalizeTikTokUsername(process.env.TIKTOK_USERNAME)),
+      simulation: tiktokState === "simulation"
+    },
+    groq: {
+      configured: groq.configured,
+      formatValid: groq.formatValid,
+      verified: groq.verified,
+      status: groq.status,
+      providerCode: groq.providerCode
+    },
     audioClientConnected: Boolean(queue.audioClientId),
-    audioUnlocked: Boolean(queue.audioReady)
+    audioUnlocked: Boolean(queue.audioReady),
+    audioScope: "browser_tts_only_not_stream_output"
   };
-  const ready = checks.tiktok.connected && checks.groq.verified && checks.audioClientConnected && checks.audioUnlocked;
-  return res.status(ready ? 200 : 503).json({ status: ready ? "ready" : "not_ready", mode: checks.tiktok.connected ? "live" : checks.tiktok.status === "simulation" ? "simulation" : "unavailable", checks });
+  const result = evaluateReadiness(checks);
+  return res.status(result.httpStatus).json(result.body);
 });
 
 app.post("/api/diagnostics/groq", async (req, res) => {
