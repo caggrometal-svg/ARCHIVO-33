@@ -9,7 +9,7 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY --chown=node:node package*.json ./
-RUN npm ci --omit=dev --no-audit --no-fund
+RUN npm install --omit=dev --no-audit --no-fund
 COPY --chown=node:node . .
 USER node
 ENV NODE_ENV=production
