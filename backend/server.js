@@ -7,7 +7,7 @@ import { Server } from "socket.io";
 import { TikTokLiveConnection, WebcastEvent, ControlEvent } from "tiktok-live-connector";
 import { QueueManager } from "./queueManager.js";
 import { AIEngine } from "./aiEngine.js";
-import { normalizeTikTokUsername, normalizeTikTokEvent, safeTikTokErrorDetails, nextTikTokReconnectDelay } from "./tiktokRuntime.js";
+import { normalizeTikTokUsername, enqueueTikTokEvent, safeTikTokErrorDetails, nextTikTokReconnectDelay } from "./tiktokRuntime.js";
 import { evaluateReadiness } from "./readiness.js";
 
 const app = express();
@@ -79,6 +79,7 @@ app.post("/api/diagnostics/groq", async (req, res) => {
     formatValid: result.formatValid,
     verified: result.verified,
     providerStatus: result.status,
+    providerCode: result.providerCode,
     checkedAt: result.lastCheckedAt,
     error: result.error
   });
@@ -290,21 +291,17 @@ function rejectChatSpam(text, username = "Anónimo") {
 
 function queueEvent(type, data = {}) {
   try {
-    const normalized = normalizeTikTokEvent(type, data);
-    if (!normalized) return false;
-    const { text, username } = normalized;
-    if (type === "chat") {
-      const rejection = rejectChatSpam(text, username);
-      if (rejection) {
-        io.emit("filtered_event", { type, reason: rejection });
-        return false;
-      }
-    }
-    return queue.enqueue({
+    return enqueueTikTokEvent({
       type,
-      text,
-      username,
-      respond: () => ai.answer({ text, type, username })
+      data,
+      queue,
+      io,
+      rejectChat: rejectChatSpam,
+      respond: ({ text, type: eventType, username }) => ai.answer({
+        text,
+        type: eventType,
+        username
+      })
     });
   } catch (error) {
     console.warn("[events] Evento descartado", JSON.stringify(safeErrorDetails(error)));
