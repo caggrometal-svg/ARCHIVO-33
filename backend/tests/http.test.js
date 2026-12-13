@@ -56,7 +56,7 @@ test("HTTP health, readiness and protected diagnostics behave honestly", async (
     const diagnostics = await fetch(base + "/api/diagnostics/groq", { method: "POST" });
     assert.equal(diagnostics.status, 404);
     const simulation = await fetch(base + "/simulate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "chat", text: "test" }) });
-    assert.equal(simulation.status, 404);
+    assert.equal(simulation.status, 401);
   } finally {
     child.kill("SIGTERM");
     await Promise.race([once(child, "exit"), new Promise(resolve => setTimeout(resolve, 2000))]);
