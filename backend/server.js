@@ -14,7 +14,7 @@ const allowedOrigins = (process.env.FRONTEND_ORIGINS || "")
 
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) return callback(null, true);
+    if (!origin || origin === "https://appassets.androidplatform.net" || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) return callback(null, true);
     return callback(new Error("Origen no permitido por FRONTEND_ORIGINS"));
   }
 }));
