@@ -90,14 +90,14 @@ function normalizeTikTokUsername() {
 }
 
 function safeErrorDetails(error) {
-  const message = String(error?.message || "Error sin mensaje").replace(/(Bearer\\s+)[^\\s]+/gi, "$1[REDACTED]")
-    .replace(/(token|cookie|authorization|api[_-]?key)(\\s*[:=]\\s*)[^\\s,;]+/gi, "$1$2[REDACTED]").slice(0, 240);
+  const message = String(error?.message || "Error sin mensaje").replace(/(Bearer\s+)[^\s]+/gi, "$1[REDACTED]")
+    .replace(/(token|cookie|authorization|api[_-]?key)(\s*[:=]\s*)[^\s,;]+/gi, "$1$2[REDACTED]").slice(0, 240);
   const cause = error?.cause;
   return {
     name: String(error?.name || "Error").slice(0, 60),
     message,
     code: String(error?.code || error?.statusCode || "").slice(0, 60) || null,
-    cause: cause ? String(cause?.message || cause).replace(/(Bearer\\s+)[^\\s]+/gi, "$1[REDACTED]").slice(0, 160) : null
+    cause: cause ? String(cause?.message || cause).replace(/(Bearer\s+)[^\s]+/gi, "$1[REDACTED]").slice(0, 160) : null
   };
 }
 
