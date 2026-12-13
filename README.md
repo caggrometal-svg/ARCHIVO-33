@@ -20,7 +20,7 @@ Variables en Render:
 - `GROQ_MODEL`: modelo Groq; por defecto `llama-3.3-70b-versatile`.
 - `DIAGNOSTICS_TOKEN`: token aleatorio de al menos 24 caracteres para autorizar la prueba real de Groq; nunca se comparte en el navegador ni en el repositorio.
 - `TIKTOK_USERNAME`: usuario sin @; vacío mantiene simulación.
-- `ENABLE_SIMULATION_ENDPOINT`: `false` por defecto; solo `true` durante pruebas controladas. Las rutas de simulación públicas quedan deshabilitadas en producción por defecto.
+- `ENABLE_SIMULATION_ENDPOINT`: `false` por defecto; solo `true` durante pruebas controladas. Las rutas de simulación públicas quedan deshabilitadas en producción por defecto.\n- `LIVE_AUDIO_OUTPUT_VERIFIED`: `false` por defecto; cambiar a `true` solo después de comprobar el audio en una grabación o visor independiente de TikTok LIVE.
 - `/api/responder` limita las consultas a 10 por minuto por IP.
 - `FRONTEND_ORIGINS`: por ejemplo `https://archivo-33.vercel.app`.
 - `PORT`: Render lo asigna automáticamente.
@@ -76,4 +76,4 @@ node --check ../frontend/app.js
 
 ## Límites y validación en vivo
 
-`GET /health` conserva HTTP 200 y `{"status":"ok"}`. Las pruebas automatizadas no demuestran conectividad externa de Render, disponibilidad de Groq, recepción real de eventos TikTok, compatibilidad TTS de cada Android ni publicación de Vercel. La voz sale del navegador del teléfono mediante Web Speech, no del servidor ni de la cámara. El evento `audio_ready` solo confirma que el navegador desbloqueó Web Speech; no prueba que el sonido llegue a TikTok LIVE. Por seguridad, `/ready` exige `audioStreamOutputVerified`, actualmente falso hasta implementar y probar una ruta de audio real hacia la transmisión. La investigación Wikipedia aporta contexto de enciclopedia, no verificación periodística independiente.
+`GET /health` conserva HTTP 200 y `{"status":"ok"}`. Las pruebas automatizadas no demuestran conectividad externa de Render, disponibilidad de Groq, recepción real de eventos TikTok, compatibilidad TTS de cada Android ni publicación de Vercel. La voz sale del navegador del teléfono mediante Web Speech, no del servidor ni de la cámara. El evento `audio_ready` solo confirma que el navegador desbloqueó Web Speech; no prueba que el sonido llegue a TikTok LIVE. Por seguridad, `/ready` exige `LIVE_AUDIO_OUTPUT_VERIFIED=true`, además del navegador conectado y desbloqueado. Solo se debe activar tras confirmar que la voz se escucha en una grabación o visor independiente del LIVE; Web Speech por sí solo no demuestra salida al stream. La investigación Wikipedia aporta contexto de enciclopedia, no verificación periodística independiente.
