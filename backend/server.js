@@ -224,3 +224,43 @@ async function connectTikTok() {
   }
 }
 
+function normalizeSimulationType(type) {
+  return ["gift", "chat", "follow"].includes(type) ? type : null;
+}
+
+app.post("/simulate", (req, res) => {
+  const type = normalizeSimulationType(req.body?.type);
+  if (!type) return res.status(400).json({ status: "error", message: "type debe ser gift, chat o follow" });
+  const text = String(req.body?.text || "Evento de prueba").slice(0, 300);
+  const accepted = queueEvent(type, {
+    text,
+    nickname: String(req.body?.username || "Prueba Android").slice(0, 40)
+  });
+  return res.status(accepted ? 202 : 429).json({
+    status: accepted ? "queued" : "filtered_or_queue_full",
+    type
+  });
+});
+
+io.on("connection", socket => {
+  queue.setAudioClient(socket.id);
+  socket.emit("connection_status", {
+    status: tiktokState,
+    usernameConfigured: Boolean(normalizeTikTokUsername())
+  });
+  socket.on("simulate_event", payload => {
+    const { type, text } = payload || {};
+    const safeType = normalizeSimulationType(type);
+    if (!safeType) return;
+    queueEvent(safeType, { text: String(text || "Evento de prueba").slice(0, 300), nickname: "Prueba Android" });
+  });
+  socket.on("audio_ready", () => queue.setAudioReady(socket.id, true));
+  socket.on("audio_finished", () => queue.acknowledgeAudio(socket.id));
+  socket.on("disconnect", () => queue.clearAudioClient(socket.id));
+});
+
+const port = Number(process.env.PORT || 3000);
+server.listen(port, "0.0.0.0", () => {
+  console.log("[server] ARCHIVO 33 escuchando en puerto " + port);
+  void connectTikTok();
+});
