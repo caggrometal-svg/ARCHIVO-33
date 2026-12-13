@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { once } from "node:events";
+import { fileURLToPath } from "node:url";
 
 async function freePort() {
   const probe = createServer();
@@ -15,8 +16,10 @@ async function freePort() {
 
 test("HTTP health, readiness and protected diagnostics behave honestly", async () => {
   const port = await freePort();
-  const child = spawn(process.execPath, ["server.js"], {
-    cwd: process.cwd(),
+  const backendDir = fileURLToPath(new URL("../", import.meta.url));
+  const serverPath = fileURLToPath(new URL("../server.js", import.meta.url));
+  const child = spawn(process.execPath, [serverPath], {
+    cwd: backendDir,
     env: { ...process.env, PORT: String(port), TIKTOK_USERNAME: "", GROQ_API_KEY: "", FRONTEND_ORIGINS: "" },
     stdio: ["ignore", "ignore", "pipe"]
   });
@@ -28,7 +31,7 @@ test("HTTP health, readiness and protected diagnostics behave honestly", async (
     let health = null;
     const deadline = Date.now() + 8000;
     while (Date.now() < deadline) {
-      if (child.exitCode !== null) throw new Error("Server exited: " + stderr.slice(0, 1000));
+      if (child.exitCode !== null) throw new Error("Server exited (code=" + child.exitCode + ", signal=" + child.signalCode + "): " + stderr.slice(0, 1000));
       try {
         health = await fetch(base + "/health", { signal: AbortSignal.timeout(700) });
         break;
