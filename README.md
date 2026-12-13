@@ -37,6 +37,15 @@ Variables en Render:
 
 El panel Vercel y sus ajustes de proyecto son externos al repositorio; confirma allí Root Directory y dominio. No guardes `GROQ_API_KEY` en Vercel ni en el frontend.
 
+## Seguridad del panel
+
+- Configura `CONTROL_TOKEN` en Render con un valor aleatorio de al menos 32 bytes.
+- El panel Android lo solicita al iniciar y lo conserva solo en `sessionStorage`; no lo publiques ni lo incluyas en Vercel.
+- `PUBLIC_LIVE_ENABLED=false` debe mantenerse hasta completar una prueba privada real.
+- Las rutas de respuesta y simulación, y el canal Socket.IO, exigen el token de control.
+- `/ready` exige seguridad configurada, habilitación LIVE, TikTok conectado, Groq verificado, cliente de audio y confirmación externa de audio.
+- `LIVE_AUDIO_OUTPUT_VERIFIED` es una atestación operativa manual: solo debe activarse después de escuchar el audio desde otra cuenta/dispositivo.
+
 ## Funciones
 
 - Modo Control y Modo LIVE vertical 9:16. Toca el encabezado EXPEDIENTE C33 para alternar.
