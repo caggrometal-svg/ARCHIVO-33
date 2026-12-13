@@ -9,6 +9,7 @@ import { QueueManager } from "./queueManager.js";
 import { AIEngine } from "./aiEngine.js";
 
 const app = express();
+app.set("trust proxy", 1);
 const server = http.createServer(app);
 const allowedOrigins = (process.env.FRONTEND_ORIGINS || "")
   .split(",").map(value => value.trim()).filter(Boolean);
@@ -22,7 +23,8 @@ app.use(cors({
 app.use(express.json({ limit: "32kb" }));
 
 const io = new Server(server, {
-  cors: { origin: allowedOrigins, methods: ["GET", "POST"] }
+  cors: { origin: allowedOrigins, methods: ["GET", "POST"] },
+  maxHttpBufferSize: 16 * 1024
 });
 const queue = new QueueManager(io);
 const ai = new AIEngine();
@@ -67,7 +69,23 @@ app.post("/api/diagnostics/groq", async (req, res) => {
   });
 });
 
+const responderWindows = new Map();
+function allowResponderRequest(ip) {
+  const now = Date.now();
+  const key = String(ip || "unknown").slice(0, 80);
+  const current = responderWindows.get(key);
+  if (!current || now - current.startedAt >= 60_000) {
+    responderWindows.set(key, { startedAt: now, count: 1 });
+    if (responderWindows.size > 5000) responderWindows.delete(responderWindows.keys().next().value);
+    return true;
+  }
+  if (current.count >= 10) return false;
+  current.count += 1;
+  return true;
+}
+
 app.post("/api/responder", async (req, res) => {
+  if (!allowResponderRequest(req.ip)) return res.status(429).json({ status: "error", message: "Límite temporal de consultas alcanzado." });
   const query = String(req.body?.query ?? req.body?.text ?? "").trim();
   if (!query) return res.status(400).json({ status: "error", message: "Falta el campo query." });
   if (query.length > 1200) return res.status(413).json({ status: "error", message: "La consulta supera 1200 caracteres." });
@@ -229,6 +247,7 @@ function normalizeSimulationType(type) {
 }
 
 app.post("/simulate", (req, res) => {
+  if (process.env.ENABLE_SIMULATION_ENDPOINT !== "true") return res.status(404).json({ status: "not_found" });
   const type = normalizeSimulationType(req.body?.type);
   if (!type) return res.status(400).json({ status: "error", message: "type debe ser gift, chat o follow" });
   const text = String(req.body?.text || "Evento de prueba").slice(0, 300);
@@ -249,6 +268,10 @@ io.on("connection", socket => {
     usernameConfigured: Boolean(normalizeTikTokUsername())
   });
   socket.on("simulate_event", payload => {
+    if (process.env.ENABLE_SIMULATION_ENDPOINT !== "true") {
+      socket.emit("simulation_disabled");
+      return;
+    }
     const { type, text } = payload || {};
     const safeType = normalizeSimulationType(type);
     if (!safeType) return;
