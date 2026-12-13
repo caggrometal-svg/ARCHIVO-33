@@ -40,7 +40,7 @@ function localAnswer(query) {
 
 export class AIEngine {
   constructor({ historyLimit = 12 } = {}) {
-    this.model = String(process.env.GROQ_MODEL || "llama-3.3-70b-versatile").trim();
+    this.model = String(process.env.GROQ_MODEL || "").trim() || "llama-3.3-70b-versatile";
     this.historyLimit = historyLimit;
     this.history = [];
     this.groqBlockedUntil = 0;
