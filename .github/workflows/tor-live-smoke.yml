@@ -37,3 +37,21 @@ jobs:
       - name: Remove container
         if: always()
         run: docker rm -f archivo33-tor-smoke || true
+
+
+  render-staging-live:
+    needs: docker-tor-live
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify Render staging, Tor onion fetch and Vercel CORS
+        run: node backend/scripts/render-staging-smoke.js
+        env:
+          ARCHIVO33_BASE_URL: https://archivo-33-tor-staging.onrender.com
+          ARCHIVO33_PREVIEW_ORIGIN: https://archivo-33-git-feat-archive33-internet-tor-iac33.vercel.app
