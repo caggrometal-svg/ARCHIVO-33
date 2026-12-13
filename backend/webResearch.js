@@ -3,7 +3,11 @@ const WIKI_ENDPOINTS = [
   "https://en.wikipedia.org/w/api.php"
 ];
 const SEARCH_ENDPOINT = "https://html.duckduckgo.com/html/";
-const CONVERSATIONAL = /^(hola|buenas|buenos días|buenas tardes|buenas noches|gracias|ok|vale|sí|no|jaja+|jeje+|cómo estás|qué tal)(?:[,.!?\s].*)?$/i;
+const RSS_ENDPOINTS = [
+  { name: "Bing", url: "https://www.bing.com/search", params: query => ({ q: query, format: "rss" }) },
+  { name: "Google News", url: "https://news.google.com/rss/search", params: query => ({ q: query, hl: "es-419", gl: "CL", ceid: "CL:es-419" }) }
+];
+const CONVERSATIONAL = /^(hola|buenas|buenos días|buenas tardes|buenas noches|gracias|ok|vale|sí|no|jaja+|jeje+|cómo estás|qué tal)(?:[,.!?\\s].*)?$/i;
 
 export function needsWebResearch(question = "") {
   const query = String(question).trim();
@@ -14,13 +18,51 @@ function decodeHtml(value = "") {
   return String(value)
     .replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
     .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n) || 32))
-    .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16) || 32));
+    .replace(/&#(\\d+);/g, (_, n) => String.fromCodePoint(Math.min(0x10ffff, Number(n) || 32)))
+    .replace(/&#x([\\da-f]+);/gi, (_, n) => String.fromCodePoint(Math.min(0x10ffff, parseInt(n, 16) || 32)));
 }
 
 function cleanText(value = "") {
-  return decodeHtml(String(value).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).trim();
+  return decodeHtml(String(value).replace(/<script[\\s\\S]*?<\\/script>|<style[\\s\\S]*?<\\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ").replace(/\\s+/g, " ")).trim();
+}
+
+function xmlValue(item, tag) {
+  const match = item.match(new RegExp("<" + tag + "(?:\\\\s[^>]*)?>([\\\\s\\S]*?)<\\\\/" + tag + ">", "i"));
+  if (!match) return "";
+  return match[1].replace(/^<!\\[CDATA\\[|\\]\\]>$/g, "").trim();
+}
+
+async function searchRss(provider, query, signal) {
+  const url = new URL(provider.url);
+  for (const [key, value] of Object.entries(provider.params(query.slice(0, 180)))) {
+    url.searchParams.set(key, value);
+  }
+  const response = await fetch(url, {
+    headers: { "user-agent": "Mozilla/5.0 (compatible; ARCHIVO33/1.0)", accept: "application/rss+xml, application/xml, text/xml" },
+    signal
+  });
+  if (!response.ok) throw new Error(provider.name + " HTTP " + response.status);
+  const xml = await response.text();
+  const items = xml.match(/<item(?:\\s[^>]*)?>[\\s\\S]*?<\\/item>/gi) || [];
+  return items.slice(0, 5).flatMap(item => {
+    const title = cleanText(xmlValue(item, "title"));
+    const link = decodeHtml(xmlValue(item, "link"));
+    const description = cleanText(xmlValue(item, "description")).slice(0, 500);
+    const publisher = cleanText(xmlValue(item, "source"));
+    try {
+      const target = new URL(link);
+      if (!title || !["http:", "https:"].includes(target.protocol)) return [];
+      return [{
+        title: title.slice(0, 180),
+        extract: description,
+        url: target.href,
+        source: publisher ? provider.name + " · " + publisher.slice(0, 70) : provider.name
+      }];
+    } catch {
+      return [];
+    }
+  });
 }
 
 async function searchDuckDuckGo(query, signal) {
@@ -35,10 +77,10 @@ async function searchDuckDuckGo(query, signal) {
   });
   if (!response.ok) throw new Error("DuckDuckGo HTTP " + response.status);
   const html = await response.text();
-  const blocks = html.match(/<div class="result[^"]*"[^>]*>[\s\S]*?(?=<div class="result[^"]*"|<\/body>)/gi) || [];
+  const blocks = html.match(/<div class="result[^"]*"[^>]*>[\\s\\S]*?(?=<div class="result[^"]*"|<\\/body>)/gi) || [];
   const results = [];
   for (const block of blocks) {
-    const anchor = block.match(/<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
+    const anchor = block.match(/<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\\s\\S]*?)<\\/a>/i);
     if (!anchor) continue;
     let href = decodeHtml(anchor[1]);
     try {
@@ -48,7 +90,7 @@ async function searchDuckDuckGo(query, signal) {
       }
       const target = new URL(href);
       if (!["http:", "https:"].includes(target.protocol)) continue;
-      const snippetMatch = block.match(/class="result__snippet"[^>]*>([\s\S]*?)<\/[^>]+>/i);
+      const snippetMatch = block.match(/class="result__snippet"[^>]*>([\\s\\S]*?)<\\/[^>]+>/i);
       results.push({
         title: cleanText(anchor[2]).slice(0, 180),
         extract: cleanText(snippetMatch?.[1] || "").slice(0, 500),
@@ -86,13 +128,14 @@ async function searchWikipedia(endpoint, query, signal) {
     }));
 }
 
-export async function researchPublicSources(question, timeoutMs = 7500) {
+export async function researchPublicSources(question, timeoutMs = 9000) {
   if (!needsWebResearch(question)) return [];
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const tasks = [
       searchDuckDuckGo(question, controller.signal),
+      ...RSS_ENDPOINTS.map(provider => searchRss(provider, question, controller.signal)),
       searchWikipedia(WIKI_ENDPOINTS[0], question, controller.signal),
       searchWikipedia(WIKI_ENDPOINTS[1], question, controller.signal)
     ];
@@ -103,7 +146,7 @@ export async function researchPublicSources(question, timeoutMs = 7500) {
       if (!item.url || seen.has(item.url)) return false;
       seen.add(item.url);
       return true;
-    }).slice(0, 7);
+    }).slice(0, 12);
   } finally {
     clearTimeout(timer);
   }
