@@ -20,7 +20,7 @@ test("HTTP health, readiness and protected diagnostics behave honestly", async (
   const serverPath = fileURLToPath(new URL("../server.js", import.meta.url));
   const child = spawn(process.execPath, [serverPath], {
     cwd: backendDir,
-    env: { ...process.env, PORT: String(port), TIKTOK_USERNAME: "", GROQ_API_KEY: "", FRONTEND_ORIGINS: "" },
+    env: { ...process.env, PORT: String(port), TIKTOK_USERNAME: "", GROQ_API_KEY: "", FRONTEND_ORIGINS: "", CONTROL_TOKEN: "", PUBLIC_LIVE_ENABLED: "false" },
     stdio: ["ignore", "ignore", "pipe"]
   });
   let stderr = "";
