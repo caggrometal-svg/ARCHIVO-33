@@ -32,7 +32,7 @@ test("speech sanitizer removes emoji and markup and bounds length",()=>{
 });
 test("gift and follow answers use local cases without Groq",async()=>{
   const previous=process.env.GROQ_API_KEY;delete process.env.GROQ_API_KEY;
-  try{const engine=new AIEngine();const gift=await engine.answer({type:"gift",text:"regalo"});const follow=await engine.answer({type:"follow",text:"nuevo seguidor"});assert.match(gift,/Expediente/);assert.match(follow,/Expediente/);assert.notEqual(gift,follow);}
+  try{const engine=new AIEngine();const gift=await engine.answerWithMetadata({type:"gift",text:"regalo"});const follow=await engine.answerWithMetadata({type:"follow",text:"nuevo seguidor"});assert.match(gift.response,/Expediente/);assert.match(follow.response,/Expediente/);assert.equal(gift.provider,"local");assert.equal(follow.provider,"local");assert.notEqual(gift.response,follow.response);}
   finally{if(previous!==undefined)process.env.GROQ_API_KEY=previous;}
 });
 test("web research is reserved for current-information questions",()=>{
