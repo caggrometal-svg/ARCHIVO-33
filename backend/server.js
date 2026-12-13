@@ -26,6 +26,10 @@ app.use(express.json({ limit: "32kb" }));
 
 const io = new Server(server, {
   cors: { origin: allowedOrigins, methods: ["GET", "POST"] },
+  allowRequest(req, callback) {
+    const origin = req.headers.origin;
+    callback(null, Boolean(origin) && allowedOrigins.includes(origin));
+  },
   maxHttpBufferSize: 16 * 1024
 });
 const queue = new QueueManager(io);
@@ -347,6 +351,17 @@ io.on("connection", socket => {
   socket.on("audio_ready", () => queue.setAudioReady(socket.id, true));
   socket.on("audio_finished", () => queue.acknowledgeAudio(socket.id));
   socket.on("disconnect", () => queue.clearAudioClient(socket.id));
+});
+
+app.use((req, res) => res.status(404).json({ status: "not_found" }));
+app.use((error, _req, res, _next) => {
+  console.error("[http] Solicitud rechazada", JSON.stringify(safeErrorDetails(error)));
+  if (res.headersSent) return;
+  const status = Number(error?.statusCode || error?.status || 500);
+  return res.status(status >= 400 && status < 600 ? status : 500).json({
+    status: "error",
+    message: status >= 500 ? "Error interno." : "Solicitud no válida."
+  });
 });
 
 const port = Number(process.env.PORT || 3000);
