@@ -182,3 +182,31 @@ test("Groq network failures are categorized and do not leak exception text", asy
     else process.env.GROQ_API_KEY = previous;
   }
 });
+
+
+test("Groq timeout is classified without returning the abort message", async () => {
+  const previousKey = process.env.GROQ_API_KEY;
+  const previousTimeout = process.env.GROQ_TIMEOUT_MS;
+  const originalFetch = globalThis.fetch;
+  process.env.GROQ_API_KEY = "gsk_" + "f".repeat(52);
+  process.env.GROQ_TIMEOUT_MS = "1000";
+  globalThis.fetch = async (_url, options) => new Promise((_resolve, reject) => {
+    options.signal.addEventListener("abort", () => {
+      const error = new Error("request aborted");
+      error.name = "AbortError";
+      reject(error);
+    }, { once: true });
+  });
+  try {
+    const status = await new AIEngine().checkGroq();
+    assert.equal(status.status, "timeout");
+    assert.equal(status.verified, false);
+    assert.equal(status.error, "timeout");
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousKey === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = previousKey;
+    if (previousTimeout === undefined) delete process.env.GROQ_TIMEOUT_MS;
+    else process.env.GROQ_TIMEOUT_MS = previousTimeout;
+  }
+});
