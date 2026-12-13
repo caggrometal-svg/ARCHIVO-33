@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import http from "node:http";
+import { timingSafeEqual } from "node:crypto";
 import { Server } from "socket.io";
 import { TikTokLiveConnection, WebcastEvent } from "tiktok-live-connector";
 import { QueueManager } from "./queueManager.js";
@@ -49,7 +50,11 @@ app.get("/ready", async (_req, res) => {
   return res.status(ready ? 200 : 503).json({ status: ready ? "ready" : "not_ready", mode: checks.tiktok.connected ? "live" : "simulation_or_disconnected", checks });
 });
 
-app.post("/api/diagnostics/groq", async (_req, res) => {
+app.post("/api/diagnostics/groq", async (req, res) => {
+  const expected = String(process.env.DIAGNOSTICS_TOKEN || "");
+  const supplied = String(req.get("x-diagnostics-token") || "");
+  const authorized = expected.length >= 24 && Buffer.byteLength(expected) === Buffer.byteLength(supplied) && timingSafeEqual(Buffer.from(expected), Buffer.from(supplied));
+  if (!authorized) return res.status(404).json({ status: "not_found" });
   const result = await ai.checkGroq();
   return res.status(result.verified ? 200 : 503).json({
     status: result.verified ? "verified" : "unavailable",
