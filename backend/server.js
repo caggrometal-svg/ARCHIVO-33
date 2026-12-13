@@ -44,8 +44,8 @@ app.post("/api/responder", async (req, res) => {
   if (!query) return res.status(400).json({ status: "error", message: "Falta el campo query." });
   if (query.length > 1200) return res.status(413).json({ status: "error", message: "La consulta supera 1200 caracteres." });
   try {
-    const response = await ai.answer({ text: query, type: "chat", username: "Consulta API" });
-    return res.status(200).json({ status: "ok", response, mode: "local-first", groqConfigured: Boolean(process.env.GROQ_API_KEY) });
+    const result = await ai.answerDetailed({ text: query, type: "chat", username: "Consulta API" });
+    return res.status(200).json({ status: "ok", response: result.text, sources: result.sources, mode: "local-first", groqConfigured: Boolean(process.env.GROQ_API_KEY) });
   } catch (error) {
     console.error("[api/responder]", error?.message || error);
     return res.status(500).json({ status: "error", message: "No fue posible procesar la consulta." });
@@ -167,7 +167,7 @@ function queueEvent(type, data = {}) {
       type,
       text,
       username,
-      respond: () => ai.answer({ text, type, username })
+      respond: () => ai.answerDetailed({ text, type, username })
     });
   } catch (error) {
     console.warn("[events] Evento descartado:", error?.message || error);
