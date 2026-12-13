@@ -74,10 +74,17 @@
   }
   $("startButton").addEventListener("click",unlockAudio);$("audioUnlock").addEventListener("click",unlockAudio);
   function finishAudio(){socket?.emit("audio_finished");}
+  window.Archivo33NativeAudioEnd=finishAudio;
   function setSpeaking(active){$("avatarWrap").classList.toggle("speaking",active);}
   function speak(text,notifyServer=true,type="chat"){
     const clean=sanitize(text);
-    if(!audioUnlocked||!("speechSynthesis"in window)||!clean){if(notifyServer)finishAudio();$("subtitle").textContent=clean||"ACTIVA EL AUDIO";return;}
+    if(!audioUnlocked||!clean){if(notifyServer)finishAudio();$("subtitle").textContent=clean||"ACTIVA EL AUDIO";return;}
+    if(typeof window.AndroidTTS!=="undefined" && typeof window.SpeechSynthesisUtterance==="undefined"){
+      $("subtitle").textContent=clean;setSpeaking(true);
+      try{window.AndroidTTS.speak(clean,"es-CL",0.98,0.94);}catch(error){setSpeaking(false);if(notifyServer)finishAudio();}
+      return;
+    }
+    if(!("speechSynthesis"in window)){if(notifyServer)finishAudio();$("subtitle").textContent=clean;return;}
     const utterance=new SpeechSynthesisUtterance(clean),voice=chooseVoice();currentUtterance=utterance;
     utterance.lang=voice?.lang||"es-CL";utterance.voice=voice||null;utterance.rate=0.98;utterance.pitch=0.94;
     utterance.onstart=()=>{setSpeaking(true);$("subtitle").textContent=clean;};
