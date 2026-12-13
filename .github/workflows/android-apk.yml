@@ -22,8 +22,10 @@ jobs:
       - uses: android-actions/setup-android@v4
       - name: Install Android SDK packages
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+      - name: Check frontend JavaScript syntax
+        run: node --check frontend/app.js
+      - name: Run Android lint and build
+        run: gradle --no-daemon lintDebug assembleDebug
         working-directory: android
       - uses: actions/upload-artifact@v4
         with:
