@@ -1,0 +1,87 @@
+import http from "node:http";
+import https from "node:https";
+import { SocksProxyAgent } from "socks-proxy-agent";
+
+const ONION_HOST = /^[a-z2-7]{56}\.onion$/i;
+const DEFAULT_PROXY = "socks5h://127.0.0.1:9050";
+const MAX_BYTES = 512 * 1024;
+
+export function validateOnionUrl(value) {
+  let url;
+  try { url = new URL(String(value)); } catch { throw new Error("TOR_INVALID_URL"); }
+  if (!["http:", "https:"].includes(url.protocol)) throw new Error("TOR_PROTOCOL_NOT_ALLOWED");
+  if (url.username || url.password || url.hash) throw new Error("TOR_URL_COMPONENT_NOT_ALLOWED");
+  if (!ONION_HOST.test(url.hostname)) throw new Error("TOR_V3_ONION_REQUIRED");
+  if (url.port && !["80", "443"].includes(url.port)) throw new Error("TOR_PORT_NOT_ALLOWED");
+  return url;
+}
+
+function requestThroughTor(url, timeoutMs = 20000) {
+  const proxy = process.env.TOR_SOCKS_URL || DEFAULT_PROXY;
+  const agent = new SocksProxyAgent(proxy);
+  const transport = url.protocol === "https:" ? https : http;
+  return new Promise((resolve, reject) => {
+    const req = transport.get(url, {
+      agent,
+      headers: {
+        "user-agent": "ARCHIVO33/1.0 (Tor research client)",
+        "accept": "text/html,text/plain,application/xhtml+xml,application/json"
+      }
+    }, response => {
+      const chunks = [];
+      let size = 0;
+      response.on("data", chunk => {
+        size += chunk.length;
+        if (size > MAX_BYTES) {
+          req.destroy(new Error("TOR_RESPONSE_TOO_LARGE"));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      response.on("end", () => resolve({
+        status: response.statusCode || 0,
+        headers: response.headers,
+        body: Buffer.concat(chunks).toString("utf8")
+      }));
+      response.on("error", reject);
+    });
+    req.setTimeout(timeoutMs, () => req.destroy(new Error("TOR_REQUEST_TIMEOUT")));
+    req.on("error", reject);
+  });
+}
+
+function extractText(body, contentType = "") {
+  if (/application\/json/i.test(contentType)) return body.slice(0, MAX_BYTES);
+  return body.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/\s+/g, " ").trim().slice(0, 12000);
+}
+
+export async function torStatus() {
+  const url = new URL("https://check.torproject.org/api/ip");
+  const response = await requestThroughTor(url, 12000);
+  if (response.status !== 200) throw new Error("TOR_CHECK_HTTP_" + response.status);
+  const data = JSON.parse(response.body);
+  return { configured: true, isTor: data.IsTor === true, exitIp: data.IP || null };
+}
+
+export async function fetchOnionPage(value) {
+  let url = validateOnionUrl(value);
+  for (let redirects = 0; redirects <= 3; redirects++) {
+    const response = await requestThroughTor(url);
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      const location = response.headers.location;
+      if (!location) throw new Error("TOR_REDIRECT_WITHOUT_LOCATION");
+      url = validateOnionUrl(new URL(location, url).href);
+      continue;
+    }
+    if (response.status < 200 || response.status >= 300) throw new Error("TOR_HTTP_" + response.status);
+    const contentType = String(response.headers["content-type"] || "");
+    if (!/text\/html|text\/plain|application\/xhtml\+xml|application\/json/i.test(contentType)) {
+      throw new Error("TOR_CONTENT_TYPE_NOT_ALLOWED");
+    }
+    return { url: url.href, status: response.status, contentType, text: extractText(response.body, contentType) };
+  }
+  throw new Error("TOR_TOO_MANY_REDIRECTS");
+}
