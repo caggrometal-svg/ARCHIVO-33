@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { QueueManager } from "../queueManager.js";
 import { sanitizeSpeech, AIEngine } from "../aiEngine.js";
 import { needsWebResearch, researchPublicSources } from "../webResearch.js";
+import { validateOnionUrl } from "../torResearch.js";
 
 function createIO() {
   const events=[];
@@ -43,4 +44,18 @@ test("public research returns an empty result instead of throwing when lookup fa
   const original=globalThis.fetch;globalThis.fetch=async()=>{throw new Error("offline");};
   try{assert.deepEqual(await researchPublicSources("noticias actuales",80),[]);}
   finally{globalThis.fetch=original;}
+});
+
+test("substantive questions use public web research while greetings do not",()=>{
+  assert.equal(needsWebResearch("Hola"),false);
+  assert.equal(needsWebResearch("¿Qué es el fenómeno UAP?"),true);
+  assert.equal(needsWebResearch("¿Qué ocurrió hoy?"),true);
+});
+test("Tor URL validation accepts v3 onion hosts and rejects public or unsafe URLs",()=>{
+  const onion="http://"+"a".repeat(56)+".onion";
+  assert.equal(validateOnionUrl(onion).hostname,"a".repeat(56)+".onion");
+  assert.throws(()=>validateOnionUrl("https://example.com"),/TOR_V3_ONION_REQUIRED/);
+  assert.throws(()=>validateOnionUrl("ftp://"+ "a".repeat(56)+".onion"),/TOR_PROTOCOL_NOT_ALLOWED/);
+  assert.throws(()=>validateOnionUrl("http://user:pass@"+ "a".repeat(56)+".onion"),/TOR_URL_COMPONENT_NOT_ALLOWED/);
+  assert.throws(()=>validateOnionUrl("http://"+ "a".repeat(56)+".onion:8080"),/TOR_PORT_NOT_ALLOWED/);
 });
