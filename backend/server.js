@@ -21,7 +21,7 @@ app.use(cors({
 app.use(express.json({ limit: "32kb" }));
 
 const io = new Server(server, {
-  cors: { origin: allowedOrigins.length ? allowedOrigins : "*", methods: ["GET", "POST"] }
+  cors: { origin(origin, callback) { if (!origin || origin === "https://appassets.androidplatform.net" || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) return callback(null, true); return callback(new Error("Origen no permitido por FRONTEND_ORIGINS")); }, methods: ["GET", "POST"] }
 });
 const queue = new QueueManager(io);
 const ai = new AIEngine();
