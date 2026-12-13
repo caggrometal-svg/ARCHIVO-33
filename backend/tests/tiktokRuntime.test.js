@@ -1,0 +1,78 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  normalizeTikTokUsername,
+  normalizeTikTokEvent,
+  safeTikTokErrorDetails,
+  nextTikTokReconnectDelay
+} from "../tiktokRuntime.js";
+import { evaluateReadiness } from "../readiness.js";
+
+test("TikTok username trims whitespace and optional @ while rejecting invalid values", () => {
+  assert.equal(normalizeTikTokUsername("  @archivo33  "), "archivo33");
+  assert.equal(normalizeTikTokUsername(""), "");
+  assert.equal(normalizeTikTokUsername("   "), "");
+  assert.equal(normalizeTikTokUsername("https://tiktok.com/@archivo33"), null);
+  assert.equal(normalizeTikTokUsername("a"), null);
+  assert.equal(normalizeTikTokUsername("invalid name"), null);
+});
+
+test("TikTok chat, gift and follow payloads normalize to a stable event shape", () => {
+  assert.deepEqual(normalizeTikTokEvent("chat", { comment: "Hola", user: { nickname: "Camilo" } }), {
+    type: "chat", text: "Hola", username: "Camilo"
+  });
+  assert.deepEqual(normalizeTikTokEvent("gift", { giftDetails: { giftName: "Rosa" }, user: { uniqueId: "viewer" } }), {
+    type: "gift", text: "Rosa", username: "viewer"
+  });
+  assert.deepEqual(normalizeTikTokEvent("follow", { user: { nickname: "Nuevo" } }), {
+    type: "follow", text: "Nuevo seguidor", username: "Nuevo"
+  });
+  assert.equal(normalizeTikTokEvent("unknown", {}), null);
+});
+
+test("TikTok connector error wrapper retains underlying error and redacts secrets", () => {
+  const secret = "secret-token-value";
+  const details = safeTikTokErrorDetails({
+    info: "connect",
+    exception: Object.assign(new Error("request failed with Bearer " + secret), {
+      code: "ECONNRESET",
+      statusCode: 502,
+      cause: new Error("upstream " + secret)
+    })
+  }, [secret]);
+  assert.equal(details.name, "Error");
+  assert.equal(details.code, "ECONNRESET");
+  assert.equal(details.statusCode, 502);
+  assert.match(details.message, /REDACTED/);
+  assert.match(details.cause, /REDACTED/);
+  assert.equal(JSON.stringify(details).includes(secret), false);
+});
+
+test("TikTok WebSocket close details retain code and reason", () => {
+  const details = safeTikTokErrorDetails({ code: 1006, reason: "connection reset" });
+  assert.equal(details.websocketCode, "1006");
+  assert.equal(details.websocketReason, "connection reset");
+});
+
+test("TikTok reconnect backoff is 15, 30, 60, 120, 240, then capped at 300 seconds", () => {
+  const sequence = [];
+  let delay = 15000;
+  for (let i = 0; i < 7; i++) {
+    sequence.push(delay);
+    delay = nextTikTokReconnectDelay(delay);
+  }
+  assert.deepEqual(sequence, [15000, 30000, 60000, 120000, 240000, 300000, 300000]);
+});
+
+test("readiness is 503 until every live dependency and browser TTS gate is true", () => {
+  const checks = {
+    tiktok: { status: "connected", connected: true },
+    groq: { verified: true },
+    audioClientConnected: true,
+    audioUnlocked: true
+  };
+  assert.equal(evaluateReadiness(checks).httpStatus, 200);
+  assert.equal(evaluateReadiness({ ...checks, groq: { verified: false } }).httpStatus, 503);
+  assert.equal(evaluateReadiness({ ...checks, tiktok: { status: "simulation", connected: false } }).httpStatus, 503);
+  assert.equal(evaluateReadiness({ ...checks, audioUnlocked: false }).httpStatus, 503);
+});
