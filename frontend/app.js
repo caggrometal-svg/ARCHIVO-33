@@ -123,6 +123,34 @@
   document.querySelectorAll("[data-type]").forEach(button=>button.addEventListener("click",()=>sendSimulation(button.dataset.type,$("testText").value||"Evento de prueba")));
   $("sendTest").addEventListener("click",()=>sendSimulation("chat",$("testText").value||"¿Qué sabemos?"));
   $("audioTest").addEventListener("click",()=>speak("Sistema de voz de Expediente C33 operativo.",false));
+  const torResult=$("torResult");
+  async function checkTor(){
+    torResult.textContent="Comprobando conexión Tor desde el backend...";
+    try{
+      const response=await fetch(backendUrl+"/api/tor/status",{headers:{accept:"application/json"}});
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.code||"TOR_UNAVAILABLE");
+      torResult.textContent=data.isTor
+        ?"TOR CONFIRMADO · IP DE SALIDA: "+(data.exitIp||"no informada")
+        :"El proxy respondió, pero Tor no confirmó la salida. IP: "+(data.exitIp||"no informada");
+    }catch(error){torResult.textContent="TOR NO DISPONIBLE: "+(error.message||"sin conexión");}
+  }
+  async function fetchOnion(){
+    const url=$("onionUrl").value.trim();
+    if(!url){torResult.textContent="Introduce una dirección .onion v3.";return;}
+    torResult.textContent="Abriendo sitio .onion mediante Tor...";
+    try{
+      const response=await fetch(backendUrl+"/api/tor/fetch",{
+        method:"POST",headers:{"content-type":"application/json","accept":"application/json"},
+        body:JSON.stringify({url})
+      });
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.code||data.message||"TOR_FETCH_FAILED");
+      torResult.textContent="FUENTE: "+data.url+"\nHTTP: "+data.status+"\n\n"+data.text;
+    }catch(error){torResult.textContent="NO SE PUDO ABRIR: "+(error.message||"error de conexión");}
+  }
+  $("torStatus").addEventListener("click",checkTor);
+  $("torFetch").addEventListener("click",fetchOnion);
   function tick(){$("clock").textContent=new Intl.DateTimeFormat("es-CL",{timeZone:"America/Santiago",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date());}
   tick();setInterval(tick,1000);updateMode();connect();
 })();
