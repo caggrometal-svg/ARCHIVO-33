@@ -28,11 +28,19 @@ public class MainActivity extends Activity {
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
         webView.getSettings().setMediaPlaybackRequiresUserGesture(true);
+        webView.getSettings().setAllowFileAccess(false);
+        webView.getSettings().setAllowContentAccess(false);
+        webView.getSettings().setJavaScriptCanOpenWindowsAutomatically(false);
         webView.setWebChromeClient(new WebChromeClient());
-        WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder().build();
+        WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+            .build();
         webView.setWebViewClient(new WebViewClient() {
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return assetLoader.shouldInterceptRequest(request.getUrl());
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return !"appassets.androidplatform.net".equals(request.getUrl().getHost());
             }
         });
         webView.addJavascriptInterface(new NativeBridge(), "Archivo33Native");
@@ -59,7 +67,8 @@ public class MainActivity extends Activity {
                     @Override public void onError(String id) { runOnUiThread(() -> notifyAudioEnd()); }
                 });
                 Map<String, String> params = new HashMap<>();
-                tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "archivo33-" + System.currentTimeMillis());
+                int speakResult = tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "archivo33-" + System.currentTimeMillis());
+                if (speakResult == TextToSpeech.ERROR) notifyAudioEnd();
             });
         }
         @JavascriptInterface public void onAudioEnd() { }
