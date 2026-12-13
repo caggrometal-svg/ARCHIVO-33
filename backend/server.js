@@ -66,7 +66,7 @@ app.get("/ready", (_req, res) => {
     },
     audioClientConnected: Boolean(queue.audioClientId),
     audioBrowserTtsUnlocked: Boolean(queue.audioReady),
-    audioStreamOutputVerified: false,
+    audioStreamOutputVerified: process.env.LIVE_AUDIO_OUTPUT_VERIFIED === "true",
     audioScope: "browser_tts_only_not_stream_output"
   };
   const result = evaluateReadiness(checks);
