@@ -54,4 +54,4 @@ jobs:
         run: node backend/scripts/render-staging-smoke.js
         env:
           ARCHIVO33_BASE_URL: https://archivo-33-tor-staging.onrender.com
-          ARCHIVO33_PREVIEW_ORIGIN: https://archivo-33-git-feat-archive33-internet-tor-iac33.vercel.app
+          ARCHIVO33_PREVIEW_ORIGIN: https://archivo-33-preview.onrender.com
