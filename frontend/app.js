@@ -79,9 +79,9 @@
   function speak(text,notifyServer=true,type="chat"){
     const clean=sanitize(text);
     if(!audioUnlocked||!clean){if(notifyServer)finishAudio();$("subtitle").textContent=clean||"ACTIVA EL AUDIO";return;}
-    if(typeof window.AndroidTTS!=="undefined" && typeof window.SpeechSynthesisUtterance==="undefined"){
+    if(typeof window.Archivo33Native!=="undefined" && typeof window.SpeechSynthesisUtterance==="undefined"){
       $("subtitle").textContent=clean;setSpeaking(true);
-      try{window.AndroidTTS.speak(clean,"es-CL",0.98,0.94);}catch(error){setSpeaking(false);if(notifyServer)finishAudio();}
+      try{window.Archivo33Native.speak(clean,"es-CL",0.98,0.94);}catch(error){setSpeaking(false);if(notifyServer)finishAudio();}
       return;
     }
     if(!("speechSynthesis"in window)){if(notifyServer)finishAudio();$("subtitle").textContent=clean;return;}
