@@ -18,19 +18,19 @@ function decodeHtml(value = "") {
   return String(value)
     .replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
     .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ")
-    .replace(/&#(\\d+);/g, (_, n) => String.fromCodePoint(Math.min(0x10ffff, Number(n) || 32)))
-    .replace(/&#x([\\da-f]+);/gi, (_, n) => String.fromCodePoint(Math.min(0x10ffff, parseInt(n, 16) || 32)));
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(0x10ffff, Number(n) || 32)))
+    .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(Math.min(0x10ffff, parseInt(n, 16) || 32)));
 }
 
 function cleanText(value = "") {
-  return decodeHtml(String(value).replace(/<script[\\s\\S]*?<\\/script>|<style[\\s\\S]*?<\\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " ").replace(/\\s+/g, " ")).trim();
+  return decodeHtml(String(value).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).trim();
 }
 
 function xmlValue(item, tag) {
-  const match = item.match(new RegExp("<" + tag + "(?:\\\\s[^>]*)?>([\\\\s\\S]*?)<\\\\/" + tag + ">", "i"));
+  const match = item.match(new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + tag + ">", "i"));
   if (!match) return "";
-  return match[1].replace(/^<!\\[CDATA\\[|\\]\\]>$/g, "").trim();
+  return match[1].replace(/^<!\[CDATA\[|\]\]>$/g, "").trim();
 }
 
 async function searchRss(provider, query, signal) {
@@ -44,7 +44,7 @@ async function searchRss(provider, query, signal) {
   });
   if (!response.ok) throw new Error(provider.name + " HTTP " + response.status);
   const xml = await response.text();
-  const items = xml.match(/<item(?:\\s[^>]*)?>[\\s\\S]*?<\\/item>/gi) || [];
+  const items = xml.match(/<item(?:\s[^>]*)?>[\s\S]*?<\/item>/gi) || [];
   return items.slice(0, 5).flatMap(item => {
     const title = cleanText(xmlValue(item, "title"));
     const link = decodeHtml(xmlValue(item, "link"));
@@ -77,10 +77,10 @@ async function searchDuckDuckGo(query, signal) {
   });
   if (!response.ok) throw new Error("DuckDuckGo HTTP " + response.status);
   const html = await response.text();
-  const blocks = html.match(/<div class="result[^"]*"[^>]*>[\\s\\S]*?(?=<div class="result[^"]*"|<\\/body>)/gi) || [];
+  const blocks = html.match(/<div class="result[^"]*"[^>]*>[\s\S]*?(?=<div class="result[^"]*"|<\/body>)/gi) || [];
   const results = [];
   for (const block of blocks) {
-    const anchor = block.match(/<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\\s\\S]*?)<\\/a>/i);
+    const anchor = block.match(/<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
     if (!anchor) continue;
     let href = decodeHtml(anchor[1]);
     try {
@@ -90,7 +90,7 @@ async function searchDuckDuckGo(query, signal) {
       }
       const target = new URL(href);
       if (!["http:", "https:"].includes(target.protocol)) continue;
-      const snippetMatch = block.match(/class="result__snippet"[^>]*>([\\s\\S]*?)<\\/[^>]+>/i);
+      const snippetMatch = block.match(/class="result__snippet"[^>]*>([\s\S]*?)<\/[^>]+>/i);
       results.push({
         title: cleanText(anchor[2]).slice(0, 180),
         extract: cleanText(snippetMatch?.[1] || "").slice(0, 500),
