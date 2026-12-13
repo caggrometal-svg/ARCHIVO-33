@@ -4,6 +4,7 @@ import { QueueManager } from "../queueManager.js";
 import { sanitizeSpeech, AIEngine } from "../aiEngine.js";
 import { needsWebResearch, researchPublicSources } from "../webResearch.js";
 import { validateOnionUrl } from "../torResearch.js";
+import { createRateLimiter } from "../torRateLimit.js";
 
 function createIO() {
   const events=[];
@@ -74,4 +75,28 @@ test("public research extracts a live DuckDuckGo result with its source URL",asy
     assert.ok(results.some(item=>item.source==="DuckDuckGo"&&item.url==="https://example.org/report"));
     assert.ok(results.some(item=>item.extract==="Resumen público de prueba."));
   }finally{globalThis.fetch=original;}
+});
+
+test("Tor rate limiter blocks excess requests per client", () => {
+  const limit = createRateLimiter({ windowMs: 60_000, max: 2 });
+  const makeResponse = () => ({
+    headers: {},
+    statusCode: 200,
+    body: null,
+    set(name, value) { this.headers[name] = value; return this; },
+    status(code) { this.statusCode = code; return this; },
+    json(value) { this.body = value; return this; }
+  });
+  let passed = 0;
+  const req = { ip: "198.51.100.10" };
+  const first = makeResponse();
+  const second = makeResponse();
+  const third = makeResponse();
+  limit(req, first, () => { passed += 1; });
+  limit(req, second, () => { passed += 1; });
+  limit(req, third, () => { passed += 1; });
+  assert.equal(passed, 2);
+  assert.equal(third.statusCode, 429);
+  assert.equal(third.body.code, "TOR_RATE_LIMITED");
+  assert.ok(Number(third.headers["Retry-After"]) > 0);
 });
