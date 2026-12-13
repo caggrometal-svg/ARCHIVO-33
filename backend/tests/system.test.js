@@ -100,3 +100,24 @@ test("Tor rate limiter blocks excess requests per client", () => {
   assert.equal(third.body.code, "TOR_RATE_LIMITED");
   assert.ok(Number(third.headers["Retry-After"]) > 0);
 });
+
+
+test("Bing and Google News RSS results retain publisher, snippet and source URL", async () => {
+  const original = globalThis.fetch;
+  const bingXml = '<rss><channel><item><title>Informe Bing</title><link>https://example.org/bing</link><description><![CDATA[Resumen Bing]]></description></item></channel></rss>';
+  const newsXml = '<rss><channel><item><title>Informe Google News</title><link>https://example.org/news</link><description><![CDATA[Resumen noticia]]></description><source url="https://example.org">Medio Chile</source></item></channel></rss>';
+  globalThis.fetch = async input => {
+    const address = String(input);
+    if (address.includes("bing.com/search")) return new Response(bingXml, { status: 200 });
+    if (address.includes("news.google.com/rss")) return new Response(newsXml, { status: 200 });
+    if (address.includes("duckduckgo.com")) return new Response("<html><body></body></html>", { status: 200 });
+    return new Response(JSON.stringify({ query: { pages: [] } }), { status: 200 });
+  };
+  try {
+    const results = await researchPublicSources("investigación sobre un asunto público", 500);
+    assert.ok(results.some(item => item.source === "Bing" && item.url === "https://example.org/bing" && item.extract === "Resumen Bing"));
+    assert.ok(results.some(item => item.source === "Google News · Medio Chile" && item.url === "https://example.org/news"));
+  } finally {
+    globalThis.fetch = original;
+  }
+});
