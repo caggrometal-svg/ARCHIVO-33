@@ -1,5 +1,5 @@
 const base = (process.env.ARCHIVO33_BASE_URL || "https://archivo-33-tor-staging.onrender.com").replace(/\/$/, "");
-const previewOrigin = process.env.ARCHIVO33_PREVIEW_ORIGIN || "https://archivo-33-git-feat-archive33-internet-tor-iac33.vercel.app";
+const previewOrigin = process.env.ARCHIVO33_PREVIEW_ORIGIN || "https://archivo-33-preview.onrender.com";
 const onionUrl = "http://2gzyxa5ihm7nsggfxnu52rck2vv4rvmdlkiu3zzui5du4xyclen53wid.onion/";
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
