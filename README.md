@@ -6,6 +6,8 @@ Panel móvil vertical para operar respuestas de TikTok LIVE desde Android. Front
 
 **Backend Render:** `https://archivo-33-1.onrender.com`
 
+Para habilitar Tor en Render, cambia el servicio backend a runtime **Docker**, Root Directory `backend` y Dockerfile `./Dockerfile`. Esa imagen instala y ejecuta el cliente Tor junto al backend Node. Mantén el puerto asignado por Render. El despliegue debe verificarse con `/api/tor/status`; si la red de salida de Render bloquea el bootstrap de Tor, el endpoint informará que no está disponible.
+
 - Repository: `caggrometal-svg/ARCHIVO-33`
 - Branch: `main`
 - Root Directory: `backend`
@@ -16,7 +18,8 @@ Panel móvil vertical para operar respuestas de TikTok LIVE desde Android. Front
 Variables en Render:
 - `GROQ_API_KEY`: clave privada opcional; sin ella se usan expedientes locales.
 - `TIKTOK_USERNAME`: usuario sin @; vacío mantiene simulación.
-- `FRONTEND_ORIGINS`: por ejemplo `https://archivo-33.vercel.app`.
+- `FRONTEND_ORIGINS`: dominios públicos permitidos del frontend.
+- `TOR_SOCKS_URL`: proxy SOCKS de Tor; en la imagen Docker se configura como `socks5h://127.0.0.1:9050`.
 - `PORT`: Render lo asigna automáticamente.
 
 **Frontend Vercel:**
@@ -39,7 +42,8 @@ El panel Vercel y sus ajustes de proyecto son externos al repositorio; confirma 
 - Eventos Socket.IO: `simulate_event`, `incoming_event`, `play_response`, `audio_finished`, `queue_update`, `connection_status`, `filtered_event`, `queue_rejected`, `system_message`.
 - Cola pendiente: gift > chat > follow. Una locución ya iniciada no se interrumpe.
 - Quince expedientes locales, memoria corta en RAM, filtros anti-repetición y contingencia local.
-- Consultas de actualidad activan una búsqueda pública ligera en Wikipedia ES/EN con timeout de 2,5 segundos. No es un buscador general ni garantiza cobertura noticiosa; si no hay resultados, Groq recibe esa limitación.
+- Las preguntas sustantivas consultan fuentes públicas en tiempo real: DuckDuckGo HTML y Wikipedia ES/EN en paralelo, con límite de 5 segundos. Los resultados se entregan a Groq como contexto y se distinguen de los expedientes locales. Un resultado de búsqueda no equivale por sí solo a verificación independiente.
+- Navegación Tor aislada para direcciones onion v3: `GET /api/tor/status` y `POST /api/tor/fetch` con `{ "url": "http://<56-caracteres>.onion/" }`. Se bloquean hosts públicos, puertos no estándar, redirecciones fuera de `.onion`, tipos binarios y respuestas mayores de 512 KB.
 - Groq recibe fecha y hora formateadas con zona America/Santiago. Las respuestas se limitan y sanitizan para voz.
 
 ## Prueba automatizada
@@ -70,4 +74,4 @@ node --check ../frontend/app.js
 
 ## Límites y validación en vivo
 
-`GET /health` conserva HTTP 200 y `{"status":"ok"}`. Las pruebas automatizadas no demuestran conectividad externa de Render, disponibilidad de Groq, recepción real de eventos TikTok, compatibilidad TTS de cada Android ni publicación de Vercel. La voz sale del navegador del teléfono, no del servidor ni de la cámara. La investigación Wikipedia aporta contexto de enciclopedia, no verificación periodística independiente.
+`GET /health` conserva HTTP 200 y `{"status":"ok"}`. Las pruebas automatizadas no demuestran conectividad externa de Render, bootstrap de Tor, disponibilidad de Groq, recepción real de eventos TikTok, compatibilidad TTS de cada Android ni publicación de Vercel. La voz sale del navegador del teléfono, no del servidor ni de la cámara. La investigación Wikipedia aporta contexto de enciclopedia, no verificación periodística independiente.
