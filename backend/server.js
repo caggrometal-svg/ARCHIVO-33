@@ -6,6 +6,7 @@ import { Server } from "socket.io";
 import { TikTokLiveConnection, WebcastEvent } from "tiktok-live-connector";
 import { QueueManager } from "./queueManager.js";
 import { AIEngine } from "./aiEngine.js";
+import { torStatus, fetchOnionPage, validateOnionUrl } from "./torResearch.js";
 
 const app = express();
 const server = http.createServer(app);
@@ -46,6 +47,36 @@ app.post("/api/responder", async (req, res) => {
   } catch (error) {
     console.error("[api/responder]", error?.message || error);
     return res.status(500).json({ status: "error", message: "No fue posible procesar la consulta." });
+  }
+});
+
+app.get("/api/tor/status", async (_req, res) => {
+  try {
+    const status = await torStatus();
+    return res.status(200).json({ status: "ok", service: "ARCHIVO 33 Tor", ...status });
+  } catch (error) {
+    return res.status(503).json({
+      status: "unavailable",
+      service: "ARCHIVO 33 Tor",
+      code: String(error?.message || "TOR_UNAVAILABLE").slice(0, 100)
+    });
+  }
+});
+
+app.post("/api/tor/fetch", async (req, res) => {
+  const target = String(req.body?.url || "").trim();
+  if (!target || target.length > 2048) {
+    return res.status(400).json({ status: "error", message: "Se requiere una URL .onion v3 válida." });
+  }
+  try {
+    validateOnionUrl(target);
+    const result = await fetchOnionPage(target);
+    return res.status(200).json({ status: "ok", ...result });
+  } catch (error) {
+    const code = String(error?.message || "TOR_FETCH_FAILED").slice(0, 100);
+    const invalid = code.startsWith("TOR_INVALID") || code.startsWith("TOR_PROTOCOL") ||
+      code.startsWith("TOR_URL") || code.startsWith("TOR_V3") || code.startsWith("TOR_PORT");
+    return res.status(invalid ? 400 : 502).json({ status: "error", code });
   }
 });
 
