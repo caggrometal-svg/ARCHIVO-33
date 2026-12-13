@@ -1,4 +1,5 @@
 import { buscarExpedientes, compararExpedientes } from "./buscador_expedientes.js";
+import { researchPublicSources } from "./webResearch.js";
 const MAX_CHARS = 220;
 export function sanitizeSpeech(value = "") {
   return String(value).normalize("NFKC").replace(/[\u0000-\u001F\u007F-\u009F]/g," ")
@@ -43,9 +44,12 @@ export class AIEngine {
     if(type==="gift")return "Expediente 33: regalo recibido y registrado. Gracias por apoyar la investigación.";
     if(!query)return "Escribe una consulta para abrir el expediente.";
     const comparison=compararExpedientes(query), found=comparison.length?comparison:buscarExpedientes(query,3);
-    const context=found.length?found.map(summarize).join("\n"):localAnswer(query);
+    const sources=await researchPublicSources(query,5000);
+    const webContext=sources.map((source,index)=>"FUENTE WEB "+(index+1)+" ["+source.source+"]: "+source.title+" — "+source.extract+" URL: "+source.url).join("\n");
+    const context=(found.length?found.map(summarize).join("\n"):localAnswer(query))+(webContext?"\n\nINVESTIGACIÓN WEB EN TIEMPO REAL:\n"+webContext:"\nNo se obtuvieron fuentes web verificables en esta consulta.");
     const generated=await this.askGroq(query,context);
-    const response=generated||sanitizeSpeech(localAnswer(query));
+    const webFallback=sources.length?"Hallazgo web: "+sources.slice(0,2).map(source=>source.title+". "+source.extract+" Fuente: "+source.source).join(" ") : null;
+    const response=generated||sanitizeSpeech(webFallback||localAnswer(query));
     this.remember({type,username,text:query,response,expedienteIds:found.map(x=>x.id)});
     return response;
   }
