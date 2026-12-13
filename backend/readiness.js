@@ -1,0 +1,18 @@
+export function evaluateReadiness(checks) {
+  const ready = Boolean(
+    checks?.tiktok?.connected === true &&
+    checks?.groq?.verified === true &&
+    checks?.audioClientConnected === true &&
+    checks?.audioUnlocked === true
+  );
+  return {
+    httpStatus: ready ? 200 : 503,
+    body: {
+      status: ready ? "ready" : "not_ready",
+      mode: checks?.tiktok?.connected === true
+        ? "live"
+        : checks?.tiktok?.status === "simulation" ? "simulation" : "unavailable",
+      checks
+    }
+  };
+}
