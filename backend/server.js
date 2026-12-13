@@ -220,7 +220,6 @@ async function connectTikTok() {
     connection.on(ControlEvent.ERROR, payload => {
       const details = safeErrorDetails(payload);
       console.error("[tiktok] Evento de error del conector", JSON.stringify(details));
-      handleTikTokUnavailable("connector_error", payload, generation);
     });
     connection.on(ControlEvent.WEBSOCKET_CONNECTED, () => {
       if (generation === activeGeneration) console.log("[tiktok] WebSocket establecido");
