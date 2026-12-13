@@ -42,7 +42,7 @@ El panel Vercel y sus ajustes de proyecto son externos al repositorio; confirma 
 - Eventos Socket.IO: `simulate_event`, `incoming_event`, `play_response`, `audio_finished`, `queue_update`, `connection_status`, `filtered_event`, `queue_rejected`, `system_message`.
 - Cola pendiente: gift > chat > follow. Una locución ya iniciada no se interrumpe.
 - Quince expedientes locales, memoria corta en RAM, filtros anti-repetición y contingencia local.
-- Las preguntas sustantivas consultan fuentes públicas en tiempo real: DuckDuckGo HTML y Wikipedia ES/EN en paralelo, con límite de 5 segundos. Los resultados se entregan a Groq como contexto y se distinguen de los expedientes locales. Un resultado de búsqueda no equivale por sí solo a verificación independiente.
+- Las preguntas sustantivas consultan DuckDuckGo HTML, Bing RSS, Google News RSS y Wikipedia ES/EN en paralelo, con timeout global de 9 segundos y hasta 12 resultados deduplicados. Las respuestas incluyen hasta seis referencias con título, extracto, proveedor y URL; el panel las muestra como enlaces y el endpoint `/api/responder` las devuelve en `sources`. Groq recibe esos resultados como contexto, pero un fragmento de buscador no equivale por sí solo a verificación independiente.
 - Navegación Tor aislada para direcciones onion v3: `GET /api/tor/status` y `POST /api/tor/fetch` con `{ "url": "http://<56-caracteres>.onion/" }`. Se bloquean hosts públicos, puertos no estándar, redirecciones fuera de `.onion`, tipos binarios y respuestas mayores de 512 KB.
 - Groq recibe fecha y hora formateadas con zona America/Santiago. Las respuestas se limitan y sanitizan para voz.
 
@@ -58,6 +58,7 @@ node --check aiEngine.js
 node --check webResearch.js
 node --check queueManager.js
 node --check ../frontend/app.js
+node scripts/live-search-smoke.js
 ```
 
 ## Salir al aire desde Android
@@ -74,4 +75,4 @@ node --check ../frontend/app.js
 
 ## Límites y validación en vivo
 
-`GET /health` conserva HTTP 200 y `{"status":"ok"}`. Las pruebas automatizadas no demuestran conectividad externa de Render, bootstrap de Tor, disponibilidad de Groq, recepción real de eventos TikTok, compatibilidad TTS de cada Android ni publicación de Vercel. La voz sale del navegador del teléfono, no del servidor ni de la cámara. La investigación Wikipedia aporta contexto de enciclopedia, no verificación periodística independiente.
+`GET /health` conserva HTTP 200 y `{"status":"ok"}`. El smoke test `backend/scripts/live-search-smoke.js` consulta proveedores públicos reales desde GitHub Actions; eso no demuestra conectividad desde Render. Las pruebas automatizadas tampoco demuestran bootstrap de Tor en Render, disponibilidad de Groq, recepción real de eventos TikTok, compatibilidad TTS de cada Android ni publicación de Vercel. La voz sale del navegador del teléfono, no del servidor ni de la cámara. La investigación Wikipedia aporta contexto de enciclopedia, no verificación periodística independiente.
