@@ -4,7 +4,7 @@ import { QueueManager } from "../queueManager.js";
 import { sanitizeSpeech, AIEngine } from "../aiEngine.js";
 import { needsWebResearch, researchPublicSources } from "../webResearch.js";
 import { validateOnionUrl } from "../torResearch.js";
-import { createRateLimiter } from "../torRateLimit.js";
+import { createRateLimiter, createConcurrencyLimiter } from "../torRateLimit.js";
 
 function createIO() {
   const events=[];
@@ -134,4 +134,31 @@ test("queue forwards citations separately from the spoken response", async () =>
   assert.deepEqual(incoming.payload.sources, sources);
   assert.equal(playback.payload.text, "Respuesta hablada");
   assert.deepEqual(playback.payload.sources, sources);
+});
+
+test("Tor concurrency limiter releases capacity after a response finishes", () => {
+  const limit = createConcurrencyLimiter(1);
+  const makeResponse = () => {
+    const listeners = {};
+    return {
+      headers: {}, statusCode: 200, body: null,
+      once(event, callback) { listeners[event] = callback; return this; },
+      emit(event) { listeners[event]?.(); },
+      set(name, value) { this.headers[name] = value; return this; },
+      status(code) { this.statusCode = code; return this; },
+      json(value) { this.body = value; return this; }
+    };
+  };
+  let passed = 0;
+  const first = makeResponse();
+  const second = makeResponse();
+  const third = makeResponse();
+  limit({}, first, () => { passed += 1; });
+  limit({}, second, () => { passed += 1; });
+  assert.equal(second.statusCode, 503);
+  assert.equal(second.body.code, "TOR_BUSY");
+  first.emit("finish");
+  limit({}, third, () => { passed += 1; });
+  assert.equal(passed, 2);
+  assert.equal(third.statusCode, 200);
 });
