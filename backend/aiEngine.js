@@ -38,19 +38,24 @@ export class AIEngine {
       const body=await response.json(); return sanitizeSpeech(body.choices?.[0]?.message?.content||"")||null;
     } catch { this.groqBlockedUntil=Date.now()+15000; return null; } finally { clearTimeout(timer); }
   }
-  async answer({text="",type="chat",username="Anónimo"}={}) {
+  async answerDetailed({text="",type="chat",username="Anónimo"}={}) {
     const query=String(text).trim().slice(0,1200);
-    if(type==="follow")return "Expediente 33: nuevo seguidor registrado. Bienvenido.";
-    if(type==="gift")return "Expediente 33: regalo recibido y registrado. Gracias por apoyar la investigación.";
-    if(!query)return "Escribe una consulta para abrir el expediente.";
+    if(type==="follow")return {text:"Expediente 33: nuevo seguidor registrado. Bienvenido.",sources:[]};
+    if(type==="gift")return {text:"Expediente 33: regalo recibido y registrado. Gracias por apoyar la investigación.",sources:[]};
+    if(!query)return {text:"Escribe una consulta para abrir el expediente.",sources:[]};
     const comparison=compararExpedientes(query), found=comparison.length?comparison:buscarExpedientes(query,3);
-    const sources=await researchPublicSources(query,5000);
+    const sources=await researchPublicSources(query,9000);
     const webContext=sources.map((source,index)=>"FUENTE WEB "+(index+1)+" ["+source.source+"]: "+source.title+" — "+source.extract+" URL: "+source.url).join("\n");
     const context=(found.length?found.map(summarize).join("\n"):localAnswer(query))+(webContext?"\n\nINVESTIGACIÓN WEB EN TIEMPO REAL:\n"+webContext:"\nNo se obtuvieron fuentes web verificables en esta consulta.");
     const generated=await this.askGroq(query,context);
     const webFallback=sources.length?"Hallazgo web: "+sources.slice(0,2).map(source=>source.title+". "+source.extract+" Fuente: "+source.source).join(" ") : null;
     const response=generated||sanitizeSpeech(webFallback||localAnswer(query));
-    this.remember({type,username,text:query,response,expedienteIds:found.map(x=>x.id)});
-    return response;
+    const references=sources.slice(0,6).map(({title,url,source,extract})=>({title,url,source,extract}));
+    this.remember({type,username,text:query,response,sourceCount:references.length,expedienteIds:found.map(x=>x.id)});
+    return {text:response,sources:references};
+  }
+  async answer(args={}) {
+    const result=await this.answerDetailed(args);
+    return result.text;
   }
 }
