@@ -123,17 +123,23 @@ export class AIEngine {
     return result.ok ? result.content || null : null;
   }
 
-  async answer({ text = "", type = "chat", username = "Anónimo" } = {}) {
+  async answerWithMetadata({ text = "", type = "chat", username = "Anónimo" } = {}) {
     const query = String(text).trim().slice(0, 1200);
-    if (type === "follow") return "Expediente 33: nuevo seguidor registrado. Bienvenido.";
-    if (type === "gift") return "Expediente 33: regalo recibido y registrado. Gracias por apoyar la investigación.";
-    if (!query) return "Escribe una consulta para abrir el expediente.";
+    if (type === "follow") return { response: "Expediente 33: nuevo seguidor registrado. Bienvenido.", provider: "local" };
+    if (type === "gift") return { response: "Expediente 33: regalo recibido y registrado. Gracias por apoyar la investigación.", provider: "local" };
+    if (!query) return { response: "Escribe una consulta para abrir el expediente.", provider: "local" };
     const comparison = compararExpedientes(query);
     const found = comparison.length ? comparison : buscarExpedientes(query, 3);
     const context = found.length ? found.map(summarize).join("\n") : localAnswer(query);
     const generated = await this.askGroq(query, context);
     const response = generated || sanitizeSpeech(localAnswer(query));
-    this.remember({ type, username, text: query, response, provider: generated ? "groq" : "local", expedienteIds: found.map(x => x.id) });
-    return response;
+    const provider = generated ? "groq" : "local";
+    this.remember({ type, username, text: query, response, provider, expedienteIds: found.map(x => x.id) });
+    return { response, provider };
+  }
+
+  async answer(args = {}) {
+    const result = await this.answerWithMetadata(args);
+    return result.response;
   }
 }
