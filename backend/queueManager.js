@@ -88,12 +88,14 @@ export class QueueManager {
     this.emitQueueSize();
 
     try {
-      const response = item.preparedResponse ?? await item.respond();
+      const result = item.preparedResponse ?? await item.respond();
+      const response = typeof result === "string" ? result : String(result?.text || "Expediente abierto.");
+      const sources = Array.isArray(result?.sources) ? result.sources : [];
 
       // Si llegó un evento de mayor prioridad durante la generación,
       // se conserva la respuesta y se reordena antes de anunciarla o reproducirla.
       if (this.items.some(pending => pending.priority > item.priority)) {
-        item.preparedResponse = response;
+        item.preparedResponse = result;
         this.items.push(item);
         this.sortQueue();
         return;
@@ -102,7 +104,8 @@ export class QueueManager {
       this.io.emit("incoming_event", {
         type: item.type,
         text: item.text,
-        username: item.username || "Anónimo"
+        username: item.username || "Anónimo",
+        sources
       });
 
       const clientId = this.audioClientId;
@@ -115,7 +118,8 @@ export class QueueManager {
       this.io.to(clientId).emit("play_response", {
         text: String(response || "Expediente abierto. No hay una conclusión verificada."),
         type: item.type,
-        username: item.username || "Anónimo"
+        username: item.username || "Anónimo",
+        sources
       });
       await confirmation;
     } catch (error) {
