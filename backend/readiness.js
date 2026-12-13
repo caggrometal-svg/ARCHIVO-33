@@ -3,7 +3,7 @@ export function evaluateReadiness(checks) {
     checks?.tiktok?.connected === true &&
     checks?.groq?.verified === true &&
     checks?.audioClientConnected === true &&
-    checks?.audioUnlocked === true
+    checks?.audioStreamOutputVerified === true
   );
   return {
     httpStatus: ready ? 200 : 503,
