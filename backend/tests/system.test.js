@@ -44,3 +44,56 @@ test("public research returns an empty result instead of throwing when lookup fa
   try{assert.deepEqual(await researchPublicSources("noticias actuales",80),[]);}
   finally{globalThis.fetch=original;}
 });
+
+
+test("Groq health reports missing key without exposing credentials", async () => {
+  const previous = process.env.GROQ_API_KEY;
+  delete process.env.GROQ_API_KEY;
+  try {
+    const engine = new AIEngine();
+    const status = await engine.checkGroq();
+    assert.equal(status.configured, false);
+    assert.equal(status.verified, false);
+    assert.equal(status.status, "not_configured");
+    assert.equal(JSON.stringify(status).includes("Bearer"), false);
+  } finally {
+    if (previous !== undefined) process.env.GROQ_API_KEY = previous;
+  }
+});
+
+test("Groq health validates key format before network access", async () => {
+  const previous = process.env.GROQ_API_KEY;
+  process.env.GROQ_API_KEY = "not-a-valid-key";
+  const originalFetch = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = async () => { called = true; throw new Error("network should not be called"); };
+  try {
+    const engine = new AIEngine();
+    const status = await engine.checkGroq();
+    assert.equal(status.formatValid, false);
+    assert.equal(status.verified, false);
+    assert.equal(called, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previous === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = previous;
+  }
+});
+
+test("Groq 401 is classified and never exposes provider response body", async () => {
+  const previous = process.env.GROQ_API_KEY;
+  const originalFetch = globalThis.fetch;
+  process.env.GROQ_API_KEY = "gsk_" + "a".repeat(52);
+  globalThis.fetch = async () => ({ ok: false, status: 401 });
+  try {
+    const engine = new AIEngine();
+    const status = await engine.checkGroq();
+    assert.equal(status.status, "unauthorized");
+    assert.equal(status.verified, false);
+    assert.equal(JSON.stringify(status).includes("a".repeat(20)), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previous === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = previous;
+  }
+});
