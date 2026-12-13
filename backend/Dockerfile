@@ -5,7 +5,8 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends tor ca-certificates \
   && rm -rf /var/lib/apt/lists/* \
   && mkdir -p /tmp/tor \
-  && chown -R node:node /tmp/tor
+  && touch /tmp/torrc \
+  && chown -R node:node /tmp/tor /tmp/torrc
 
 WORKDIR /app
 COPY --chown=node:node package*.json ./
