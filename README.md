@@ -18,6 +18,8 @@ Variables en Render:
 - `GROQ_MODEL`: modelo Groq; por defecto `llama-3.3-70b-versatile`.
 - `DIAGNOSTICS_TOKEN`: token aleatorio de al menos 24 caracteres para autorizar la prueba real de Groq; nunca se comparte en el navegador ni en el repositorio.
 - `TIKTOK_USERNAME`: usuario sin @; vacío mantiene simulación.
+- `ENABLE_SIMULATION_ENDPOINT`: `false` por defecto; solo `true` durante pruebas controladas. Las rutas de simulación públicas quedan deshabilitadas en producción por defecto.
+- `/api/responder` limita las consultas a 10 por minuto por IP.
 - `FRONTEND_ORIGINS`: por ejemplo `https://archivo-33.vercel.app`.
 - `PORT`: Render lo asigna automáticamente.
 
