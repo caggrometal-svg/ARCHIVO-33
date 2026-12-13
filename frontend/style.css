@@ -51,7 +51,7 @@ button,input,select{font:inherit}
 .section-title,.eyebrow{color:var(--cyan);font-size:9px;letter-spacing:2px;margin-bottom:10px}
 .log{min-height:40px;max-height:17svh;overflow:auto;font-size:10px;line-height:1.5}
 .log p{margin:5px 0;padding:8px;border-left:2px solid var(--cyan-soft);background:rgba(12,43,58,.55);overflow-wrap:anywhere;color:#b9dce5}
-.log p.response{border-left-color:var(--amber);color:#fff0d3}.log .muted{color:var(--muted);border:0;background:none}
+.log p.response{border-left-color:var(--amber);color:#fff0d3}.log .muted{color:var(--muted);border:0;background:none}.tor-panel pre.log{white-space:pre-wrap;overflow-wrap:anywhere;padding:8px;background:rgba(12,43,58,.55)}
 .button-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 button{font-size:9px;letter-spacing:.65px;color:var(--cyan);background:linear-gradient(180deg,#0b2837,#071723);border:1px solid rgba(85,234,255,.45);padding:11px 6px;min-height:44px;border-radius:0;touch-action:manipulation;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px))}
 button:active{background:#12445a;box-shadow:0 0 18px #55eaff35}
