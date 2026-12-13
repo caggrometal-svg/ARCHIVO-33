@@ -289,12 +289,9 @@ function rejectChatSpam(text, username = "Anónimo") {
 
 function queueEvent(type, data = {}) {
   try {
-    const eventText = data.comment || data.text || data.giftName ||
-      data.gift?.name || data.giftDetails?.giftName ||
-      (type === "follow" ? "Nuevo seguidor" : type === "gift" ? "Regalo recibido" : "");
-    const text = String(eventText).slice(0, 1200);
-    const username = data.user?.nickname || data.nickname || data.user?.uniqueId ||
-      data.uniqueId || data.username || "Anónimo";
+    const normalized = normalizeTikTokEvent(type, data);
+    if (!normalized) return false;
+    const { text, username } = normalized;
     if (type === "chat") {
       const rejection = rejectChatSpam(text, username);
       if (rejection) {
@@ -309,9 +306,11 @@ function queueEvent(type, data = {}) {
       respond: () => ai.answer({ text, type, username })
     });
   } catch (error) {
-    console.warn("[events] Evento descartado:", error?.message || error);
+    console.warn("[events] Evento descartado", JSON.stringify(safeErrorDetails(error)));
     return false;
   }
+}
+
 function normalizeSimulationType(type) {
   return ["gift", "chat", "follow"].includes(type) ? type : null;
 }
