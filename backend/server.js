@@ -26,6 +26,48 @@ app.use(cors({
 }));
 app.use(express.json({ limit: "32kb" }));
 
+const controlToken = String(process.env.CONTROL_TOKEN || "");
+const publicLiveEnabled = process.env.PUBLIC_LIVE_ENABLED === "true";
+const simulationEnabled = process.env.ENABLE_SIMULATION_ENDPOINT === "true" || process.env.ENABLE_SIMULATION === "true";
+const requestWindows = new Map();
+
+function authorizedToken(token) {
+  const supplied = String(token || "");
+  return Buffer.byteLength(controlToken, "utf8") >= 32 &&
+    Buffer.byteLength(controlToken, "utf8") === Buffer.byteLength(supplied, "utf8") &&
+    timingSafeEqual(Buffer.from(controlToken, "utf8"), Buffer.from(supplied, "utf8"));
+}
+
+function requireControl(req, res, next) {
+  const header = String(req.headers.authorization || "");
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  if (!authorizedToken(token)) return res.status(401).json({ status: "error", message: "Autorización requerida." });
+  next();
+}
+
+function rateLimit(limit, windowMs = 60000) {
+  return (req, res, next) => {
+    const key = String(req.ip || req.socket.remoteAddress || "unknown") + ":" + req.path;
+    const now = Date.now();
+    let bucket = requestWindows.get(key);
+    if (!bucket || now - bucket.startedAt >= windowMs) {
+      bucket = { startedAt: now, count: 0 };
+      requestWindows.set(key, bucket);
+    }
+    bucket.count += 1;
+    if (requestWindows.size > 5000) {
+      for (const [entry, value] of requestWindows) if (now - value.startedAt > windowMs * 2) requestWindows.delete(entry);
+    }
+    res.setHeader("RateLimit-Limit", String(limit));
+    res.setHeader("RateLimit-Remaining", String(Math.max(0, limit - bucket.count)));
+    if (bucket.count > limit) {
+      res.setHeader("Retry-After", String(Math.ceil((bucket.startedAt + windowMs - now) / 1000)));
+      return res.status(429).json({ status: "error", message: "Demasiadas solicitudes. Intenta más tarde." });
+    }
+    next();
+  };
+}
+
 const io = new Server(server, {
   cors: { origin: allowedOrigins, methods: ["GET", "POST"] },
   allowRequest(req, callback) {
@@ -33,6 +75,13 @@ const io = new Server(server, {
     callback(null, Boolean(origin) && allowedOrigins.includes(origin));
   },
   maxHttpBufferSize: 16 * 1024
+});
+io.use((socket, next) => {
+  const origin = socket.handshake.headers.origin;
+  if (!origin || !allowedOrigins.includes(origin) || !authorizedToken(socket.handshake.auth?.token)) {
+    return next(new Error("UNAUTHORIZED"));
+  }
+  next();
 });
 const queue = new QueueManager(io);
 const ai = new AIEngine();
@@ -67,7 +116,9 @@ app.get("/ready", (_req, res) => {
     audioClientConnected: Boolean(queue.audioClientId),
     audioBrowserTtsUnlocked: Boolean(queue.audioReady),
     audioStreamOutputVerified: process.env.LIVE_AUDIO_OUTPUT_VERIFIED === "true",
-    audioScope: "browser_tts_only_not_stream_output"
+    audioScope: "browser_tts_only_manual_external_verification_required",
+    securityConfigured: Buffer.byteLength(controlToken, "utf8") >= 32 && allowedOrigins.length > 0,
+    publicLiveEnabled
   };
   const result = evaluateReadiness(checks);
   return res.status(result.httpStatus).json(result.body);
@@ -106,7 +157,7 @@ function allowResponderRequest(ip) {
   return true;
 }
 
-app.post("/api/responder", async (req, res) => {
+app.post("/api/responder", rateLimit(6), requireControl, async (req, res) => {
   if (!allowResponderRequest(req.ip)) return res.status(429).json({ status: "error", message: "Límite temporal de consultas alcanzado." });
   const query = String(req.body?.query ?? req.body?.text ?? "").trim();
   if (!query) return res.status(400).json({ status: "error", message: "Falta el campo query." });
@@ -138,7 +189,8 @@ function emitStatus() {
   io.emit("connection_status", {
     status: tiktokState,
     mode: tiktokState === "connected" ? "live" : tiktokState === "simulation" ? "simulation" : "unavailable",
-    usernameConfigured: Boolean(normalizeTikTokUsername(process.env.TIKTOK_USERNAME))
+    usernameConfigured: Boolean(normalizeTikTokUsername(process.env.TIKTOK_USERNAME)),
+    publicLiveEnabled
   });
 }
 function scheduleTikTokReconnect(generation) {
@@ -323,8 +375,8 @@ function normalizeSimulationType(type) {
   return ["gift", "chat", "follow"].includes(type) ? type : null;
 }
 
-app.post("/simulate", (req, res) => {
-  if (process.env.ENABLE_SIMULATION_ENDPOINT !== "true") return res.status(404).json({ status: "not_found" });
+app.post("/simulate", rateLimit(10), requireControl, (req, res) => {
+  if (!simulationEnabled) return res.status(404).json({ status: "not_found" });
   const type = normalizeSimulationType(req.body?.type);
   if (!type) return res.status(400).json({ status: "error", message: "type debe ser gift, chat o follow" });
   const text = String(req.body?.text || "Evento de prueba").slice(0, 300);
@@ -339,10 +391,16 @@ app.post("/simulate", (req, res) => {
 });
 
 io.on("connection", socket => {
+  if (queue.audioClientId && queue.audioClientId !== socket.id) {
+    socket.emit("system_message", "Ya existe un panel de audio autorizado conectado.");
+    socket.disconnect(true);
+    return;
+  }
   queue.setAudioClient(socket.id);
   socket.emit("connection_status", {
     status: tiktokState,
-    usernameConfigured: Boolean(normalizeTikTokUsername(process.env.TIKTOK_USERNAME))
+    usernameConfigured: Boolean(normalizeTikTokUsername(process.env.TIKTOK_USERNAME)),
+    publicLiveEnabled
   });
   socket.on("simulate_event", payload => {
     if (process.env.ENABLE_SIMULATION_ENDPOINT !== "true") {
