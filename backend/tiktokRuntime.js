@@ -45,14 +45,14 @@ export function safeTikTokErrorDetails(input, secrets = []) {
     : wrapper;
   const cause = error.cause;
   const code = error.code ?? wrapper.code ?? null;
-  const statusCode = error.statusCode ?? error.status ?? wrapper.statusCode ?? null;
+  const statusCode = error.statusCode ?? error.status ?? error.response?.statusCode ?? error.response?.status ?? wrapper.statusCode ?? null;
   return {
     info: redact(wrapper.info ?? "", secrets),
     name: String(error.name || (input instanceof Error ? input.name : "Error")).slice(0, 60),
-    message: redact(error.message ?? (typeof input === "string" ? input : "Error sin mensaje"), secrets),
+    message: redact(error.message ?? wrapper.reason ?? (typeof input === "string" ? input : "Error sin mensaje"), secrets),
     code: code === null ? null : redact(code, secrets),
     statusCode: statusCode === null ? null : Number.isFinite(Number(statusCode)) ? Number(statusCode) : redact(statusCode, secrets),
-    websocketCode: wrapper.code !== undefined && wrapper.code !== code ? redact(wrapper.code, secrets) : null,
+    websocketCode: wrapper.reason !== undefined && wrapper.code !== undefined ? redact(wrapper.code, secrets) : null,
     websocketReason: wrapper.reason ? redact(wrapper.reason, secrets) : null,
     cause: cause ? redact(cause.message ?? cause, secrets) : null
   };
