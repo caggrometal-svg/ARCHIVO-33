@@ -97,3 +97,16 @@ test("Groq 401 is classified and never exposes provider response body", async ()
     else process.env.GROQ_API_KEY = previous;
   }
 });
+
+
+test("audio readiness belongs only to the active browser socket", () => {
+  const queue = new QueueManager(createIO());
+  queue.setAudioClient("browser-a");
+  assert.equal(queue.audioReady, false);
+  assert.equal(queue.setAudioReady("browser-b", true), false);
+  assert.equal(queue.audioReady, false);
+  assert.equal(queue.setAudioReady("browser-a", true), true);
+  assert.equal(queue.audioReady, true);
+  queue.clearAudioClient("browser-a");
+  assert.equal(queue.audioReady, false);
+});
