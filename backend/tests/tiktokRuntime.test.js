@@ -98,6 +98,8 @@ test("TikTok reconnect backoff is 15, 30, 60, 120, 240, then capped at 300 secon
 
 test("readiness is 503 until every live dependency and browser TTS gate is true", () => {
   const checks = {
+    securityConfigured: true,
+    publicLiveEnabled: true,
     tiktok: { status: "connected", connected: true },
     groq: { verified: true },
     audioClientConnected: true,
