@@ -79,7 +79,7 @@
   function speak(text,notifyServer=true,type="chat"){
     const clean=sanitize(text);
     if(!audioUnlocked||!clean){if(notifyServer)finishAudio();$("subtitle").textContent=clean||"ACTIVA EL AUDIO";return;}
-    if(typeof window.Archivo33Native!=="undefined" && typeof window.SpeechSynthesisUtterance==="undefined"){
+    if(typeof window.Archivo33Native!=="undefined"){
       $("subtitle").textContent=clean;setSpeaking(true);
       try{window.Archivo33Native.speak(clean,"es-CL",0.98,0.94);}catch(error){setSpeaking(false);if(notifyServer)finishAudio();}
       return;
