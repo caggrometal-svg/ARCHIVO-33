@@ -6,6 +6,7 @@ export class QueueManager {
     this.items = [];
     this.busy = false;
     this.audioClientId = null;
+    this.audioReady = false;
     this.audioWaiter = null;
   }
 
@@ -18,11 +19,19 @@ export class QueueManager {
       this.audioWaiter.finish();
     }
     this.audioClientId = socketId;
+    this.audioReady = false;
+  }
+
+  setAudioReady(socketId, ready) {
+    if (this.audioClientId !== socketId) return false;
+    this.audioReady = Boolean(ready);
+    return true;
   }
 
   clearAudioClient(socketId) {
     if (this.audioClientId !== socketId) return;
     this.audioClientId = null;
+    this.audioReady = false;
     if (this.audioWaiter) this.audioWaiter.finish();
   }
 
