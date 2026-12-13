@@ -1,52 +1,139 @@
 import { buscarExpedientes, compararExpedientes } from "./buscador_expedientes.js";
+
 const MAX_CHARS = 220;
-export function sanitizeSpeech(value = "") {
-  return String(value).normalize("NFKC").replace(/[\u0000-\u001F\u007F-\u009F]/g," ")
-    .replace(/[\u{1F000}-\u{1FAFF}\u{2000}-\u{2BFF}]/gu,"")
-    .replace(/https?:\/\/\S+/gi,"enlace").replace(/[<>{}\[\]_*~|\\]/g,"")
-    .replace(/[^\p{L}\p{N}\p{P}\p{Zs}¿¡]/gu,"").replace(/\s+/g," ").trim().slice(0,MAX_CHARS);
+const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
+
+function readGroqKey() {
+  return String(process.env.GROQ_API_KEY || "").trim();
 }
+
+function classifyGroqError(status, message = "") {
+  if (status === 401 || status === 403) return "unauthorized";
+  if (status === 429) return "rate_limited";
+  if (status === 408 || /timeout|abort/i.test(message)) return "timeout";
+  if (status >= 500) return "provider_unavailable";
+  return "request_failed";
+}
+
+export function sanitizeSpeech(value = "") {
+  return String(value).normalize("NFKC").replace(/[\u0000-\u001F\u007F-\u009F]/g, " ")
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2000}-\u{2BFF}]/gu, "")
+    .replace(/https?:\/\/\S+/gi, "enlace").replace(/[<>{}\[\]_*~|\\]/g, "")
+    .replace(/[^\p{L}\p{N}\p{P}\p{Zs}¿¡]/gu, "").replace(/\s+/g, " ").trim().slice(0, MAX_CHARS);
+}
+
 function summarize(item) {
   return item.titulo + ". Evidencia: " + item.evidencia + " Hipótesis: " + item.hipotesis + " Estado: " + item.estado;
 }
+
 function localAnswer(query) {
   const comparison = compararExpedientes(query);
-  const found = comparison.length ? comparison : buscarExpedientes(query,3);
+  const found = comparison.length ? comparison : buscarExpedientes(query, 3);
   if (!found.length) return "No encontré ese tema en la base local. No voy a inventar una respuesta: indica un nombre, lugar o documento más concreto.";
-  if (comparison.length > 1) return "Comparación: " + comparison.slice(0,2).map(x=>x.titulo + ": " + x.estado).join(" ");
+  if (comparison.length > 1) return "Comparación: " + comparison.slice(0, 2).map(x => x.titulo + ": " + x.estado).join(" ");
   return summarize(found[0]);
 }
+
 export class AIEngine {
-  constructor({historyLimit=12}={}) {
-    this.model=process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
-    this.historyLimit=historyLimit; this.history=[]; this.groqBlockedUntil=0;
+  constructor({ historyLimit = 12 } = {}) {
+    this.model = String(process.env.GROQ_MODEL || "llama-3.3-70b-versatile").trim();
+    this.historyLimit = historyLimit;
+    this.history = [];
+    this.groqBlockedUntil = 0;
+    this.groqStatus = { configured: Boolean(readGroqKey()), verified: false, status: "unverified", lastCheckedAt: null, error: null };
   }
-  remember(entry) { this.history.push({...entry,at:Date.now()}); if(this.history.length>this.historyLimit)this.history.shift(); }
-  async askGroq(query,context) {
-    const key=process.env.GROQ_API_KEY; if(!key || Date.now()<this.groqBlockedUntil)return null;
-    const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),Math.max(1000,Math.min(Number(process.env.GROQ_TIMEOUT_MS||9000),20000)));
+
+  remember(entry) {
+    this.history.push({ ...entry, at: Date.now() });
+    if (this.history.length > this.historyLimit) this.history.shift();
+  }
+
+  getGroqStatus() {
+    const key = readGroqKey();
+    return {
+      configured: Boolean(key),
+      formatValid: !key || (/^gsk_[A-Za-z0-9_-]{20,}$/.test(key)),
+      model: this.model,
+      verified: this.groqStatus.verified,
+      status: key ? this.groqStatus.status : "not_configured",
+      lastCheckedAt: this.groqStatus.lastCheckedAt,
+      error: this.groqStatus.error
+    };
+  }
+
+  async requestGroq(messages, maxTokens = 120) {
+    const key = readGroqKey();
+    if (!key) {
+      this.groqStatus = { ...this.groqStatus, configured: false, verified: false, status: "not_configured", error: "missing_key" };
+      return { ok: false, error: "missing_key" };
+    }
+    if (!/^gsk_[A-Za-z0-9_-]{20,}$/.test(key)) {
+      this.groqStatus = { ...this.groqStatus, configured: true, verified: false, status: "invalid_format", error: "invalid_key_format" };
+      return { ok: false, error: "invalid_key_format" };
+    }
+
+    const timeoutMs = Math.max(1000, Math.min(Number(process.env.GROQ_TIMEOUT_MS || 9000), 20000));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const response=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",signal:controller.signal,
-        headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},
-        body:JSON.stringify({model:this.model,temperature:0.35,max_tokens:120,messages:[
-          {role:"system",content:"Eres ARCHIVO 33. Responde en español natural de Chile, tono sobrio, máximo 2 o 3 frases cortas y 320 caracteres. Distingue hechos, hipótesis y especulación. Usa solo el contexto entregado; no inventes datos, fuentes ni certezas. Sin markdown, emojis ni enlaces."},
-          {role:"system",content:"Contexto local:\n"+context},
-          {role:"user",content:query.slice(0,1200)}
-        ]})});
-      if(!response.ok){if(response.status===429||response.status>=500)this.groqBlockedUntil=Date.now()+30000;return null;}
-      const body=await response.json(); return sanitizeSpeech(body.choices?.[0]?.message?.content||"")||null;
-    } catch { this.groqBlockedUntil=Date.now()+15000; return null; } finally { clearTimeout(timer); }
+      const response = await fetch(GROQ_URL, {
+        method: "POST",
+        signal: controller.signal,
+        headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: this.model, temperature: 0.2, max_tokens: maxTokens, messages })
+      });
+      if (!response.ok) {
+        const error = classifyGroqError(response.status);
+        this.groqStatus = { configured: true, verified: false, status: error, lastCheckedAt: new Date().toISOString(), error };
+        if (response.status === 429 || response.status >= 500) this.groqBlockedUntil = Date.now() + 30000;
+        console.warn("[groq] Solicitud rechazada", JSON.stringify({ statusCode: response.status, category: error }));
+        return { ok: false, error };
+      }
+      const body = await response.json();
+      const content = sanitizeSpeech(body.choices?.[0]?.message?.content || "");
+      if (!content && maxTokens > 1) {
+        this.groqStatus = { configured: true, verified: false, status: "empty_response", lastCheckedAt: new Date().toISOString(), error: "empty_response" };
+        return { ok: false, error: "empty_response" };
+      }
+      this.groqStatus = { configured: true, verified: true, status: "verified", lastCheckedAt: new Date().toISOString(), error: null };
+      return { ok: true, content };
+    } catch (error) {
+      const category = classifyGroqError(0, error?.name === "AbortError" ? "timeout" : error?.message);
+      this.groqStatus = { configured: true, verified: false, status: category, lastCheckedAt: new Date().toISOString(), error: category };
+      this.groqBlockedUntil = Date.now() + 15000;
+      console.warn("[groq] Fallo de conexión", JSON.stringify({ category, errorName: String(error?.name || "Error").slice(0, 50) }));
+      return { ok: false, error: category };
+    } finally {
+      clearTimeout(timer);
+    }
   }
-  async answer({text="",type="chat",username="Anónimo"}={}) {
-    const query=String(text).trim().slice(0,1200);
-    if(type==="follow")return "Expediente 33: nuevo seguidor registrado. Bienvenido.";
-    if(type==="gift")return "Expediente 33: regalo recibido y registrado. Gracias por apoyar la investigación.";
-    if(!query)return "Escribe una consulta para abrir el expediente.";
-    const comparison=compararExpedientes(query), found=comparison.length?comparison:buscarExpedientes(query,3);
-    const context=found.length?found.map(summarize).join("\n"):localAnswer(query);
-    const generated=await this.askGroq(query,context);
-    const response=generated||sanitizeSpeech(localAnswer(query));
-    this.remember({type,username,text:query,response,expedienteIds:found.map(x=>x.id)});
+
+  async checkGroq() {
+    const result = await this.requestGroq([{ role: "user", content: "Responde únicamente: OK" }], 8);
+    return { ...this.getGroqStatus(), verified: result.ok };
+  }
+
+  async askGroq(query, context) {
+    if (Date.now() < this.groqBlockedUntil) return null;
+    const result = await this.requestGroq([
+      { role: "system", content: "Eres ARCHIVO 33. Responde en español natural de Chile, tono sobrio, máximo 2 o 3 frases cortas y 320 caracteres. Distingue hechos, hipótesis y especulación. Usa solo el contexto entregado; no inventes datos, fuentes ni certezas. Sin markdown, emojis ni enlaces." },
+      { role: "system", content: "Contexto local:\n" + context },
+      { role: "user", content: query.slice(0, 1200) }
+    ]);
+    return result.ok ? result.content || null : null;
+  }
+
+  async answer({ text = "", type = "chat", username = "Anónimo" } = {}) {
+    const query = String(text).trim().slice(0, 1200);
+    if (type === "follow") return "Expediente 33: nuevo seguidor registrado. Bienvenido.";
+    if (type === "gift") return "Expediente 33: regalo recibido y registrado. Gracias por apoyar la investigación.";
+    if (!query) return "Escribe una consulta para abrir el expediente.";
+    const comparison = compararExpedientes(query);
+    const found = comparison.length ? comparison : buscarExpedientes(query, 3);
+    const context = found.length ? found.map(summarize).join("\n") : localAnswer(query);
+    const generated = await this.askGroq(query, context);
+    const response = generated || sanitizeSpeech(localAnswer(query));
+    this.remember({ type, username, text: query, response, provider: generated ? "groq" : "local", expedienteIds: found.map(x => x.id) });
     return response;
   }
 }
