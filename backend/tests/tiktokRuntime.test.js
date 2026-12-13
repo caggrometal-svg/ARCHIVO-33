@@ -5,7 +5,8 @@ import {
   normalizeTikTokEvent,
   enqueueTikTokEvent,
   safeTikTokErrorDetails,
-  nextTikTokReconnectDelay
+  nextTikTokReconnectDelay,
+  shouldProcessTikTokEvent
 } from "../tiktokRuntime.js";
 import { evaluateReadiness } from "../readiness.js";
 
@@ -16,6 +17,12 @@ test("TikTok username trims whitespace and optional @ while rejecting invalid va
   assert.equal(normalizeTikTokUsername("https://tiktok.com/@archivo33"), null);
   assert.equal(normalizeTikTokUsername("a"), null);
   assert.equal(normalizeTikTokUsername("invalid name"), null);
+});
+
+test("LIVE gate blocks TikTok events until explicitly enabled but preserves private simulations", () => {
+  assert.equal(shouldProcessTikTokEvent("tiktok_live", false), false);
+  assert.equal(shouldProcessTikTokEvent("tiktok_live", true), true);
+  assert.equal(shouldProcessTikTokEvent("simulation_socket", false), true);
 });
 
 test("TikTok chat, gift and follow payloads normalize to a stable event shape", () => {
