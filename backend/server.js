@@ -73,7 +73,8 @@ app.post("/api/responder", async (req, res) => {
   if (query.length > 1200) return res.status(413).json({ status: "error", message: "La consulta supera 1200 caracteres." });
   try {
     const response = await ai.answer({ text: query, type: "chat", username: "Consulta API" });
-    return res.status(200).json({ status: "ok", response, mode: "local-first", groqConfigured: Boolean(process.env.GROQ_API_KEY) });
+    const groq = ai.getGroqStatus();
+    return res.status(200).json({ status: "ok", response, provider: groq.verified ? "groq" : "local", fallback: !groq.verified, groqStatus: groq.status });
   } catch (error) {
     console.error("[api/responder] Error interno", JSON.stringify(safeErrorDetails(error)));
     return res.status(500).json({ status: "error", message: "No fue posible procesar la consulta." });
