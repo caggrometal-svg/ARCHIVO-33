@@ -32,5 +32,6 @@ jobs:
           node --check backend/torRateLimit.js
           node --check backend/scripts/live-search-smoke.js
           node --check backend/scripts/tor-live-smoke.js
+          node --check backend/scripts/render-staging-smoke.js
           sh -n backend/scripts/start-with-tor.sh
           node --check frontend/app.js
