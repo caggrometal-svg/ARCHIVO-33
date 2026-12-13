@@ -322,7 +322,7 @@ io.on("connection", socket => {
   queue.setAudioClient(socket.id);
   socket.emit("connection_status", {
     status: tiktokState,
-    usernameConfigured: Boolean(normalizeTikTokUsername())
+    usernameConfigured: Boolean(normalizeTikTokUsername(process.env.TIKTOK_USERNAME))
   });
   socket.on("simulate_event", payload => {
     if (process.env.ENABLE_SIMULATION_ENDPOINT !== "true") {
