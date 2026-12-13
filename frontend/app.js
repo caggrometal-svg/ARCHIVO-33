@@ -112,6 +112,7 @@
       log("ARCHIVO C33: "+data.text,"response");speak(data.text,true,data.type);
     });
     socket.on("system_message",message=>log(message));
+    socket.on("simulation_disabled",()=>log("Simulación deshabilitada en producción; activa ENABLE_SIMULATION_ENDPOINT solo para pruebas controladas."));
   }
   function sendSimulation(type,text){
     if(localMode||!socket?.connected){localResponse(type,text);return;}
