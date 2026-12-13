@@ -13,7 +13,7 @@ await check("/health", [200]);
 await check("/ready", [200, 503]);
 
 if (process.env.SMOKE_GROQ === "true") {
-  const response = await fetch(baseUrl + "/api/diagnostics/groq", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  const response = await fetch(baseUrl + "/api/diagnostics/groq", { method: "POST", headers: { "Content-Type": "application/json", "x-diagnostics-token": String(process.env.DIAGNOSTICS_TOKEN || "") }, body: "{}" });
   let body = null;
   try { body = await response.json(); } catch { body = { parseError: true }; }
   console.log(JSON.stringify({ path: "/api/diagnostics/groq", statusCode: response.status, result: response.status === 200 ? "VERIFIED" : "NOT_VERIFIED", body }));
