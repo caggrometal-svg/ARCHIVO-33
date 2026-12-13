@@ -26,7 +26,7 @@ const response = await fetch(base + "/api/tor/fetch", {
   signal: AbortSignal.timeout(35_000)
 });
 const page = await response.json();
-if (!response.ok || page.status !== "ok" || !String(page.text || "").trim()) {
+if (!response.ok || page.status !== 200 || !String(page.text || "").trim()) {
   throw new Error("ONION_FETCH_FAILED: " + JSON.stringify(page).slice(0, 500));
 }
 
