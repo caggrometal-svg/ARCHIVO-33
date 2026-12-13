@@ -28,4 +28,6 @@ jobs:
           node --check backend/aiEngine.js
           node --check backend/webResearch.js
           node --check backend/queueManager.js
+          node --check backend/tiktokRuntime.js
+          node --check backend/readiness.js
           node --check frontend/app.js
