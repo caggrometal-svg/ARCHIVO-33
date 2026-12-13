@@ -11,7 +11,9 @@ Panel móvil vertical para operar respuestas de TikTok LIVE desde Android. Front
 - Root Directory: `backend`
 - Build: `npm install`
 - Start: `npm start`
-- Health Check: `/health`\n- Readiness: `/ready` (HTTP 200 solo con TikTok conectado, Groq verificado y audio del navegador desbloqueado; en caso contrario HTTP 503).\n- Diagnóstico Groq: `POST /api/diagnostics/groq` con header `x-diagnostics-token`; ejecuta una petición real al proveedor y requiere `DIAGNOSTICS_TOKEN`.
+- Health Check: `/health`
+- Readiness: `/ready` (HTTP 200 solo con TikTok conectado, Groq verificado y salida de audio al stream realmente verificada; en caso contrario HTTP 503).
+- Diagnóstico Groq: `POST /api/diagnostics/groq` con header `x-diagnostics-token`; ejecuta una petición real al proveedor y requiere `DIAGNOSTICS_TOKEN`.
 
 Variables en Render:
 - `GROQ_API_KEY`: clave privada opcional; sin ella se usan expedientes locales.
