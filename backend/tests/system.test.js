@@ -116,7 +116,7 @@ test("audio readiness belongs only to the active browser socket", () => {
 test("Groq rejects keys with surrounding whitespace before network access", async () => {
   const previous = process.env.GROQ_API_KEY;
   const originalFetch = globalThis.fetch;
-  process.env.GROQ_API_KEY = " gsk_" + "b".repeat(52) + "\\n";
+  process.env.GROQ_API_KEY = " gsk_" + "b".repeat(52) + String.fromCharCode(10);
   let called = false;
   globalThis.fetch = async () => { called = true; throw new Error("network must not be called"); };
   try {
