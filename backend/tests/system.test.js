@@ -84,11 +84,12 @@ test("Groq 401 is classified and never exposes provider response body", async ()
   const previous = process.env.GROQ_API_KEY;
   const originalFetch = globalThis.fetch;
   process.env.GROQ_API_KEY = "gsk_" + "a".repeat(52);
-  globalThis.fetch = async () => ({ ok: false, status: 401 });
+  globalThis.fetch = async () => ({ ok: false, status: 401, json: async () => ({ error: { code: "invalid_api_key" } }) });
   try {
     const engine = new AIEngine();
     const status = await engine.checkGroq();
     assert.equal(status.status, "unauthorized");
+    assert.equal(status.providerCode, "invalid_api_key");
     assert.equal(status.verified, false);
     assert.equal(JSON.stringify(status).includes("a".repeat(20)), false);
   } finally {
@@ -109,4 +110,75 @@ test("audio readiness belongs only to the active browser socket", () => {
   assert.equal(queue.audioReady, true);
   queue.clearAudioClient("browser-a");
   assert.equal(queue.audioReady, false);
+});
+
+
+test("Groq rejects keys with surrounding whitespace before network access", async () => {
+  const previous = process.env.GROQ_API_KEY;
+  const originalFetch = globalThis.fetch;
+  process.env.GROQ_API_KEY = " gsk_" + "b".repeat(52) + "\\n";
+  let called = false;
+  globalThis.fetch = async () => { called = true; throw new Error("network must not be called"); };
+  try {
+    const status = await new AIEngine().checkGroq();
+    assert.equal(status.configured, true);
+    assert.equal(status.formatValid, false);
+    assert.equal(status.verified, false);
+    assert.equal(status.status, "invalid_format");
+    assert.equal(called, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previous === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = previous;
+  }
+});
+
+test("Groq 401 activates an explicitly identified local fallback", async () => {
+  const previous = process.env.GROQ_API_KEY;
+  const originalFetch = globalThis.fetch;
+  process.env.GROQ_API_KEY = "gsk_" + "c".repeat(52);
+  globalThis.fetch = async () => ({ ok: false, status: 401, json: async () => ({ error: { code: "invalid_api_key" } }) });
+  try {
+    const result = await new AIEngine().answerWithMetadata({ text: "Tunguska", type: "chat", username: "tester" });
+    assert.equal(result.provider, "local");
+    assert.ok(result.response.length > 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previous === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = previous;
+  }
+});
+
+test("Groq 429 is classified without exposing provider payload", async () => {
+  const previous = process.env.GROQ_API_KEY;
+  const originalFetch = globalThis.fetch;
+  process.env.GROQ_API_KEY = "gsk_" + "d".repeat(52);
+  globalThis.fetch = async () => ({ ok: false, status: 429, json: async () => ({ error: { code: "rate_limit_exceeded" } }) });
+  try {
+    const status = await new AIEngine().checkGroq();
+    assert.equal(status.status, "rate_limited");
+    assert.equal(status.providerCode, "rate_limit_exceeded");
+    assert.equal(status.verified, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previous === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = previous;
+  }
+});
+
+test("Groq network failures are categorized and do not leak exception text", async () => {
+  const previous = process.env.GROQ_API_KEY;
+  const originalFetch = globalThis.fetch;
+  process.env.GROQ_API_KEY = "gsk_" + "e".repeat(52);
+  globalThis.fetch = async () => { throw new TypeError("network down"); };
+  try {
+    const status = await new AIEngine().checkGroq();
+    assert.equal(status.status, "request_failed");
+    assert.equal(status.verified, false);
+    assert.equal(status.error, "request_failed");
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previous === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = previous;
+  }
 });
