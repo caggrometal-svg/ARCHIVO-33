@@ -3,7 +3,7 @@ const WIKI_ENDPOINTS = [
   "https://en.wikipedia.org/w/api.php"
 ];
 const SEARCH_ENDPOINT = "https://html.duckduckgo.com/html/";
-const CONVERSATIONAL = /^(hola|buenas|buenos días|buenas tardes|buenas noches|gracias|ok|vale|sí|no|jaja+|jeje+|cómo estás|qué tal)[.!?\s]*$/i;
+const CONVERSATIONAL = /^(hola|buenas|buenos días|buenas tardes|buenas noches|gracias|ok|vale|sí|no|jaja+|jeje+|cómo estás|qué tal)(?:[,.!?\\s].*)?$/i;
 
 export function needsWebResearch(question = "") {
   const query = String(question).trim();
