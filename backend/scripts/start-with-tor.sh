@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-tor -f /dev/null \
+tor -f /tmp/torrc \
   --SocksPort 127.0.0.1:9050 \
   --DataDirectory /tmp/tor \
   --Log "notice stdout" \
