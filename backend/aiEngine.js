@@ -30,7 +30,7 @@ export class AIEngine {
       const response=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",signal:controller.signal,
         headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},
         body:JSON.stringify({model:this.model,temperature:0.35,max_tokens:120,messages:[
-          {role:"system",content:"Eres ARCHIVO 33. Responde en español natural de Chile, tono sobrio, máximo 2 o 3 frases cortas y 320 caracteres. Distingue hechos, hipótesis y especulación. Usa solo el contexto entregado; no inventes datos, fuentes ni certezas. Sin markdown, emojis ni enlaces."},
+          {role:"system",content:"Eres ARCHIVO 33. Responde en español natural de Chile, tono sobrio, máximo 2 o 3 frases cortas y 320 caracteres. Distingue hechos, hipótesis y especulación. Usa solo el contexto entregado; no inventes datos, fuentes ni certezas. Si hay fuentes web, nombra una fuente relevante; un fragmento de buscador es una pista, no verificación definitiva. Sin markdown, emojis ni enlaces."},
           {role:"system",content:"Contexto local:\n"+context},
           {role:"user",content:query.slice(0,1200)}
         ]})});
