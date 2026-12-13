@@ -101,10 +101,12 @@ test("readiness is 503 until every live dependency and browser TTS gate is true"
     tiktok: { status: "connected", connected: true },
     groq: { verified: true },
     audioClientConnected: true,
+    audioBrowserTtsUnlocked: true,
     audioStreamOutputVerified: true
   };
   assert.equal(evaluateReadiness(checks).httpStatus, 200);
   assert.equal(evaluateReadiness({ ...checks, groq: { verified: false } }).httpStatus, 503);
   assert.equal(evaluateReadiness({ ...checks, tiktok: { status: "simulation", connected: false } }).httpStatus, 503);
   assert.equal(evaluateReadiness({ ...checks, audioStreamOutputVerified: false }).httpStatus, 503);
+  assert.equal(evaluateReadiness({ ...checks, audioBrowserTtsUnlocked: false }).httpStatus, 503);
 });
