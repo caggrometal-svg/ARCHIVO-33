@@ -6,6 +6,10 @@ export function normalizeTikTokUsername(value) {
   return USERNAME_PATTERN.test(raw) ? raw : null;
 }
 
+export function shouldProcessTikTokEvent(source, publicLiveEnabled) {
+  return source !== "tiktok_live" || publicLiveEnabled === true;
+}
+
 export function normalizeTikTokEvent(type, data = {}) {
   if (!["chat", "gift", "follow"].includes(type)) return null;
   const text = String(
