@@ -27,6 +27,22 @@ export function normalizeTikTokEvent(type, data = {}) {
   return { type, text, username };
 }
 
+export function enqueueTikTokEvent({ type, data, queue, io, respond, rejectChat = () => null }) {
+  const normalized = normalizeTikTokEvent(type, data);
+  if (!normalized || !queue || typeof queue.enqueue !== "function" || typeof respond !== "function") return false;
+  if (type === "chat") {
+    const rejection = rejectChat(normalized.text, normalized.username);
+    if (rejection) {
+      io?.emit?.("filtered_event", { type, reason: rejection });
+      return false;
+    }
+  }
+  return queue.enqueue({
+    ...normalized,
+    respond: () => respond(normalized)
+  });
+}
+
 function redact(value, secrets) {
   let safe = String(value ?? "");
   for (const secret of secrets) {
