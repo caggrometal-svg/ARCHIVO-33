@@ -107,6 +107,7 @@ export class AIEngine {
         return { ok: false, error: "empty_response" };
       }
       this.groqStatus = { configured: true, verified: true, status: "verified", lastCheckedAt: new Date().toISOString(), error: null };
+      console.info("[groq] Solicitud completada", JSON.stringify({ model: this.model, maxTokens }));
       return { ok: true, content };
     } catch (error) {
       const category = classifyGroqError(0, error?.name === "AbortError" ? "timeout" : error?.message);
