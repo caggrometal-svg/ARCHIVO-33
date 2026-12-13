@@ -69,6 +69,16 @@
         <button id="localCase" class="local-button" type="button">LEER EXPEDIENTE LOCAL</button>
       </section>
     </section>
+      <section class="contingency tor-panel">
+        <div class="section-title">/// NAVEGACIÓN TOR · DEEP WEB</div>
+        <label class="test-label" for="onionUrl">DIRECCIÓN .ONION V3</label>
+        <input id="onionUrl" type="url" inputmode="url" autocomplete="off" placeholder="http://... .onion">
+        <div class="button-grid">
+          <button id="torStatus" type="button">COMPROBAR TOR</button>
+          <button id="torFetch" class="primary" type="button">ABRIR SITIO .ONION</button>
+        </div>
+        <pre id="torResult" class="log" role="status" aria-live="polite">Tor sin comprobar.</pre>
+      </section>
     <footer id="controlFooter">INVESTIGA · CONTRASTA · CONCLUYE</footer>
   </main>
   <div id="startOverlay" class="overlay">
