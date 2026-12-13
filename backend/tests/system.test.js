@@ -121,3 +121,17 @@ test("Bing and Google News RSS results retain publisher, snippet and source URL"
     globalThis.fetch = original;
   }
 });
+
+test("queue forwards citations separately from the spoken response", async () => {
+  const io = createIO();
+  const queue = new QueueManager(io, { audioTimeoutMs: 100 });
+  queue.setAudioClient("browser");
+  const sources = [{ title: "Fuente primaria", url: "https://example.org/source", source: "Bing", extract: "Extracto" }];
+  queue.enqueue({ type: "chat", text: "consulta", respond: async () => ({ text: "Respuesta hablada", sources }) });
+  await waitFor(() => io.events.some(event => event.name === "play_response"));
+  const incoming = io.events.find(event => event.name === "incoming_event");
+  const playback = io.events.find(event => event.name === "play_response");
+  assert.deepEqual(incoming.payload.sources, sources);
+  assert.equal(playback.payload.text, "Respuesta hablada");
+  assert.deepEqual(playback.payload.sources, sources);
+});
