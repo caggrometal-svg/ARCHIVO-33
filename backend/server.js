@@ -116,8 +116,8 @@ function safeErrorDetails(error) {
 function emitStatus() {
   io.emit("connection_status", {
     status: tiktokState,
-    mode: tiktokState === "connected" ? "live" : "simulation",
-    usernameConfigured: Boolean(normalizeTikTokUsername())
+    mode: tiktokState === "connected" ? "live" : tiktokState === "simulation" ? "simulation" : "unavailable",
+    usernameConfigured: Boolean(normalizeTikTokUsername(process.env.TIKTOK_USERNAME))
   });
 }
 function scheduleTikTokReconnect(generation) {
@@ -230,62 +230,75 @@ async function connectTikTok() {
 
 function normalizeChat(text) {
   return String(text || "").normalize("NFKC").toLowerCase()
-    .replace(/https?:\\/\\/\\S+|www\\.\\S+/g, " url ")
-    .replace(/[^\\p{L}\\p{N}\\s]/gu, " ")
-    .replace(/\\s+/g, " ").trim();
+    .replace(/https?:\/\/\S+|www\.\S+/g, " url ")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ").trim();
 }
 
 function rejectChatSpam(text, username = "Anónimo") {
   const normalized = normalizeChat(text);
   if (!normalized || normalized.length < 2) return "mensaje vacío";
-  if (/^(.)\\1{5,}$/u.test(normalized.replace(/\\s/g, ""))) return "repetición de caracteres";
-  if (/^(jaja+|jeje+|xd+|follow|sígueme|seguime)$/iu.test(normalized)) return "mensaje de reacción sin contenido";
-  if (/(https?:\\/\\/|www\\.)/i.test(String(text)) && normalized.split(" ").length < 12) return "enlace promocional";
+  if (/^(.)\1{5,}$/u.test(normalized.replace(/\s/g, ""))) return "repetición de caracteres";
+  if (/^(jaja+|jeje+|xd+|follow|sígueme|seguime)$/iu.test(normalized)) {
+    return "mensaje de reacción sin contenido";
+  }
+  if (/(https?:\/\/|www\.)/i.test(String(text)) && normalized.split(" ").length < 12) return "enlace promocional";
+  if (/\b(gana dinero rápido|cripto gratis|visita mi perfil|sígueme y te sigo|free followers)\b/i.test(normalized)) {
+    return "promoción automática";
+  }
+
+  const now = Date.now();
+  for (const [key, value] of recentMessages) {
+    if (now - value.time > MESSAGE_TTL_MS) recentMessages.delete(key);
+  }
+  for (const [key, value] of userWindows) {
+    if (now - value.started > USER_WINDOW_MS * 2) userWindows.delete(key);
+  }
+
   const user = String(username || "Anónimo").toLowerCase().slice(0, 80);
   const key = user + ":" + normalized;
-  const now = Date.now();
-  for (const [entryKey, value] of recentMessages) if (now - value.time > MESSAGE_TTL_MS) recentMessages.delete(entryKey);
-  for (const [entryKey, value] of userWindows) if (now - value.started > USER_WINDOW_MS * 2) userWindows.delete(entryKey);
   if (recentMessages.has(key)) return "mensaje repetido";
   const window = userWindows.get(user);
-  if (window && now - window.started < USER_WINDOW_MS && window.count >= MAX_USER_MESSAGES) return "frecuencia excesiva";
+  if (window && now - window.started < USER_WINDOW_MS && window.count >= MAX_USER_MESSAGES) {
+    return "frecuencia excesiva";
+  }
+
   recentMessages.set(key, { time: now });
   if (recentMessages.size > 5000) recentMessages.delete(recentMessages.keys().next().value);
   if (!window || now - window.started >= USER_WINDOW_MS) {
     userWindows.set(user, { started: now, count: 1 });
     if (userWindows.size > 3000) userWindows.delete(userWindows.keys().next().value);
-  } else window.count += 1;
+  } else {
+    window.count += 1;
+  }
   return null;
 }
 
 function queueEvent(type, data = {}) {
   try {
-    const normalized = normalizeTikTokEvent(type, data);
-    if (!normalized) return false;
+    const eventText = data.comment || data.text || data.giftName ||
+      data.gift?.name || data.giftDetails?.giftName ||
+      (type === "follow" ? "Nuevo seguidor" : type === "gift" ? "Regalo recibido" : "");
+    const text = String(eventText).slice(0, 1200);
+    const username = data.user?.nickname || data.nickname || data.user?.uniqueId ||
+      data.uniqueId || data.username || "Anónimo";
     if (type === "chat") {
-      const rejection = rejectChatSpam(normalized.text, normalized.username);
+      const rejection = rejectChatSpam(text, username);
       if (rejection) {
         io.emit("filtered_event", { type, reason: rejection });
         return false;
       }
     }
     return queue.enqueue({
-      ...normalized,
-      respond: async () => {
-        const result = await ai.answerWithMetadata({
-          text: normalized.text,
-          type: normalized.type,
-          username: normalized.username
-        });
-        return result.response;
-      }
+      type,
+      text,
+      username,
+      respond: () => ai.answer({ text, type, username })
     });
   } catch (error) {
-    console.warn("[events] Evento descartado", JSON.stringify(safeErrorDetails(error)));
+    console.warn("[events] Evento descartado:", error?.message || error);
     return false;
   }
-}
-
 function normalizeSimulationType(type) {
   return ["gift", "chat", "follow"].includes(type) ? type : null;
 }
