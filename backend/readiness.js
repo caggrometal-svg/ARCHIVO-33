@@ -1,5 +1,7 @@
 export function evaluateReadiness(checks) {
   const ready = Boolean(
+    checks?.securityConfigured === true &&
+    checks?.publicLiveEnabled === true &&
     checks?.tiktok?.connected === true &&
     checks?.groq?.verified === true &&
     checks?.audioClientConnected === true &&
