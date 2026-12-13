@@ -28,6 +28,27 @@
     if(kind==="response")p.classList.add("response");if(logEl.querySelector(".muted"))logEl.replaceChildren();
     logEl.prepend(p);while(logEl.children.length>20)logEl.lastElementChild.remove();
   }
+  function logSources(sources){
+    if(!Array.isArray(sources)||!sources.length)return;
+    const p=document.createElement("p");
+    p.className="muted source-list";
+    p.textContent="FUENTES CONSULTADAS: ";
+    sources.slice(0,6).forEach((source,index)=>{
+      try{
+        const url=new URL(source.url);
+        if(!["http:","https:"].includes(url.protocol))return;
+        if(index)p.appendChild(document.createTextNode(" · "));
+        const link=document.createElement("a");
+        link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";
+        link.textContent=(source.title||"Fuente "+(index+1))+" ["+(source.source||"web")+"]";
+        p.appendChild(link);
+      }catch{}
+    });
+    if(p.childElementCount){
+      logEl.prepend(p);
+      while(logEl.children.length>20)logEl.lastElementChild.remove();
+    }
+  }
   function updateMode(){
     $("app").classList.toggle("live-mode",liveMode);
     $("liveState").textContent=liveMode?"MODO LIVE":"MODO CONTROL";
@@ -103,7 +124,7 @@
     socket.io.on("reconnect_attempt",()=>setBackendStatus("connecting"));
     socket.on("connection_status",data=>{tiktokStatus=data?.status||"simulation";if(socket.connected)setBackendStatus("connected");});
     socket.on("queue_update",data=>queueEl.textContent=data?.length??0);
-    socket.on("incoming_event",data=>{eventKind=data.type||"chat";setLiveStatus(eventKind.toUpperCase());$("captionLabel").textContent=(data.username||"USUARIO").toUpperCase();log(eventKind.toUpperCase()+" · "+(data.username||"Anónimo")+" · "+(data.text||""));});
+    socket.on("incoming_event",data=>{eventKind=data.type||"chat";setLiveStatus(eventKind.toUpperCase());$("captionLabel").textContent=(data.username||"USUARIO").toUpperCase();log(eventKind.toUpperCase()+" · "+(data.username||"Anónimo")+" · "+(data.text||""));logSources(data.sources);});
     socket.on("filtered_event",data=>log("CHAT FILTRADO: "+(data.reason||"spam")));
     socket.on("queue_rejected",data=>log("EVENTO RECHAZADO: cola llena ("+data.type+")."));
     socket.on("play_response",data=>{
