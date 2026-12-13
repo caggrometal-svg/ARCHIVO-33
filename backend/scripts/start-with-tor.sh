@@ -1,6 +1,9 @@
 #!/bin/sh
 set -eu
 
+mkdir -p /tmp/tor
+: > /tmp/torrc
+
 tor -f /tmp/torrc \
   --SocksPort 127.0.0.1:9050 \
   --DataDirectory /tmp/tor \
