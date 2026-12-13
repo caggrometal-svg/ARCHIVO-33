@@ -210,3 +210,27 @@ test("Groq timeout is classified without returning the abort message", async () 
     else process.env.GROQ_TIMEOUT_MS = previousTimeout;
   }
 });
+
+
+test("Groq prompt includes recent viewer and assistant turns for conversational context", async () => {
+  const previousKey = process.env.GROQ_API_KEY;
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  process.env.GROQ_API_KEY = "gsk_" + "z".repeat(52);
+  globalThis.fetch = async (_url, options) => {
+    requests.push(JSON.parse(options.body));
+    return { ok: true, json: async () => ({ choices: [{ message: { content: "Respuesta contextual de prueba." } }] }) };
+  };
+  try {
+    const engine = new AIEngine();
+    await engine.answerWithMetadata({ text: "Roswell", type: "chat", username: "espectador" });
+    await engine.answerWithMetadata({ text: "¿Qué relación tiene con MK-Ultra?", type: "chat", username: "espectador" });
+    const messages = requests[1].messages;
+    assert.ok(messages.some(message => message.role === "user" && message.content.includes("Roswell")));
+    assert.ok(messages.some(message => message.role === "assistant" && message.content.includes("Respuesta contextual de prueba")));
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousKey === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = previousKey;
+  }
+});

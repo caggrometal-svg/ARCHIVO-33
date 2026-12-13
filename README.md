@@ -55,6 +55,9 @@ El panel Vercel y sus ajustes de proyecto son externos al repositorio; confirma 
 - Eventos Socket.IO: `simulate_event`, `incoming_event`, `play_response`, `audio_finished`, `queue_update`, `connection_status`, `filtered_event`, `queue_rejected`, `system_message`.
 - Cola pendiente: gift > chat > follow. Una locución ya iniciada no se interrumpe.
 - Quince expedientes locales, memoria corta en RAM, filtros anti-repetición y contingencia local.
+- El LIVE procesa preguntas directas y menciones; comentarios de reacción se muestran pero no generan locución.
+- Cuando Groq está disponible, las últimas seis intervenciones se incluyen como contexto conversacional; la memoria se pierde al reiniciar el backend.
+- El avatar diferencia visualmente escucha, análisis y locución.
 - Consultas de actualidad activan una búsqueda pública ligera en Wikipedia ES/EN con timeout de 2,5 segundos. No es un buscador general ni garantiza cobertura noticiosa; si no hay resultados, Groq recibe esa limitación.
 - Groq recibe fecha y hora formateadas con zona America/Santiago. Las respuestas se limitan y sanitizan para voz.
 

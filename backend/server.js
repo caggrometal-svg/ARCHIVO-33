@@ -7,7 +7,7 @@ import { Server } from "socket.io";
 import { TikTokLiveConnection, WebcastEvent, ControlEvent } from "tiktok-live-connector";
 import { QueueManager } from "./queueManager.js";
 import { AIEngine } from "./aiEngine.js";
-import { normalizeTikTokUsername, enqueueTikTokEvent, safeTikTokErrorDetails, nextTikTokReconnectDelay, shouldProcessTikTokEvent } from "./tiktokRuntime.js";
+import { normalizeTikTokUsername, enqueueTikTokEvent, safeTikTokErrorDetails, nextTikTokReconnectDelay, shouldProcessTikTokEvent, shouldRespondToChat } from "./tiktokRuntime.js";
 import { evaluateReadiness } from "./readiness.js";
 
 const app = express();
@@ -354,6 +354,11 @@ function queueEvent(type, data = {}, source = "unknown") {
     if (!shouldProcessTikTokEvent(source, publicLiveEnabled)) {
       io.emit("incoming_event", { ...normalized, source, gated: true });
       console.info("[events] Evento LIVE retenido por compuerta de seguridad", JSON.stringify({ source, type }));
+      return false;
+    }
+    if (source === "tiktok_live" && type === "chat" && !shouldRespondToChat(normalized.text)) {
+      io.emit("incoming_event", { ...normalized, source, ignored: true });
+      console.info("[events] Chat sin pregunta directa; se muestra pero no genera locución", JSON.stringify({ source, textLength: normalized.text.length }));
       return false;
     }
     const accepted = enqueueTikTokEvent({

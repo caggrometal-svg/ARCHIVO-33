@@ -40,8 +40,15 @@
     backendStatus=status;const labels={connecting:"CONECTANDO",connected:"EN VIVO",disconnected:"CONTINGENCIA"};
     statusEl.textContent=labels[status]||"CONTINGENCIA";statusEl.className="status "+status;
     stateEl.textContent=status==="connected"?(tiktokStatus==="connected"?"TIKTOK LIVE CONECTADO":"BACKEND CONECTADO · TIKTOK EN SIMULACIÓN"):status==="connecting"?"REINTENTANDO CONEXIÓN":"SIN SERVIDOR · EXPEDIENTES LOCALES";
-    if(status!=="connected"){setLiveStatus(status==="connecting"?"CONECTANDO":"CONTINGENCIA");$("avatarWrap").classList.toggle("offline",status==="disconnected");}
-    else {$("avatarWrap").classList.remove("offline");setLiveStatus(tiktokStatus==="connected"?"EN VIVO":"SISTEMA CONECTADO");}
+    if(status!=="connected"){
+      setLiveStatus(status==="connecting"?"CONECTANDO":"CONTINGENCIA");
+      $("avatarWrap").classList.toggle("offline",status==="disconnected");
+      setListening(false);setThinking(false);
+    }else{
+      $("avatarWrap").classList.remove("offline");
+      setLiveStatus(tiktokStatus==="connected"?"EN VIVO":"SISTEMA CONECTADO");
+      setListening(tiktokStatus==="connected");
+    }
     $("modeState").textContent=localMode?"MODO LOCAL ACTIVO":status==="connected"?"MODO ONLINE":"CONTINGENCIA LOCAL";
   }
   function loadVoices(){
@@ -76,10 +83,24 @@
   }
   $("startButton").addEventListener("click",unlockAudio);$("audioUnlock").addEventListener("click",unlockAudio);
   function finishAudio(){socket?.emit("audio_finished");}
-  function setSpeaking(active){$("avatarWrap").classList.toggle("speaking",active);}
+  function setThinking(active){
+    const avatar=$("avatarWrap");avatar.classList.toggle("thinking",active);
+    if(active)avatar.classList.remove("listening");
+  }
+  function setListening(active){
+    const avatar=$("avatarWrap");avatar.classList.toggle("listening",active);
+    if(active)avatar.classList.remove("thinking");
+  }
+  function setSpeaking(active){
+    const avatar=$("avatarWrap");avatar.classList.toggle("speaking",active);
+    if(active){avatar.classList.remove("thinking","listening");}
+    else if(backendStatus==="connected"&&tiktokStatus==="connected")setListening(true);
+  }
   function speak(text,notifyServer=true,type="chat"){
     const clean=sanitize(text);
-    if(!audioUnlocked||!("speechSynthesis"in window)||!clean){if(notifyServer)finishAudio();$("subtitle").textContent=clean||"ACTIVA EL AUDIO";return;}
+    if(!audioUnlocked||!("speechSynthesis"in window)||!clean){
+      setThinking(false);if(notifyServer)finishAudio();$("subtitle").textContent=clean||"ACTIVA EL AUDIO";return;
+    }
     const utterance=new SpeechSynthesisUtterance(clean),voice=chooseVoice();currentUtterance=utterance;
     utterance.lang=voice?.lang||"es-CL";utterance.voice=voice||null;utterance.rate=0.98;utterance.pitch=0.94;
     utterance.onstart=()=>{setSpeaking(true);$("subtitle").textContent=clean;};
@@ -119,10 +140,18 @@
       if(socket.connected)setBackendStatus("connected");
     });
     socket.on("queue_update",data=>queueEl.textContent=data?.length??0);
-    socket.on("incoming_event",data=>{eventKind=data.type||"chat";setLiveStatus(eventKind.toUpperCase());$("captionLabel").textContent=(data.username||"USUARIO").toUpperCase();log(eventKind.toUpperCase()+" · "+(data.username||"Anónimo")+" · "+(data.text||""));});
+    socket.on("incoming_event",data=>{
+      eventKind=data.type||"chat";setLiveStatus(eventKind.toUpperCase());
+      $("captionLabel").textContent=(data.username||"USUARIO").toUpperCase();
+      if(data.gated){log("LIVE retenido por compuerta: "+(data.text||""));return;}
+      if(data.ignored){log("CHAT recibido, sin pregunta directa: "+(data.username||"Anónimo")+" · "+(data.text||""));return;}
+      setThinking(true);
+      log(eventKind.toUpperCase()+" · "+(data.username||"Anónimo")+" · "+(data.text||""));
+    });
     socket.on("filtered_event",data=>log("CHAT FILTRADO: "+(data.reason||"spam")));
     socket.on("queue_rejected",data=>log("EVENTO RECHAZADO: cola llena ("+data.type+")."));
     socket.on("play_response",data=>{
+      setThinking(false);
       if(localMode){socket.emit("audio_finished");return;}
       $("subtitle").textContent=data.text||"";$("captionLabel").textContent="EXPEDIENTE C33";
       log("ARCHIVO C33: "+data.text,"response");speak(data.text,true,data.type);

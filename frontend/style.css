@@ -77,3 +77,10 @@ footer{text-align:center;color:#63818e;font-size:9px;letter-spacing:1.6px;paddin
 .app.live-mode .avatar-wrap{width:min(76vw,330px)}
 @media(max-height:650px){.app.live-mode .live-stage{min-height:calc(100svh - 85px)}.app.live-mode .avatar-wrap{width:min(52vw,230px)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+
+
+/* Estados reactivos del avatar: escucha, análisis y locución. */
+.avatar-wrap.listening .avatar{filter:drop-shadow(0 0 15px #55eaff77);animation:c33-listening 3s ease-in-out infinite}
+.avatar-wrap.thinking .avatar{filter:drop-shadow(0 0 20px #b18affaa);animation:c33-thinking 1.15s ease-in-out infinite}
+@keyframes c33-listening{0%,100%{opacity:.88;transform:scale(1)}50%{opacity:1;transform:scale(1.025)}}
+@keyframes c33-thinking{0%,100%{opacity:.78;transform:scale(.985)}50%{opacity:1;transform:scale(1.035)}}

@@ -10,6 +10,15 @@ export function shouldProcessTikTokEvent(source, publicLiveEnabled) {
   return source !== "tiktok_live" || publicLiveEnabled === true;
 }
 
+export function shouldRespondToChat(value) {
+  const text = String(value ?? "").normalize("NFKC").trim();
+  if (text.length < 4) return false;
+  return /[¿?]/.test(text) ||
+    /\b(?:qué|que|cómo|como|cuándo|cuando|dónde|donde|por qué|por que|cuál|cual|quién|quien)\b/i.test(text) ||
+    /\b(?:es cierto|es verdad|hay evidencia|existe|qué opinas|que opinas|qué piensas|que piensas|puedes explicar|podrías explicar|podrias explicar|analiza|investiga|explica|cuéntanos|cuentanos)\b/i.test(text) ||
+    /\b(?:archivo\s*33|archivo33|expediente\s*c?33|inteligencia artificial)\b/i.test(text);
+}
+
 export function normalizeTikTokEvent(type, data = {}) {
   if (!["chat", "gift", "follow"].includes(type)) return null;
   const text = String(

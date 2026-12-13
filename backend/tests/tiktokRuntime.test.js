@@ -6,7 +6,8 @@ import {
   enqueueTikTokEvent,
   safeTikTokErrorDetails,
   nextTikTokReconnectDelay,
-  shouldProcessTikTokEvent
+  shouldProcessTikTokEvent,
+  shouldRespondToChat
 } from "../tiktokRuntime.js";
 import { evaluateReadiness } from "../readiness.js";
 
@@ -23,6 +24,15 @@ test("LIVE gate blocks TikTok events until explicitly enabled but preserves priv
   assert.equal(shouldProcessTikTokEvent("tiktok_live", false), false);
   assert.equal(shouldProcessTikTokEvent("tiktok_live", true), true);
   assert.equal(shouldProcessTikTokEvent("simulation_socket", false), true);
+});
+
+test("chat classifier prioritizes direct questions and mentions over reactions", () => {
+  assert.equal(shouldRespondToChat("¿Qué sabemos realmente de Roswell?"), true);
+  assert.equal(shouldRespondToChat("Archivo 33, ¿qué opinas de esto?"), true);
+  assert.equal(shouldRespondToChat("¿Existe evidencia documental?"), true);
+  assert.equal(shouldRespondToChat("La cámara se ve bien"), false);
+  assert.equal(shouldRespondToChat("jajajaja"), false);
+  assert.equal(shouldRespondToChat("hola"), false);
 });
 
 test("TikTok chat, gift and follow payloads normalize to a stable event shape", () => {
