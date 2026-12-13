@@ -70,7 +70,7 @@
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&audioUnlocked&&!wakeLock)void requestWakeLock();});
   function unlockAudio(){
     if("speechSynthesis"in window){window.speechSynthesis.resume();const u=new SpeechSynthesisUtterance("Audio habilitado.");u.volume=0;u.lang="es-CL";window.speechSynthesis.speak(u);loadVoices();}
-    audioUnlocked=true;overlay.classList.add("hidden");void requestWakeLock();log("Audio activado. Voz: "+(chooseVoice()?.name||"predeterminada del dispositivo")+".");
+    audioUnlocked=true;if(socket?.connected)socket.emit("audio_ready");overlay.classList.add("hidden");void requestWakeLock();log("Audio activado. Voz: "+(chooseVoice()?.name||"predeterminada del dispositivo")+".");
   }
   $("startButton").addEventListener("click",unlockAudio);$("audioUnlock").addEventListener("click",unlockAudio);
   function finishAudio(){socket?.emit("audio_finished");}
@@ -97,7 +97,7 @@
     setBackendStatus("connecting");
     if(typeof window.io!=="function"){setBackendStatus("disconnected");log("Socket.IO no disponible. Contingencia local activa.");return;}
     socket=window.io(backendUrl,{reconnection:true,reconnectionAttempts:Infinity,reconnectionDelay:1500,reconnectionDelayMax:8000,timeout:8000});
-    socket.on("connect",()=>{setBackendStatus("connected");log("Backend conectado.");});
+    socket.on("connect",()=>{setBackendStatus("connected");if(audioUnlocked)socket.emit("audio_ready");log("Backend conectado.");});
     socket.on("disconnect",reason=>{setBackendStatus("disconnected");log("Backend desconectado: "+reason);});
     socket.on("connect_error",error=>{setBackendStatus("connecting");log("Reconectando: "+(error.message||"sin respuesta"));});
     socket.io.on("reconnect_attempt",()=>setBackendStatus("connecting"));
