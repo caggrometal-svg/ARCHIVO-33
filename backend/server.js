@@ -14,14 +14,14 @@ const allowedOrigins = (process.env.FRONTEND_ORIGINS || "")
 
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) return callback(null, true);
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
     return callback(new Error("Origen no permitido por FRONTEND_ORIGINS"));
   }
 }));
 app.use(express.json({ limit: "32kb" }));
 
 const io = new Server(server, {
-  cors: { origin: allowedOrigins.length ? allowedOrigins : "*", methods: ["GET", "POST"] }
+  cors: { origin: allowedOrigins, methods: ["GET", "POST"] }
 });
 const queue = new QueueManager(io);
 const ai = new AIEngine();
@@ -44,7 +44,7 @@ app.get("/ready", async (_req, res) => {
     groq: { configured: groq.configured, formatValid: groq.formatValid, verified: groq.verified, status: groq.status },
     audioClientConnected: Boolean(queue.audioClientId)
   };
-  const ready = checks.tiktok.connected && checks.groq.verified;
+  const ready = checks.tiktok.connected && checks.groq.verified && checks.audioClientConnected;
   return res.status(ready ? 200 : 503).json({ status: ready ? "ready" : "not_ready", mode: checks.tiktok.connected ? "live" : "simulation_or_disconnected", checks });
 });
 
