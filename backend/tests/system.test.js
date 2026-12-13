@@ -65,7 +65,7 @@ test("public research extracts a live DuckDuckGo result with its source URL",asy
   globalThis.fetch=async input=>{
     const address=String(input);
     if(address.includes("duckduckgo.com")){
-      return new Response('<div class="result results_links"><a class="result__a" href="https://example.org/report">Informe de prueba</a><a class="result__snippet">Resumen público de prueba.</a></div>',{status:200,headers:{"content-type":"text/html"}});
+      return new Response('<div class="result results_links"><a class="result__a" href="https://example.org/report">Informe de prueba</a><a class="result__snippet">Resumen público de prueba.</a></div></body>',{status:200,headers:{"content-type":"text/html"}});
     }
     return new Response(JSON.stringify({query:{pages:[]}}),{status:200,headers:{"content-type":"application/json"}});
   };
