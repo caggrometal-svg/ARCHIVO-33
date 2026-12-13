@@ -34,7 +34,32 @@ const USER_WINDOW_MS = 12_000;
 const MAX_USER_MESSAGES = 5;
 
 app.get("/", (_req, res) => res.json({ name: "ARCHIVO 33", status: "ok", mode: tiktokState }));
-app.get("/health", (_req, res) => res.status(200).json({ status: "ok", service: "ARCHIVO 33", groqConfigured: Boolean(process.env.GROQ_API_KEY) }));
+app.get("/health", (_req, res) => res.status(200).json({ status: "ok", service: "ARCHIVO 33" }));
+
+app.get("/ready", async (_req, res) => {
+  const groq = ai.getGroqStatus();
+  const checks = {
+    process: true,
+    tiktok: { status: tiktokState, connected: tiktokState === "connected", usernameConfigured: Boolean(normalizeTikTokUsername()) },
+    groq: { configured: groq.configured, formatValid: groq.formatValid, verified: groq.verified, status: groq.status },
+    audioClientConnected: Boolean(queue.audioClientId)
+  };
+  const ready = checks.tiktok.connected && checks.groq.verified;
+  return res.status(ready ? 200 : 503).json({ status: ready ? "ready" : "not_ready", mode: checks.tiktok.connected ? "live" : "simulation_or_disconnected", checks });
+});
+
+app.post("/api/diagnostics/groq", async (_req, res) => {
+  const result = await ai.checkGroq();
+  return res.status(result.verified ? 200 : 503).json({
+    status: result.verified ? "verified" : "unavailable",
+    configured: result.configured,
+    formatValid: result.formatValid,
+    verified: result.verified,
+    providerStatus: result.status,
+    checkedAt: result.lastCheckedAt,
+    error: result.error
+  });
+});
 
 app.post("/api/responder", async (req, res) => {
   const query = String(req.body?.query ?? req.body?.text ?? "").trim();
@@ -44,7 +69,7 @@ app.post("/api/responder", async (req, res) => {
     const response = await ai.answer({ text: query, type: "chat", username: "Consulta API" });
     return res.status(200).json({ status: "ok", response, mode: "local-first", groqConfigured: Boolean(process.env.GROQ_API_KEY) });
   } catch (error) {
-    console.error("[api/responder]", error?.message || error);
+    console.error("[api/responder] Error interno", JSON.stringify(safeErrorDetails(error)));
     return res.status(500).json({ status: "error", message: "No fue posible procesar la consulta." });
   }
 });
@@ -58,121 +83,83 @@ let reconnectDelayMs = 15000;
 let connectionGeneration = 0;
 let activeGeneration = 0;
 
+function normalizeTikTokUsername() {
+  const username = String(process.env.TIKTOK_USERNAME || "").trim().replace(/^@+/, "");
+  if (!username) return "";
+  return /^[A-Za-z0-9._]{2,24}$/.test(username) ? username : null;
+}
+
+function safeErrorDetails(error) {
+  const message = String(error?.message || "Error sin mensaje").replace(/(Bearer\\s+)[^\\s]+/gi, "$1[REDACTED]")
+    .replace(/(token|cookie|authorization|api[_-]?key)(\\s*[:=]\\s*)[^\\s,;]+/gi, "$1$2[REDACTED]").slice(0, 240);
+  const cause = error?.cause;
+  return {
+    name: String(error?.name || "Error").slice(0, 60),
+    message,
+    code: String(error?.code || error?.statusCode || "").slice(0, 60) || null,
+    cause: cause ? String(cause?.message || cause).replace(/(Bearer\\s+)[^\\s]+/gi, "$1[REDACTED]").slice(0, 160) : null
+  };
+}
+
 function emitStatus() {
   io.emit("connection_status", {
     status: tiktokState,
-    username: process.env.TIKTOK_USERNAME || null
+    mode: tiktokState === "connected" ? "live" : "simulation",
+    usernameConfigured: Boolean(normalizeTikTokUsername())
   });
 }
-
-function normalizeChat(text) {
-  return String(text || "").normalize("NFKC").toLowerCase()
-    .replace(/https?:\/\/\S+|www\.\S+/g, " url ")
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
-    .replace(/\s+/g, " ").trim();
+function scheduleTikTokReconnect(generation) {
+  const username = normalizeTikTokUsername();
+  if (!username || reconnectTimer || generation !== activeGeneration) return;
+  const delay = reconnectDelayMs;
+  reconnectDelayMs = Math.min(reconnectDelayMs * 2, 300000);
+  tiktokState = "reconnecting";
+  emitStatus();
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    tiktokConnectStarted = false;
+    void connectTikTok();
+  }, delay);
+  reconnectTimer.unref?.();
+  console.log("[tiktok] Reconexión programada", JSON.stringify({ delayMs: delay }));
 }
 
-function rejectChatSpam(text, username = "Anónimo") {
-  const normalized = normalizeChat(text);
-  if (!normalized || normalized.length < 2) return "mensaje vacío";
-  if (/^(.)\1{5,}$/u.test(normalized.replace(/\s/g, ""))) return "repetición de caracteres";
-  if (/^(jaja+|jeje+|xd+|follow|sígueme|seguime)$/iu.test(normalized)) {
-    return "mensaje de reacción sin contenido";
-  }
-  if (/(https?:\/\/|www\.)/i.test(String(text)) && normalized.split(" ").length < 12) return "enlace promocional";
-  if (/\b(gana dinero rápido|cripto gratis|visita mi perfil|sígueme y te sigo|free followers)\b/i.test(normalized)) {
-    return "promoción automática";
-  }
-
-  const now = Date.now();
-  for (const [key, value] of recentMessages) {
-    if (now - value.time > MESSAGE_TTL_MS) recentMessages.delete(key);
-  }
-  for (const [key, value] of userWindows) {
-    if (now - value.started > USER_WINDOW_MS * 2) userWindows.delete(key);
-  }
-
-  const user = String(username || "Anónimo").toLowerCase().slice(0, 80);
-  const key = user + ":" + normalized;
-  if (recentMessages.has(key)) return "mensaje repetido";
-  const window = userWindows.get(user);
-  if (window && now - window.started < USER_WINDOW_MS && window.count >= MAX_USER_MESSAGES) {
-    return "frecuencia excesiva";
-  }
-
-  recentMessages.set(key, { time: now });
-  if (recentMessages.size > 5000) recentMessages.delete(recentMessages.keys().next().value);
-  if (!window || now - window.started >= USER_WINDOW_MS) {
-    userWindows.set(user, { started: now, count: 1 });
-    if (userWindows.size > 3000) userWindows.delete(userWindows.keys().next().value);
-  } else {
-    window.count += 1;
-  }
-  return null;
-}
-
-function queueEvent(type, data = {}) {
-  try {
-    const eventText = data.comment || data.text || data.giftName ||
-      data.gift?.name || data.giftDetails?.giftName ||
-      (type === "follow" ? "Nuevo seguidor" : type === "gift" ? "Regalo recibido" : "");
-    const text = String(eventText).slice(0, 1200);
-    const username = data.user?.nickname || data.nickname || data.user?.uniqueId ||
-      data.uniqueId || data.username || "Anónimo";
-    if (type === "chat") {
-      const rejection = rejectChatSpam(text, username);
-      if (rejection) {
-        io.emit("filtered_event", { type, reason: rejection });
-        return false;
-      }
-    }
-    return queue.enqueue({
-      type,
-      text,
-      username,
-      respond: () => ai.answer({ text, type, username })
-    });
-  } catch (error) {
-    console.warn("[events] Evento descartado:", error?.message || error);
-    return false;
-  }
-}
-
-function handleTikTokUnavailable(reason = "conexión no disponible", generation = activeGeneration) {
+function handleTikTokUnavailable(reason, error, generation = activeGeneration) {
   if (generation !== activeGeneration || tiktokDisconnectHandled) return;
   tiktokDisconnectHandled = true;
-  tiktokState = "simulation";
-  console.warn("[tiktok] " + String(reason).slice(0, 180) + "; modo simulación activo.");
+  tiktokState = "disconnected";
+  console.error("[tiktok] Conector no disponible", JSON.stringify({
+    reason: String(reason || "connection_failed").slice(0, 80),
+    error: safeErrorDetails(error || new Error(String(reason || "unknown_error")))
+  }));
   emitStatus();
 
   const connection = tiktokConnection;
   tiktokConnection = null;
   if (connection) {
-    Promise.resolve().then(() => connection.disconnect()).catch(error => {
-      console.warn("[tiktok] Error al cerrar conexión:", String(error?.message || error).slice(0, 160));
+    Promise.resolve().then(() => connection.disconnect()).catch(closeError => {
+      console.warn("[tiktok] Error cerrando conexión", JSON.stringify(safeErrorDetails(closeError)));
     });
   }
-
-  const username = (process.env.TIKTOK_USERNAME || "").replace(/^@/, "").trim();
-  if (username && !reconnectTimer) {
-    const delay = reconnectDelayMs;
-    reconnectDelayMs = Math.min(reconnectDelayMs * 2, 300000);
-    reconnectTimer = setTimeout(() => {
-      reconnectTimer = null;
-      tiktokConnectStarted = false;
-      void connectTikTok();
-    }, delay);
-    reconnectTimer.unref?.();
-    console.log("[tiktok] Próximo intento de conexión en " + Math.round(delay / 1000) + " segundos.");
+  if (normalizeTikTokUsername()) scheduleTikTokReconnect(generation);
+  else {
+    tiktokState = "simulation";
+    emitStatus();
   }
 }
 
 async function connectTikTok() {
-  const username = (process.env.TIKTOK_USERNAME || "").replace(/^@/, "").trim();
+  const username = normalizeTikTokUsername();
+  if (username === null) {
+    tiktokState = "simulation";
+    console.error("[tiktok] TIKTOK_USERNAME tiene formato inválido; simulación explícita.");
+    emitStatus();
+    return;
+  }
   if (!username) {
     tiktokState = "simulation";
     emitStatus();
-    console.log("[tiktok] TIKTOK_USERNAME vacío; modo simulación activo.");
+    console.log("[tiktok] TIKTOK_USERNAME no configurado; simulación explícita.");
     return;
   }
   if (tiktokConnectStarted) return;
@@ -196,17 +183,12 @@ async function connectTikTok() {
     connection.on(WebcastEvent.FOLLOW, data => {
       if (generation === activeGeneration) queueEvent("follow", data);
     });
-    connection.on("disconnected", () => handleTikTokUnavailable("TikTok LIVE se desconectó", generation));
-    connection.on("error", error => {
-      handleTikTokUnavailable("Error del conector: " + (error?.message || "error desconocido"), generation);
-    });
+    connection.on("disconnected", data => handleTikTokUnavailable("disconnected_event", data, generation));
+    connection.on("error", error => handleTikTokUnavailable("connector_error", error, generation));
 
     let timeoutId;
     const timeout = new Promise((_, reject) => {
-      timeoutId = setTimeout(
-        () => reject(new Error("Tiempo de espera agotado al conectar con TikTok LIVE")),
-        12000
-      );
+      timeoutId = setTimeout(() => reject(new Error("TikTok connection timeout")), 12000);
       timeoutId.unref?.();
     });
     try {
@@ -218,50 +200,12 @@ async function connectTikTok() {
     if (generation === activeGeneration && !tiktokDisconnectHandled) {
       tiktokState = "connected";
       reconnectDelayMs = 15000;
-      console.log("[tiktok] Conectado a @" + username);
+      tiktokConnectStarted = true;
+      console.log("[tiktok] Conexión LIVE establecida", JSON.stringify({ usernameConfigured: true }));
       emitStatus();
     }
   } catch (error) {
-    handleTikTokUnavailable("TikTok LIVE no disponible: " + (error?.message || "error desconocido"), generation);
+    handleTikTokUnavailable("connect_failed", error, generation);
   }
 }
 
-function normalizeSimulationType(type) {
-  return ["gift", "chat", "follow"].includes(type) ? type : null;
-}
-
-app.post("/simulate", (req, res) => {
-  const type = normalizeSimulationType(req.body?.type);
-  if (!type) return res.status(400).json({ status: "error", message: "type debe ser gift, chat o follow" });
-  const text = String(req.body?.text || "Evento de prueba").slice(0, 300);
-  const accepted = queueEvent(type, {
-    text,
-    nickname: String(req.body?.username || "Prueba Android").slice(0, 40)
-  });
-  return res.status(accepted ? 202 : 429).json({
-    status: accepted ? "queued" : "filtered_or_queue_full",
-    type
-  });
-});
-
-io.on("connection", socket => {
-  queue.setAudioClient(socket.id);
-  socket.emit("connection_status", {
-    status: tiktokState,
-    username: process.env.TIKTOK_USERNAME || null
-  });
-  socket.on("simulate_event", payload => {
-    const { type, text } = payload || {};
-    const safeType = normalizeSimulationType(type);
-    if (!safeType) return;
-    queueEvent(safeType, { text: String(text || "Evento de prueba").slice(0, 300), nickname: "Prueba Android" });
-  });
-  socket.on("audio_finished", () => queue.acknowledgeAudio(socket.id));
-  socket.on("disconnect", () => queue.clearAudioClient(socket.id));
-});
-
-const port = Number(process.env.PORT || 3000);
-server.listen(port, "0.0.0.0", () => {
-  console.log("[server] ARCHIVO 33 escuchando en puerto " + port);
-  void connectTikTok();
-});
