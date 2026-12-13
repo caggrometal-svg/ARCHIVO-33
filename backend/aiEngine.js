@@ -8,7 +8,7 @@ function readGroqKey() {
 }
 
 function groqKeyFormatValid(key) {
-  return Boolean(key) && key === key.trim() && !/\\s/.test(key) && /^gsk_[A-Za-z0-9_-]{20,}$/.test(key);
+  return Boolean(key) && key === key.trim() && !key.includes(" ") && !key.includes("\n") && !key.includes("\r") && !key.includes("\t") && /^gsk_[A-Za-z0-9_-]{20,}$/.test(key);
 }
 
 function classifyGroqError(status, message = "") {
