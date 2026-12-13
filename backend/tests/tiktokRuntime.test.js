@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   normalizeTikTokUsername,
   normalizeTikTokEvent,
+  enqueueTikTokEvent,
   safeTikTokErrorDetails,
   nextTikTokReconnectDelay
 } from "../tiktokRuntime.js";
@@ -28,6 +29,37 @@ test("TikTok chat, gift and follow payloads normalize to a stable event shape", 
     type: "follow", text: "Nuevo seguidor", username: "Nuevo"
   });
   assert.equal(normalizeTikTokEvent("unknown", {}), null);
+});
+
+test("chat gift and follow events all enter the processing queue with normalized payloads", async () => {
+  const queued = [];
+  const queue = { enqueue(item) { queued.push(item); return true; } };
+  const io = { events: [], emit(name, payload) { this.events.push({ name, payload }); } };
+  const respond = async event => event.type + ":" + event.text;
+  assert.equal(enqueueTikTokEvent({ type: "chat", data: { comment: "Consulta real", user: { nickname: "viewer" } }, queue, io, respond }), true);
+  assert.equal(enqueueTikTokEvent({ type: "gift", data: { giftName: "Rosa" }, queue, io, respond }), true);
+  assert.equal(enqueueTikTokEvent({ type: "follow", data: { nickname: "nuevo" }, queue, io, respond }), true);
+  assert.deepEqual(queued.map(item => item.type), ["chat", "gift", "follow"]);
+  assert.equal(await queued[0].respond(), "chat:Consulta real");
+  assert.equal(await queued[1].respond(), "gift:Rosa");
+  assert.equal(await queued[2].respond(), "follow:Nuevo seguidor");
+});
+
+test("chat spam rejection does not enqueue and emits a filtered event", () => {
+  const queued = [];
+  const queue = { enqueue(item) { queued.push(item); return true; } };
+  const io = { events: [], emit(name, payload) { this.events.push({ name, payload }); } };
+  const accepted = enqueueTikTokEvent({
+    type: "chat",
+    data: { comment: "spam", nickname: "bot" },
+    queue,
+    io,
+    respond: async () => "ignored",
+    rejectChat: () => "mensaje repetido"
+  });
+  assert.equal(accepted, false);
+  assert.equal(queued.length, 0);
+  assert.deepEqual(io.events[0], { name: "filtered_event", payload: { type: "chat", reason: "mensaje repetido" } });
 });
 
 test("TikTok connector error wrapper retains underlying error and redacts secrets", () => {
