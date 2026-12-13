@@ -21,6 +21,7 @@ function requestThroughTor(url, timeoutMs = 20000) {
   const agent = new SocksProxyAgent(proxy);
   const transport = url.protocol === "https:" ? https : http;
   return new Promise((resolve, reject) => {
+    let timeout;
     const req = transport.get(url, {
       agent,
       headers: {
@@ -38,15 +39,25 @@ function requestThroughTor(url, timeoutMs = 20000) {
         }
         chunks.push(chunk);
       });
-      response.on("end", () => resolve({
-        status: response.statusCode || 0,
-        headers: response.headers,
-        body: Buffer.concat(chunks).toString("utf8")
-      }));
-      response.on("error", reject);
+      response.on("end", () => {
+        clearTimeout(timeout);
+        resolve({
+          status: response.statusCode || 0,
+          headers: response.headers,
+          body: Buffer.concat(chunks).toString("utf8")
+        });
+      });
+      response.on("error", error => {
+        clearTimeout(timeout);
+        reject(error);
+      });
     });
-    req.setTimeout(timeoutMs, () => req.destroy(new Error("TOR_REQUEST_TIMEOUT")));
-    req.on("error", reject);
+    timeout = setTimeout(() => req.destroy(new Error("TOR_REQUEST_TIMEOUT")), timeoutMs);
+    req.on("close", () => clearTimeout(timeout));
+    req.on("error", error => {
+      clearTimeout(timeout);
+      reject(error);
+    });
   });
 }
 
