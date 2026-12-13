@@ -1,0 +1,14 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'cl.expediente.archivo33'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'cl.expediente.archivo33'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
+    sourceSets { main.assets.srcDirs += ['../../frontend'] }
+}
