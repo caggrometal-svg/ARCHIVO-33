@@ -3,7 +3,7 @@ const onionUrl = "http://2gzyxa5ihm7nsggfxnu52rck2vv4rvmdlkiu3zzui5du4xyclen53wi
 
 let torStatus = null;
 let lastError = "Tor has not bootstrapped";
-for (let attempt = 1; attempt <= 36; attempt += 1) {
+for (let attempt = 1; attempt <= 18; attempt += 1) {
   try {
     const response = await fetch(base + "/api/tor/status", { signal: AbortSignal.timeout(15_000) });
     torStatus = await response.json();
@@ -12,7 +12,7 @@ for (let attempt = 1; attempt <= 36; attempt += 1) {
   } catch (error) {
     lastError = error?.message || String(error);
   }
-  await new Promise(resolve => setTimeout(resolve, 5_000));
+  await new Promise(resolve => setTimeout(resolve, 10_000));
 }
 
 if (!torStatus?.isTor) {
