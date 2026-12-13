@@ -4,7 +4,11 @@ const MAX_CHARS = 220;
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 
 function readGroqKey() {
-  return String(process.env.GROQ_API_KEY || "").trim();
+  return String(process.env.GROQ_API_KEY || "");
+}
+
+function groqKeyFormatValid(key) {
+  return Boolean(key) && key === key.trim() && !/\\s/.test(key) && /^gsk_[A-Za-z0-9_-]{20,}$/.test(key);
 }
 
 function classifyGroqError(status, message = "") {
@@ -52,7 +56,7 @@ export class AIEngine {
     const key = readGroqKey();
     return {
       configured: Boolean(key),
-      formatValid: !key || (/^gsk_[A-Za-z0-9_-]{20,}$/.test(key)),
+      formatValid: groqKeyFormatValid(key),
       model: this.model,
       verified: this.groqStatus.verified,
       status: key ? this.groqStatus.status : "not_configured",
@@ -67,7 +71,7 @@ export class AIEngine {
       this.groqStatus = { ...this.groqStatus, configured: false, verified: false, status: "not_configured", error: "missing_key" };
       return { ok: false, error: "missing_key" };
     }
-    if (!/^gsk_[A-Za-z0-9_-]{20,}$/.test(key)) {
+    if (!groqKeyFormatValid(key)) {
       this.groqStatus = { ...this.groqStatus, configured: true, verified: false, status: "invalid_format", error: "invalid_key_format" };
       return { ok: false, error: "invalid_key_format" };
     }
@@ -83,10 +87,16 @@ export class AIEngine {
         body: JSON.stringify({ model: this.model, temperature: 0.2, max_tokens: maxTokens, messages })
       });
       if (!response.ok) {
+        let providerCode = null;
+        try {
+          const providerBody = await response.json();
+          const candidate = providerBody?.error?.code;
+          if (typeof candidate === "string" && /^[a-z0-9_.-]{1,60}$/i.test(candidate)) providerCode = candidate;
+        } catch { /* El proveedor puede responder sin JSON. */ }
         const error = classifyGroqError(response.status);
-        this.groqStatus = { configured: true, verified: false, status: error, lastCheckedAt: new Date().toISOString(), error };
+        this.groqStatus = { configured: true, verified: false, status: error, lastCheckedAt: new Date().toISOString(), error, providerCode };
         if (response.status === 429 || response.status >= 500) this.groqBlockedUntil = Date.now() + 30000;
-        console.warn("[groq] Solicitud rechazada", JSON.stringify({ statusCode: response.status, category: error }));
+        console.warn("[groq] Solicitud rechazada", JSON.stringify({ statusCode: response.status, category: error, providerCode }));
         return { ok: false, error };
       }
       const body = await response.json();
@@ -134,6 +144,10 @@ export class AIEngine {
     const generated = await this.askGroq(query, context);
     const response = generated || sanitizeSpeech(localAnswer(query));
     const provider = generated ? "groq" : "local";
+    if (!generated) {
+      const reason = this.groqStatus.error || (Date.now() < this.groqBlockedUntil ? "temporarily_blocked" : "not_configured");
+      console.warn("[ai] Respaldo local activado", JSON.stringify({ reason }));
+    }
     this.remember({ type, username, text: query, response, provider, expedienteIds: found.map(x => x.id) });
     return { response, provider };
   }
