@@ -42,9 +42,10 @@ app.get("/ready", async (_req, res) => {
     process: true,
     tiktok: { status: tiktokState, connected: tiktokState === "connected", usernameConfigured: Boolean(normalizeTikTokUsername()) },
     groq: { configured: groq.configured, formatValid: groq.formatValid, verified: groq.verified, status: groq.status },
-    audioClientConnected: Boolean(queue.audioClientId)
+    audioClientConnected: Boolean(queue.audioClientId),
+    audioUnlocked: Boolean(queue.audioReady)
   };
-  const ready = checks.tiktok.connected && checks.groq.verified && checks.audioClientConnected;
+  const ready = checks.tiktok.connected && checks.groq.verified && checks.audioClientConnected && checks.audioUnlocked;
   return res.status(ready ? 200 : 503).json({ status: ready ? "ready" : "not_ready", mode: checks.tiktok.connected ? "live" : "simulation_or_disconnected", checks });
 });
 
@@ -90,14 +91,22 @@ function normalizeTikTokUsername() {
 }
 
 function safeErrorDetails(error) {
-  const message = String(error?.message || "Error sin mensaje").replace(/(Bearer\s+)[^\s]+/gi, "$1[REDACTED]")
+  const redact = value => {
+    let safe = String(value || "");
+    for (const secret of Object.values(process.env)) {
+      if (secret && secret.length >= 12) safe = safe.split(secret).join("[REDACTED]");
+    }
+    return safe.replace(/(Bearer\s+)[^\s]+/gi, "$1[REDACTED]")
+      .replace(/(token|cookie|authorization|api[_-]?key)(\s*[:=]\s*)[^\s,;]+/gi, "$1$2[REDACTED]");
+  };
+  const message = redact(error?.message || "Error sin mensaje")
     .replace(/(token|cookie|authorization|api[_-]?key)(\s*[:=]\s*)[^\s,;]+/gi, "$1$2[REDACTED]").slice(0, 240);
   const cause = error?.cause;
   return {
     name: String(error?.name || "Error").slice(0, 60),
     message,
     code: String(error?.code || error?.statusCode || "").slice(0, 60) || null,
-    cause: cause ? String(cause?.message || cause).replace(/(Bearer\s+)[^\s]+/gi, "$1[REDACTED]").slice(0, 160) : null
+    cause: cause ? redact(cause?.message || cause).slice(0, 160) : null
   };
 }
 
