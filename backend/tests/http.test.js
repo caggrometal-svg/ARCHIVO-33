@@ -50,6 +50,8 @@ test("HTTP health, readiness and protected diagnostics behave honestly", async (
     assert.equal(readyBody.status, "not_ready");
     assert.equal(readyBody.checks.tiktok.connected, false);
     assert.equal(readyBody.checks.groq.verified, false);
+    assert.equal(readyBody.checks.audioStreamOutputVerified, false);
+    assert.equal(readyBody.mode, "simulation");
 
     const diagnostics = await fetch(base + "/api/diagnostics/groq", { method: "POST" });
     assert.equal(diagnostics.status, 404);
