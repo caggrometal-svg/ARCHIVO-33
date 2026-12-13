@@ -59,7 +59,8 @@ app.get("/ready", (_req, res) => {
       providerCode: groq.providerCode
     },
     audioClientConnected: Boolean(queue.audioClientId),
-    audioUnlocked: Boolean(queue.audioReady),
+    audioBrowserTtsUnlocked: Boolean(queue.audioReady),
+    audioStreamOutputVerified: false,
     audioScope: "browser_tts_only_not_stream_output"
   };
   const result = evaluateReadiness(checks);
