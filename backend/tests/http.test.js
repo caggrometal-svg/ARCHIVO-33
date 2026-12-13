@@ -16,7 +16,7 @@ async function freePort() {
 test("HTTP health, readiness and protected diagnostics behave honestly", async () => {
   const port = await freePort();
   const child = spawn(process.execPath, ["server.js"], {
-    cwd: new URL("../", import.meta.url),
+    cwd: process.cwd(),
     env: { ...process.env, PORT: String(port), TIKTOK_USERNAME: "", GROQ_API_KEY: "", FRONTEND_ORIGINS: "" },
     stdio: ["ignore", "ignore", "pipe"]
   });
