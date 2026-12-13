@@ -59,3 +59,19 @@ test("Tor URL validation accepts v3 onion hosts and rejects public or unsafe URL
   assert.throws(()=>validateOnionUrl("http://user:pass@"+ "a".repeat(56)+".onion"),/TOR_URL_COMPONENT_NOT_ALLOWED/);
   assert.throws(()=>validateOnionUrl("http://"+ "a".repeat(56)+".onion:8080"),/TOR_PORT_NOT_ALLOWED/);
 });
+
+test("public research extracts a live DuckDuckGo result with its source URL",async()=>{
+  const original=globalThis.fetch;
+  globalThis.fetch=async input=>{
+    const address=String(input);
+    if(address.includes("duckduckgo.com")){
+      return new Response('<div class="result results_links"><a class="result__a" href="https://example.org/report">Informe de prueba</a><a class="result__snippet">Resumen público de prueba.</a></div>',{status:200,headers:{"content-type":"text/html"}});
+    }
+    return new Response(JSON.stringify({query:{pages:[]}}),{status:200,headers:{"content-type":"application/json"}});
+  };
+  try{
+    const results=await researchPublicSources("investigación sobre un tema público",500);
+    assert.ok(results.some(item=>item.source==="DuckDuckGo"&&item.url==="https://example.org/report"));
+    assert.ok(results.some(item=>item.extract==="Resumen público de prueba."));
+  }finally{globalThis.fetch=original;}
+});
