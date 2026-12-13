@@ -2,6 +2,7 @@ package cl.expediente.archivo33;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.Build;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
@@ -44,7 +45,7 @@ public class MainActivity extends Activity {
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setSupportMultipleWindows(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        settings.setSafeBrowsingEnabled(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) settings.setSafeBrowsingEnabled(true);
 
         WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
@@ -128,7 +129,9 @@ public class MainActivity extends Activity {
     private void playPendingSpeech() {
         if (!ttsReady || tts == null || pendingText == null) return;
         String text = pendingText;
+        String selectedVoice = pendingVoice;
         pendingText = null;
+        pendingVoice = "";
         if (text.trim().isEmpty()) { notifyAudioEnd(); return; }
 
         Locale locale = Locale.forLanguageTag(pendingLanguage);
@@ -137,10 +140,10 @@ public class MainActivity extends Activity {
             tts.setLanguage(new Locale("es"));
         }
 
-        if (!pendingVoice.isEmpty()) {
+        if (!selectedVoice.isEmpty()) {
             try {
                 for (Voice voice : tts.getVoices()) {
-                    if (pendingVoice.equals(voice.getName())) {
+                    if (selectedVoice.equals(voice.getName())) {
                         tts.setVoice(voice);
                         break;
                     }
