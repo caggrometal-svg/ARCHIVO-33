@@ -8,6 +8,10 @@ on:
       - ".github/workflows/tor-live-smoke.yml"
   workflow_dispatch:
 
+concurrency:
+  group: archivo33-tor-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   docker-tor-live:
     runs-on: ubuntu-latest
