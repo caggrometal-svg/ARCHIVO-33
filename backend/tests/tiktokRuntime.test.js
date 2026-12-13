@@ -111,4 +111,6 @@ test("readiness is 503 until every live dependency and browser TTS gate is true"
   assert.equal(evaluateReadiness({ ...checks, tiktok: { status: "simulation", connected: false } }).httpStatus, 503);
   assert.equal(evaluateReadiness({ ...checks, audioStreamOutputVerified: false }).httpStatus, 503);
   assert.equal(evaluateReadiness({ ...checks, audioBrowserTtsUnlocked: false }).httpStatus, 503);
+  assert.equal(evaluateReadiness({ ...checks, securityConfigured: false }).httpStatus, 503);
+  assert.equal(evaluateReadiness({ ...checks, publicLiveEnabled: false }).httpStatus, 503);
 });
