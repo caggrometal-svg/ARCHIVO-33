@@ -19,7 +19,9 @@ const allowedOrigins = (process.env.FRONTEND_ORIGINS || "")
 app.use(cors({
   origin(origin, callback) {
     if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-    return callback(new Error("Origen no permitido por FRONTEND_ORIGINS"));
+    const error = new Error("Origen no permitido por FRONTEND_ORIGINS");
+    error.status = 403;
+    return callback(error);
   }
 }));
 app.use(express.json({ limit: "32kb" }));
@@ -206,13 +208,13 @@ async function connectTikTok() {
     const connection = new TikTokLiveConnection(username);
     tiktokConnection = connection;
     connection.on(WebcastEvent.CHAT, data => {
-      if (generation === activeGeneration) queueEvent("chat", data);
+      if (generation === activeGeneration) queueEvent("chat", data, "tiktok_live");
     });
     connection.on(WebcastEvent.GIFT, data => {
-      if (generation === activeGeneration) queueEvent("gift", data);
+      if (generation === activeGeneration) queueEvent("gift", data, "tiktok_live");
     });
     connection.on(WebcastEvent.FOLLOW, data => {
-      if (generation === activeGeneration) queueEvent("follow", data);
+      if (generation === activeGeneration) queueEvent("follow", data, "tiktok_live");
     });
     connection.on(ControlEvent.DISCONNECTED, data => handleTikTokUnavailable("disconnected_event", data, generation));
     connection.on(ControlEvent.ERROR, payload => {
@@ -293,9 +295,12 @@ function rejectChatSpam(text, username = "Anónimo") {
   return null;
 }
 
-function queueEvent(type, data = {}) {
+function queueEvent(type, data = {}, source = "unknown") {
   try {
-    return enqueueTikTokEvent({
+    const normalized = normalizeTikTokEvent(type, data);
+    if (!normalized) return false;
+    console.info("[events] Evento recibido", JSON.stringify({ source, type, textLength: normalized.text.length, usernamePresent: normalized.username !== "Anónimo" }));
+    const accepted = enqueueTikTokEvent({
       type,
       data,
       queue,
@@ -307,6 +312,8 @@ function queueEvent(type, data = {}) {
         username
       })
     });
+    console.info("[events] Resultado de cola", JSON.stringify({ source, type, accepted }));
+    return accepted;
   } catch (error) {
     console.warn("[events] Evento descartado", JSON.stringify(safeErrorDetails(error)));
     return false;
@@ -325,7 +332,7 @@ app.post("/simulate", (req, res) => {
   const accepted = queueEvent(type, {
     text,
     nickname: String(req.body?.username || "Prueba Android").slice(0, 40)
-  });
+  }, "simulation_http");
   return res.status(accepted ? 202 : 429).json({
     status: accepted ? "queued" : "filtered_or_queue_full",
     type
@@ -346,7 +353,7 @@ io.on("connection", socket => {
     const { type, text } = payload || {};
     const safeType = normalizeSimulationType(type);
     if (!safeType) return;
-    queueEvent(safeType, { text: String(text || "Evento de prueba").slice(0, 300), nickname: "Prueba Android" });
+    queueEvent(safeType, { text: String(text || "Evento de prueba").slice(0, 300), nickname: "Prueba Android" }, "simulation_socket");
   });
   socket.on("audio_ready", () => queue.setAudioReady(socket.id, true));
   socket.on("audio_finished", () => queue.acknowledgeAudio(socket.id));
