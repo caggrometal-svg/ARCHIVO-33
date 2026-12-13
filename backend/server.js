@@ -4,7 +4,7 @@ import cors from "cors";
 import http from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { Server } from "socket.io";
-import { TikTokLiveConnection, WebcastEvent } from "tiktok-live-connector";
+import { TikTokLiveConnection, WebcastEvent, ControlEvent } from "tiktok-live-connector";
 import { QueueManager } from "./queueManager.js";
 import { AIEngine } from "./aiEngine.js";
 
@@ -198,8 +198,8 @@ async function connectTikTok() {
     connection.on(WebcastEvent.FOLLOW, data => {
       if (generation === activeGeneration) queueEvent("follow", data);
     });
-    connection.on("disconnected", data => handleTikTokUnavailable("disconnected_event", data, generation));
-    connection.on("error", error => handleTikTokUnavailable("connector_error", error, generation));
+    connection.on(ControlEvent.DISCONNECTED, data => handleTikTokUnavailable("disconnected_event", data, generation));
+    connection.on(ControlEvent.ERROR, error => handleTikTokUnavailable("connector_error", error, generation));
 
     let timeoutId;
     const timeout = new Promise((_, reject) => {
