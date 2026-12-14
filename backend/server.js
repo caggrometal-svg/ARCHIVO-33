@@ -19,6 +19,7 @@ const allowedOrigins = (process.env.FRONTEND_ORIGINS || "").split(",").map(value
   catch { return false; }
 });
 const controlToken = String(process.env.CONTROL_TOKEN || "");
+const controlTokenOptional = process.env.CONTROL_TOKEN_OPTIONAL === "true";
 const simulationEnabled = process.env.ENABLE_SIMULATION === "true" && process.env.ENABLE_SIMULATION_ENDPOINT === "true";
 const publicLiveEnabled = process.env.PUBLIC_LIVE_ENABLED === "true";
 
@@ -69,7 +70,7 @@ function safeEqual(a, b) {
   return left.length === right.length && left.length > 0 && timingSafeEqual(left, right);
 }
 function authorizedToken(token) {
-  return Boolean(Buffer.byteLength(controlToken, "utf8") >= 32 && safeEqual(token, controlToken));
+  return controlTokenOptional || Boolean(Buffer.byteLength(controlToken, "utf8") >= 32 && safeEqual(token, controlToken));
 }
 function requireControl(req, res, next) {
   const header = String(req.headers.authorization || "");
@@ -133,12 +134,12 @@ app.get("/ready", (_req, res) => {
     audioScope: "browser_tts_only_not_stream_output"
   };
   const result = evaluateReadiness(checks);
-  const securityReady = Buffer.byteLength(controlToken, "utf8") >= 32 && allowedOrigins.length > 0;
+  const securityReady = (controlTokenOptional || Buffer.byteLength(controlToken, "utf8") >= 32) && allowedOrigins.length > 0;
   const ready = result.httpStatus === 200 && securityReady && publicLiveEnabled;
   return res.status(ready ? 200 : 503).json({
     ...result.body,
     ready,
-    security: securityReady ? "configured" : "misconfigured",
+    security: controlTokenOptional ? "token_optional_staging" : securityReady ? "configured" : "misconfigured",
     publicLiveEnabled
   });
 });
