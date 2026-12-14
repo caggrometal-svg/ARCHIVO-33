@@ -102,3 +102,21 @@ test("API rate limit returns 429 after six requests per minute", async () => {
   assert.ok(responses.every(response => response.status === 200));
   assert.equal(limited.status, 429);
 });
+
+test("Centinela endpoints reject missing credentials and allow a valid operator token", async () => {
+  const deniedStatus = await fetch(baseUrl + "/api/sentinel/status");
+  const deniedHistory = await fetch(baseUrl + "/api/sentinel/incidents");
+  assert.equal(deniedStatus.status, 401);
+  assert.equal(deniedHistory.status, 401);
+
+  const headers = { Authorization: "Bearer " + token };
+  const status = await fetch(baseUrl + "/api/sentinel/status", { headers });
+  const history = await fetch(baseUrl + "/api/sentinel/incidents", { headers });
+  assert.equal(status.status, 200);
+  assert.equal(history.status, 200);
+  const statusBody = await status.json();
+  const historyBody = await history.json();
+  assert.equal(statusBody.persistent, false);
+  assert.equal(historyBody.persistent, false);
+  assert.equal(historyBody.mode, "degraded_memory_only");
+});
