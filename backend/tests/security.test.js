@@ -144,3 +144,30 @@ test("Socket.IO rejects unauthenticated clients and accepts a valid operator tok
   assert.equal(accepted.connected, true);
   accepted.disconnect();
 });
+
+test("all Centinela protected routes reject invalid tokens", async () => {
+  const headers = { Authorization: "Bearer invalid-operator-token" };
+  const requests = [
+    fetch(baseUrl + "/api/sentinel/status", { headers }),
+    fetch(baseUrl + "/api/sentinel/incidents", { headers }),
+    fetch(baseUrl + "/api/sentinel/analyze", { method: "POST", headers }),
+    fetch(baseUrl + "/api/sentinel/actions/reconnect-tiktok", { method: "POST", headers })
+  ];
+  const responses = await Promise.all(requests);
+  assert.deepEqual(responses.map(response => response.status), [401, 401, 401, 401]);
+});
+
+test("Centinela analysis uses safe local fallback and reconnect stays blocked while LIVE gate is closed", async () => {
+  const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
+  const analysis = await fetch(baseUrl + "/api/sentinel/analyze", { method: "POST", headers, body: "{}" });
+  assert.equal(analysis.status, 200);
+  const body = await analysis.json();
+  assert.equal(body.provider, "local");
+  assert.ok(body.snapshot);
+  assert.equal(body.snapshot.persistent, false);
+
+  const reconnect = await fetch(baseUrl + "/api/sentinel/actions/reconnect-tiktok", { method: "POST", headers });
+  assert.equal(reconnect.status, 409);
+  const reconnectBody = await reconnect.json();
+  assert.equal(reconnectBody.status, "blocked");
+});
