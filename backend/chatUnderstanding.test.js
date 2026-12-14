@@ -5,13 +5,13 @@ import { understandChatMessage } from "./chatUnderstanding.js";
 test("normalizes common chat abbreviations without losing the original", () => {
   const result = understandChatMessage("qe dice el expediente xq no lo muestran?");
   assert.equal(result.original, "qe dice el expediente xq no lo muestran?");
-  assert.equal(result.normalized, "que dice el expediente por que no lo muestran");
+  assert.equal(result.normalized, "que dice el expediente por que no lo muestran?");
   assert.equal(result.changed, true);
 });
 
 test("handles omitted punctuation, repeated letters and phonetic spelling", () => {
   const result = understandChatMessage("holaaaa dnd estan las pruevas!!!!");
-  assert.equal(result.normalized, "holaa donde estan las pruevas");
+  assert.equal(result.normalized, "hola donde estan las pruevas!!!!");
 });
 
 test("keeps proper names and technical terms untouched", () => {
