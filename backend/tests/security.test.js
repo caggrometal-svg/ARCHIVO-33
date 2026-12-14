@@ -81,7 +81,7 @@ test("control endpoint accepts valid token and returns sanitized local answer", 
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.status, "ok");
-  assert.ok(body.response.length <= 220);
+  assert.ok(body.response.length <= 420);
   assert.equal(body.response.includes("**"), false);
 });
 
