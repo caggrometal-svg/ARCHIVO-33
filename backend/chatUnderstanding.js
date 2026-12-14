@@ -24,13 +24,12 @@ export function understandChatMessage(input = "") {
   const original = String(input).normalize("NFKC").replace(/[\u0000-\u001F\u007F-\u009F]/g, " ").trim().slice(0, 1200);
   let normalized = original
     .replace(/([\p{L}])\1{2,}/giu, "$1$1")
-    .replace(/[¿?¡!,.;:]+/gu, " ")
     .replace(/\s+/gu, " ")
     .trim();
 
-  normalized = normalized.replace(/(^|\s)([^\s]+)(?=\s|$)/gu, (whole, lead, token) => {
+  normalized = normalized.replace(/(^|[\\s¿¡])([^\\s¿?¡!,.;:]+)([¿?¡!,.;:]*)/gu, (whole, lead, token, punctuation) => {
     const key = token.toLocaleLowerCase("es");
-    return lead + (TOKEN_ALIASES.get(key) || token);
+    return lead + (TOKEN_ALIASES.get(key) || token) + punctuation;
   });
   for (const [pattern, replacement] of PHONETIC_FIXES) {
     normalized = normalized.replace(pattern, replacement);
