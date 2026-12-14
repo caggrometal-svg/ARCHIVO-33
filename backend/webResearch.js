@@ -65,6 +65,50 @@ async function searchRss(provider, query, signal) {
   });
 }
 
+async function searchDuckDuckGoLite(query, signal) {
+  const response = await fetch("https://lite.duckduckgo.com/lite/", {
+    method: "POST",
+    headers: {
+      "user-agent": "Mozilla/5.0 (compatible; ARCHIVO33/1.0; +https://archivo-33.vercel.app)",
+      "accept": "text/html,application/xhtml+xml",
+      "content-type": "application/x-www-form-urlencoded",
+      "referer": "https://lite.duckduckgo.com/"
+    },
+    body: new URLSearchParams({ q: query.slice(0, 180) }).toString(),
+    signal
+  });
+  if (!response.ok) throw new Error("DuckDuckGo Lite HTTP " + response.status);
+  const html = await response.text();
+  const anchors = html.match(/<a\\b[^>]*class=["'][^"']*\\bresult-link\\b[^"']*["'][^>]*>[\\s\\S]*?<\\/a>/gi) || [];
+  const snippets = html.match(/<td\\b[^>]*class=["'][^"']*\\bresult-snippet\\b[^"']*["'][^>]*>[\\s\\S]*?<\\/td>/gi) || [];
+  const results = [];
+  for (let index = 0; index < anchors.length && results.length < 5; index++) {
+    const anchor = anchors[index];
+    const attributes = anchor.match(/^<a\\b([^>]*)>/i)?.[1] || "";
+    const hrefMatch = attributes.match(/\\bhref=["']([^"']+)["']/i);
+    if (!hrefMatch) continue;
+    const title = cleanText(anchor.replace(/^<a\\b[^>]*>/i, "").replace(/<\\/a>$/i, ""));
+    if (!title) continue;
+    try {
+      let target = new URL(decodeHtml(hrefMatch[1]), "https://lite.duckduckgo.com/lite/");
+      if ((target.hostname === "duckduckgo.com" || target.hostname.endsWith(".duckduckgo.com")) && target.pathname === "/l/") {
+        const destination = target.searchParams.get("uddg");
+        if (!destination) continue;
+        target = new URL(destination);
+      }
+      if (!["http:", "https:"].includes(target.protocol)) continue;
+      if (target.hostname === "duckduckgo.com" || target.hostname.endsWith(".duckduckgo.com")) continue;
+      results.push({
+        title: title.slice(0, 180),
+        extract: cleanText(snippets[index] || "").slice(0, 500),
+        url: target.href,
+        source: "DuckDuckGo"
+      });
+    } catch {}
+  }
+  return results;
+}
+
 async function searchDuckDuckGo(query, signal) {
   const url = new URL(SEARCH_ENDPOINT);
   const response = await fetch(url, {
@@ -78,7 +122,14 @@ async function searchDuckDuckGo(query, signal) {
     body: new URLSearchParams({ q: query.slice(0, 180) }).toString(),
     signal
   });
-  if (!response.ok) throw new Error("DuckDuckGo HTTP " + response.status);
+  if (!response.ok) {
+    if (response.status === 403 || response.status === 202) {
+      const liteResults = await searchDuckDuckGoLite(query, signal);
+      if (liteResults.length) return liteResults;
+      throw new Error("DuckDuckGo HTML HTTP " + response.status + "; Lite returned 0 results");
+    }
+    throw new Error("DuckDuckGo HTTP " + response.status);
+  }
   const html = await response.text();
   const blocks = html.match(/<div class="result[^"]*"[^>]*>[\s\S]*?(?=<div class="result[^"]*"|<\/body>)/gi) || [];
   const results = [];
