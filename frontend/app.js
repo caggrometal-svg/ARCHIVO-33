@@ -30,7 +30,7 @@
   }
   function updateMode(){
     $("app").classList.toggle("live-mode",liveMode);
-    $("liveState").textContent=liveMode?"MODO LIVE":"MODO CONTROL";
+    $("liveState").textContent=liveMode?"VISTA LIVE":"VISTA CONTROL";
     $("modeSwitch").setAttribute("aria-pressed",String(liveMode));
   }
   function setLiveStatus(label){$("liveEvent").textContent=label;$("liveEvent").dataset.kind=eventKind;}
@@ -43,14 +43,30 @@
     $("modeState").textContent=localMode?"MODO LOCAL ACTIVO":status==="connected"?"MODO ONLINE":"CONTINGENCIA LOCAL";
   }
   function loadVoices(){
-    voices=window.speechSynthesis?.getVoices?.()||[];const previous=voiceSelect.value;
+    const previous=voiceSelect.value;
+    if(window.Archivo33Native?.getVoices){
+      try{
+        const nativeVoices=JSON.parse(window.Archivo33Native.getVoices()||"[]");
+        voices=nativeVoices;
+        voiceSelect.replaceChildren();voiceSelect.disabled=false;
+        voiceSelect.add(new Option("Automática · español","auto"));
+        nativeVoices.forEach(voice=>voiceSelect.add(new Option(voice.name+" · "+voice.lang,voice.name)));
+        if([...voiceSelect.options].some(option=>option.value===previous))voiceSelect.value=previous;
+        $("voiceStatus").textContent=nativeVoices.length
+          ?nativeVoices.length+" voces españolas instaladas en Android."
+          :"Se usará la voz española predeterminada de Android.";
+        return;
+      }catch(error){$("voiceStatus").textContent="No se pudieron consultar las voces de Android.";}
+    }
+    voices=window.speechSynthesis?.getVoices?.()||[];
     const spanish=voices.map((voice,index)=>({voice,index})).filter(x=>/^es([_-]|$)/i.test(x.voice.lang||""));
     voiceSelect.replaceChildren();voiceSelect.disabled=false;
-    voiceSelect.add(new Option("Automática · español", "auto"));
+    voiceSelect.add(new Option("Automática · español","auto"));
     spanish.forEach(({voice,index})=>voiceSelect.add(new Option(voice.name+" · "+voice.lang,String(index))));
-    if([...voiceSelect.options].some(o=>o.value===previous))voiceSelect.value=previous;
-    $("voiceStatus").textContent=spanish.length?spanish.length+" voz o voces en español disponibles.":"No se detectó voz española; se usará la voz predeterminada del teléfono.";
+    if([...voiceSelect.options].some(option=>option.value===previous))voiceSelect.value=previous;
+    $("voiceStatus").textContent=spanish.length?spanish.length+" voces españolas disponibles.":"Se usará la voz predeterminada del dispositivo.";
   }
+  window.Archivo33NativeVoicesChanged=loadVoices;
   if("speechSynthesis"in window){loadVoices();window.speechSynthesis.onvoiceschanged=loadVoices;}
   function chooseVoice(){
     if(voiceSelect.value!=="auto"){const v=voices[Number(voiceSelect.value)];if(v)return v;}
@@ -70,14 +86,21 @@
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&audioUnlocked&&!wakeLock)void requestWakeLock();});
   function unlockAudio(){
     if("speechSynthesis"in window){window.speechSynthesis.resume();const u=new SpeechSynthesisUtterance("Audio habilitado.");u.volume=0;u.lang="es-CL";window.speechSynthesis.speak(u);loadVoices();}
-    audioUnlocked=true;overlay.classList.add("hidden");void requestWakeLock();log("Audio activado. Voz: "+(chooseVoice()?.name||"predeterminada del dispositivo")+".");
+    audioUnlocked=true;overlay.classList.add("hidden");void requestWakeLock();log("Audio activado. Voz: "+(voiceSelect.selectedOptions[0]?.textContent||"predeterminada del dispositivo")+".");
   }
   $("startButton").addEventListener("click",unlockAudio);$("audioUnlock").addEventListener("click",unlockAudio);
   function finishAudio(){socket?.emit("audio_finished");}
+  window.Archivo33NativeAudioEnd=finishAudio;
   function setSpeaking(active){$("avatarWrap").classList.toggle("speaking",active);}
   function speak(text,notifyServer=true,type="chat"){
     const clean=sanitize(text);
-    if(!audioUnlocked||!("speechSynthesis"in window)||!clean){if(notifyServer)finishAudio();$("subtitle").textContent=clean||"ACTIVA EL AUDIO";return;}
+    if(!audioUnlocked||!clean){if(notifyServer)finishAudio();$("subtitle").textContent=clean||"ACTIVA EL AUDIO";return;}
+    if(typeof window.Archivo33Native!=="undefined"){
+      $("subtitle").textContent=clean;setSpeaking(true);
+      try{window.Archivo33Native.speak(clean,"es-CL",voiceSelect.value==="auto"?"":voiceSelect.value,0.98,0.94);}catch(error){setSpeaking(false);if(notifyServer)finishAudio();}
+      return;
+    }
+    if(!("speechSynthesis"in window)){if(notifyServer)finishAudio();$("subtitle").textContent=clean;return;}
     const utterance=new SpeechSynthesisUtterance(clean),voice=chooseVoice();currentUtterance=utterance;
     utterance.lang=voice?.lang||"es-CL";utterance.voice=voice||null;utterance.rate=0.98;utterance.pitch=0.94;
     utterance.onstart=()=>{setSpeaking(true);$("subtitle").textContent=clean;};
