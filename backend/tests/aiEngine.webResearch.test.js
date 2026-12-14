@@ -7,7 +7,7 @@ test("Directo33 does not invent an answer when local and web evidence are absent
   globalThis.fetch = async () => new Response("unavailable", { status: 503 });
   try {
     const engine = new AIEngine();
-    const result = await engine.answerWithMetadata({ text: "¿Qué noticias actuales hay hoy sobre un tema sin expediente?" });
+    const result = await engine.answerWithMetadata({ text: "noticias actuales hoy sobre qzxv-99177" });
     assert.equal(result.provider, "local");
     assert.match(result.response, /No pude verificar|No voy a inventar/i);
     assert.deepEqual(result.webResults, []);
