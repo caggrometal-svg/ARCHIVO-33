@@ -20,13 +20,13 @@ test("TikTok username trims whitespace and optional @ while rejecting invalid va
 
 test("TikTok chat, gift and follow payloads normalize to a stable event shape", () => {
   assert.deepEqual(normalizeTikTokEvent("chat", { comment: "Hola", user: { nickname: "Camilo" } }), {
-    type: "chat", text: "Hola", username: "Camilo"
+    type: "chat", text: "Hola", username: "Camilo", sessionId: "tiktok:camilo"
   });
   assert.deepEqual(normalizeTikTokEvent("gift", { giftDetails: { giftName: "Rosa" }, user: { uniqueId: "viewer" } }), {
-    type: "gift", text: "Rosa", username: "viewer"
+    type: "gift", text: "Rosa", username: "viewer", sessionId: "tiktok:viewer"
   });
   assert.deepEqual(normalizeTikTokEvent("follow", { user: { nickname: "Nuevo" } }), {
-    type: "follow", text: "Nuevo seguidor", username: "Nuevo"
+    type: "follow", text: "Nuevo seguidor", username: "Nuevo", sessionId: "tiktok:nuevo"
   });
   assert.equal(normalizeTikTokEvent("unknown", {}), null);
 });
@@ -109,4 +109,14 @@ test("readiness is 503 until every live dependency and browser TTS gate is true"
   assert.equal(evaluateReadiness({ ...checks, tiktok: { status: "simulation", connected: false } }).httpStatus, 503);
   assert.equal(evaluateReadiness({ ...checks, audioStreamOutputVerified: false }).httpStatus, 503);
   assert.equal(evaluateReadiness({ ...checks, audioBrowserTtsUnlocked: false }).httpStatus, 503);
+});
+
+
+test("TikTok user id separates viewers even when their display names match", () => {
+  const ana = normalizeTikTokEvent("chat", { comment: "A", user: { nickname: "Invitado", userId: "1001" } });
+  const luis = normalizeTikTokEvent("chat", { comment: "B", user: { nickname: "Invitado", userId: "2002" } });
+  assert.equal(ana.username, luis.username);
+  assert.notEqual(ana.sessionId, luis.sessionId);
+  assert.equal(ana.sessionId, "tiktok:1001");
+  assert.equal(luis.sessionId, "tiktok:2002");
 });
