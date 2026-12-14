@@ -60,7 +60,8 @@ async function searchRss(provider, query, signal) {
         title: title.slice(0, 180),
         extract: description,
         url: target.href,
-        source: publisher ? provider.name + " · " + publisher.slice(0, 70) : provider.name
+        source: publisher ? provider.name + " · " + publisher.slice(0, 70) : provider.name,
+        pubDate: xmlValue(item, "pubDate")
       }];
     } catch {
       return [];
@@ -245,7 +246,7 @@ export async function researchPublicSources(question, timeoutMs = 9000) {
         lastProviderStatus[provider] = { status: result.reason?.name === "AbortError" ? "timeout" : "error", latencyMs: Date.now() - providers[index].startedAt, resultCount: 0, lastError: String(result.reason?.message || "provider_error").slice(0, 100) };
         console.warn("[web] " + provider + " failed: " + String(result.reason?.message || result.reason).slice(0, 120)); return;
       }
-      lastProviderStatus[provider] = { status: "ok", latencyMs: null, resultCount: result.value.length, lastError: null };
+      lastProviderStatus[provider] = { status: "ok", latencyMs: Date.now() - providers[index].startedAt, resultCount: result.value.length, lastError: null };
       console.log("[web] " + provider + ": " + result.value.length + " result(s)."); merged.push(...result.value);
     });
     const seen = new Set();
