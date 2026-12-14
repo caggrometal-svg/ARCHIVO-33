@@ -77,3 +77,22 @@ footer{text-align:center;color:#63818e;font-size:9px;letter-spacing:1.6px;paddin
 .app.live-mode .avatar-wrap{width:min(76vw,330px)}
 @media(max-height:650px){.app.live-mode .live-stage{min-height:calc(100svh - 85px)}.app.live-mode .avatar-wrap{width:min(52vw,230px)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+
+
+/* Estados desacoplados y protección de viewport Android */
+html,body{width:100%;max-width:100%;overflow-x:hidden}
+*,*::before,*::after{box-sizing:border-box}
+.app{width:min(100%,680px);max-width:100%;overflow-x:clip;padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+.state-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 4px}
+.state-chip{min-width:0;padding:9px 7px;border:1px solid var(--line);background:rgba(4,19,29,.92);display:flex;flex-direction:column;gap:5px}
+.state-chip span{font-size:8px;letter-spacing:1px;color:var(--muted)}
+.state-chip strong{font-size:clamp(8px,2.3vw,10px);line-height:1.25;color:var(--cyan);overflow-wrap:anywhere}
+#connectionState[data-state="local"]{color:var(--amber)}
+#generationState[data-state="busy"]{color:var(--amber)}
+#voiceState[data-state="speaking"]{color:var(--cyan)}
+.button-grid{grid-template-columns:minmax(0,1fr)}
+.controls,.console,.contingency,.readouts{min-width:0}
+input,select,button{max-width:100%;box-sizing:border-box}
+.subtitle{overflow-wrap:anywhere;word-break:normal}
+@media(max-width:360px){.state-chip{padding:7px 5px}.state-chip span{font-size:7px}.topbar{gap:6px}.brand{font-size:10px;letter-spacing:1px}.status{font-size:8px;padding:6px}}
+@media(min-width:700px){.state-strip{margin-top:12px}.state-chip{padding:11px}}
