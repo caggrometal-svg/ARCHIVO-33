@@ -1,0 +1,46 @@
+name: ARCHIVO 33 Staging Smoke Check
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["ARCHIVO 33 CI"]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  staging-smoke:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'fix/live-readiness-diagnostics-131226')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Health must return HTTP 200
+        run: |
+          set -euo pipefail
+          code=$(curl -sS --max-time 20 -o health.json -w '%{http_code}' https://archivo-33-staging.onrender.com/health)
+          echo "GET /health HTTP $code"; cat health.json; test "$code" = "200"
+      - name: Readiness diagnostic (503 may be expected until Render setup)
+        run: |
+          set -euo pipefail
+          code=$(curl -sS --max-time 25 -o ready.json -w '%{http_code}' https://archivo-33-staging.onrender.com/ready)
+          echo "GET /ready HTTP $code"
+          node -e "const x=require('./ready.json'); console.log(JSON.stringify({ready:x.ready,status:x.status,checks:x.checks,security:x.security,publicLiveEnabled:x.publicLiveEnabled,incidentPersistence:x.incidentPersistence},null,2))"
+          test "$code" = "200" -o "$code" = "503"
+      - name: Sentinel status (authenticated when secret exists)
+        env:
+          CONTROL_TOKEN: ${{ secrets.ARCHIVO33_CONTROL_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -n "${CONTROL_TOKEN:-}" ]; then
+            code=$(curl -sS --max-time 20 -H "Authorization: Bearer $CONTROL_TOKEN" -o sentinel.json -w '%{http_code}' https://archivo-33-staging.onrender.com/api/sentinel/status)
+            echo "GET /api/sentinel/status HTTP $code"; test "$code" = "200"
+            node -e "const x=require('./sentinel.json'); console.log(JSON.stringify({tiktokState:x.tiktokState,publicLiveEnabled:x.publicLiveEnabled,searchEngines:x.searchEngines},null,2))"
+          else
+            code=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' https://archivo-33-staging.onrender.com/api/sentinel/status)
+            echo "GET /api/sentinel/status anonymous HTTP $code (expected 401/403; configure ARCHIVO33_CONTROL_TOKEN for authenticated check)"
+            test "$code" = "401" -o "$code" = "403"
+          fi
+      - name: Incidents must reject anonymous access
+        run: |
+          set -euo pipefail
+          code=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' https://archivo-33-staging.onrender.com/api/sentinel/incidents)
+          echo "GET /api/sentinel/incidents anonymous HTTP $code"
+          test "$code" = "401" -o "$code" = "403"
