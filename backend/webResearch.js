@@ -1,5 +1,6 @@
 let lastProviderStatus = {};
 export function getWebResearchStatus() { return Object.fromEntries(Object.entries(lastProviderStatus).map(([k,v]) => [k,{...v}])); }
+export function resetWebResearchStatus() { lastProviderStatus = {}; }
 const WIKI_ENDPOINTS = [
   "https://es.wikipedia.org/w/api.php",
   "https://en.wikipedia.org/w/api.php"
@@ -226,21 +227,22 @@ export async function researchPublicSources(question, timeoutMs = 9000) {
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const providers = [
-      { name: "DuckDuckGo", task: searchDuckDuckGo(question, controller.signal) },
-      { name: "Mojeek", task: searchMojeek(question, controller.signal) },
+      { name: "DuckDuckGo", startedAt: Date.now(), task: searchDuckDuckGo(question, controller.signal) },
+      { name: "Mojeek", startedAt: Date.now(), task: searchMojeek(question, controller.signal) },
       ...RSS_ENDPOINTS.map(provider => ({
         name: provider.name,
+        startedAt: Date.now(),
         task: searchRss(provider, question, controller.signal)
       })),
-      { name: "Wikipedia ES", task: searchWikipedia(WIKI_ENDPOINTS[0], question, controller.signal) },
-      { name: "Wikipedia EN", task: searchWikipedia(WIKI_ENDPOINTS[1], question, controller.signal) }
+      { name: "Wikipedia ES", startedAt: Date.now(), task: searchWikipedia(WIKI_ENDPOINTS[0], question, controller.signal) },
+      { name: "Wikipedia EN", startedAt: Date.now(), task: searchWikipedia(WIKI_ENDPOINTS[1], question, controller.signal) }
     ];
     const settled = await Promise.allSettled(providers.map(provider => provider.task));
     const merged = [];
     settled.forEach((result, index) => {
       const provider = providers[index].name;
       if (result.status === "rejected") {
-        lastProviderStatus[provider] = { status: result.reason?.name === "AbortError" ? "timeout" : "error", latencyMs: null, resultCount: 0, lastError: String(result.reason?.message || "provider_error").slice(0, 100) };
+        lastProviderStatus[provider] = { status: result.reason?.name === "AbortError" ? "timeout" : "error", latencyMs: Date.now() - providers[index].startedAt, resultCount: 0, lastError: String(result.reason?.message || "provider_error").slice(0, 100) };
         console.warn("[web] " + provider + " failed: " + String(result.reason?.message || result.reason).slice(0, 120)); return;
       }
       lastProviderStatus[provider] = { status: "ok", latencyMs: null, resultCount: result.value.length, lastError: null };
