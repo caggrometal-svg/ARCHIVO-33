@@ -100,3 +100,14 @@ test("audio turn cooldown prevents immediate back-to-back speech", async () => {
   await sleep(45);
   assert.equal(io.events.filter(event => event.name === "play_response").length, 2);
 });
+
+
+test("multi-question generation payloads are rejected instead of merged", () => {
+  const queue = new QueueManager(createIO());
+  const makeItem = (username, text) => ({ type: "chat", username, text, respond: async () => "respuesta" });
+  assert.throws(
+    () => queue.buildBatchRequest([makeItem("Ana", "Pregunta A"), makeItem("Luis", "Pregunta B")]),
+    /queue_requires_exactly_one_chat_per_generation/
+  );
+  assert.equal(queue.buildBatchRequest([makeItem("Ana", "Pregunta A")]).text, "Pregunta A");
+});
