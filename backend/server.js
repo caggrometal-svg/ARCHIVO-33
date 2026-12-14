@@ -413,8 +413,10 @@ function normalizeSimulationType(type) {
   return ["gift", "chat", "follow"].includes(type) ? type : null;
 }
 
-app.post("/simulate", rateLimit({ limit: 10, windowMs: 60000 }), requireControl, (req, res) => {
+app.post("/simulate", (req, res, next) => {
   if (!simulationEnabled) return res.status(404).json({ status: "not_found" });
+  next();
+}, rateLimit({ limit: 10, windowMs: 60000 }), requireControl, (req, res) => {
   const type = normalizeSimulationType(req.body?.type);
   if (!type) return res.status(400).json({ status: "error", message: "type debe ser gift, chat o follow" });
   const text = String(req.body?.text || "Evento de prueba").slice(0, 300);
