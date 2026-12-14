@@ -192,8 +192,9 @@ function handleTikTokUnavailable(reason = "conexión no disponible", generation 
 
   const username = (process.env.TIKTOK_USERNAME || "").replace(/^@/, "").trim();
   if (username && !reconnectTimer) {
-    const delay = reconnectDelayMs;
-    reconnectDelayMs = Math.min(reconnectDelayMs * 2, 300000);
+    const offline = /requested user isn't online/i.test(String(reason));
+    const delay = offline ? 30000 : reconnectDelayMs;
+    reconnectDelayMs = offline ? 30000 : Math.min(reconnectDelayMs * 2, 300000);
     reconnectTimer = setTimeout(() => {
       reconnectTimer = null;
       tiktokConnectStarted = false;
