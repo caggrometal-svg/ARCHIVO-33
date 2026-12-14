@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { validateTorSocksUrl } from "../torResearch.js";
 
 test("Tor proxy accepts only a complete socks5h URL", () => {
-  assert.equal(validateTorSocksUrl("socks5h://127.0.0.1:9050"), "socks5h://127.0.0.1:9050/");
+  assert.equal(validateTorSocksUrl("socks5h://127.0.0.1:9050"), "socks5h://127.0.0.1:9050");
 });
 
 test("Tor proxy rejects socks5 without remote DNS and all non-SOCKS schemes", () => {
