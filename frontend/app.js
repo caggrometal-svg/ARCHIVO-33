@@ -47,6 +47,7 @@
   $("audioTest").addEventListener("click",()=>speak("Sistema de voz de Expediente C33 operativo.",false));
   if("speechSynthesis"in window){loadVoices();window.speechSynthesis.onvoiceschanged=loadVoices;}else $("voiceStatus").textContent="Este navegador no ofrece síntesis de voz.";
   if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+  window.setInterval(()=>{if(socket?.connected)socket.emit("sentinel_heartbeat",{visibility:document.visibilityState,localMode,tiktokStatus});},15000);
   function tick(){$("clock").textContent=new Intl.DateTimeFormat("es-CL",{timeZone:"America/Santiago",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date());}
   tick();window.setInterval(tick,1000);setGenerationState("listening");setVoiceState("ready");setConnectionState("connecting");updateMode();void loadLocalRecords().finally(connect);
 })();
