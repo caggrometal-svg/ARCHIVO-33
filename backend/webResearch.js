@@ -79,15 +79,15 @@ async function searchDuckDuckGoLite(query, signal) {
   });
   if (!response.ok) throw new Error("DuckDuckGo Lite HTTP " + response.status);
   const html = await response.text();
-  const anchors = html.match(/<a\\b[^>]*class=["'][^"']*\\bresult-link\\b[^"']*["'][^>]*>[\\s\\S]*?<\\/a>/gi) || [];
-  const snippets = html.match(/<td\\b[^>]*class=["'][^"']*\\bresult-snippet\\b[^"']*["'][^>]*>[\\s\\S]*?<\\/td>/gi) || [];
+  const anchors = html.match(/<a\b[^>]*class=["'][^"']*\bresult-link\b[^"']*["'][^>]*>[\s\S]*?<\/a>/gi) || [];
+  const snippets = html.match(/<td\b[^>]*class=["'][^"']*\bresult-snippet\b[^"']*["'][^>]*>[\s\S]*?<\/td>/gi) || [];
   const results = [];
   for (let index = 0; index < anchors.length && results.length < 5; index++) {
     const anchor = anchors[index];
-    const attributes = anchor.match(/^<a\\b([^>]*)>/i)?.[1] || "";
-    const hrefMatch = attributes.match(/\\bhref=["']([^"']+)["']/i);
+    const attributes = anchor.match(/^<a\b([^>]*)>/i)?.[1] || "";
+    const hrefMatch = attributes.match(/\bhref=["']([^"']+)["']/i);
     if (!hrefMatch) continue;
-    const title = cleanText(anchor.replace(/^<a\\b[^>]*>/i, "").replace(/<\\/a>$/i, ""));
+    const title = cleanText(anchor.replace(/^<a\b[^>]*>/i, "").replace(/<\/a>$/i, ""));
     if (!title) continue;
     try {
       let target = new URL(decodeHtml(hrefMatch[1]), "https://lite.duckduckgo.com/lite/");
