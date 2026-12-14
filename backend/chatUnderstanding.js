@@ -27,7 +27,7 @@ export function understandChatMessage(input = "") {
     .replace(/\s+/gu, " ")
     .trim();
 
-  normalized = normalized.replace(/(^|[\\s¿¡])([^\\s¿?¡!,.;:]+)([¿?¡!,.;:]*)/gu, (whole, lead, token, punctuation) => {
+  normalized = normalized.replace(/(^|[\s¿¡])([^\s¿?¡!,.;:]+)([¿?¡!,.;:]*)/gu, (whole, lead, token, punctuation) => {
     const key = token.toLocaleLowerCase("es");
     return lead + (TOKEN_ALIASES.get(key) || token) + punctuation;
   });
