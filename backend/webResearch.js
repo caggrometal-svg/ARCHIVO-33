@@ -80,14 +80,14 @@ async function searchDuckDuckGo(query, signal) {
   });
   if (!response.ok) throw new Error("DuckDuckGo HTTP " + response.status);
   const html = await response.text();
-  const blocks = html.match(/<div class="result[^"]*"[^>]*>[\\s\\S]*?(?=<div class="result[^"]*"|<\\/body>)/gi) || [];
+  const blocks = html.match(/<div class="result[^"]*"[^>]*>[\s\S]*?(?=<div class="result[^"]*"|<\/body>)/gi) || [];
   const results = [];
   for (const block of blocks) {
-    const anchor = block.match(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/i);
+    const anchor = block.match(/<a\b([^>]*)>([\s\S]*?)<\/a>/i);
     if (!anchor) continue;
     const attributes = anchor[1];
-    if (!/\\bclass=["'][^"']*\\bresult__a\\b[^"']*["']/i.test(attributes)) continue;
-    const hrefMatch = attributes.match(/\\bhref=["']([^"']+)["']/i);
+    if (!/\bclass=["'][^"']*\bresult__a\b[^"']*["']/i.test(attributes)) continue;
+    const hrefMatch = attributes.match(/\bhref=["']([^"']+)["']/i);
     if (!hrefMatch) continue;
     try {
       let target = new URL(decodeHtml(hrefMatch[1]), SEARCH_ENDPOINT);
@@ -98,7 +98,7 @@ async function searchDuckDuckGo(query, signal) {
       }
       if (!["http:", "https:"].includes(target.protocol)) continue;
       if (target.hostname === "duckduckgo.com" || target.hostname.endsWith(".duckduckgo.com")) continue;
-      const snippetMatch = block.match(/<(div|a|td|span)\\b[^>]*class=["'][^"']*\\bresult__snippet\\b[^"']*["'][^>]*>([\\s\\S]*?)<\\/\\1>/i);
+      const snippetMatch = block.match(/<(div|a|td|span)\b[^>]*class=["'][^"']*\bresult__snippet\b[^"']*["'][^>]*>([\s\S]*?)<\/\1>/i);
       results.push({
         title: cleanText(anchor[2]).slice(0, 180),
         extract: cleanText(snippetMatch?.[2] || "").slice(0, 500),
