@@ -250,7 +250,7 @@ export async function researchPublicSources(question, timeoutMs = 9000) {
       console.log("[web] " + provider + ": " + result.value.length + " result(s)."); merged.push(...result.value);
     });
     const seen = new Set();
-    return merged.filter(item => { try { const u = new URL(item.url); if (u.protocol !== "https:" || !u.hostname || u.hostname.endsWith(".onion")) return false; u.hash = ""; for (const k of [...u.searchParams.keys()]) if (/^(utm_|fbclid|gclid|mc_cid|mc_eid)/i.test(k)) u.searchParams.delete(k); const canonical=u.href.replace(/\\/$/,""); const title=String(item.title||"").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu," ").trim(); if(seen.has(canonical)||(title&&seen.has("title:"+title))) return false; seen.add(canonical); if(title) seen.add("title:"+title); item.url=canonical; return true; } catch { return false; } }).slice(0,12);
+    return merged.filter(item => { try { const u = new URL(item.url); if (u.protocol !== "https:" || !u.hostname || u.hostname.endsWith(".onion")) return false; u.hash = ""; for (const k of [...u.searchParams.keys()]) if (/^(utm_|fbclid|gclid|mc_cid|mc_eid)/i.test(k)) u.searchParams.delete(k); const canonical = u.href.replace(/\/$/, ""); const title = String(item.title || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim(); if (seen.has(canonical) || (title && seen.has("title:" + title))) return false; seen.add(canonical); if (title) seen.add("title:" + title); item.url = canonical; return true; } catch { return false; } }).slice(0, 12);
   } finally {
     clearTimeout(timer);
   }
