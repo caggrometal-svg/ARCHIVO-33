@@ -135,7 +135,7 @@ export class SentinelSupervisor {
         "Validar la salida con una prueba privada o una segunda cuenta oyente.");
     }
 
-    const rank = { critical: 3, warning: 2, info: 1 };
+    const rank = { healthy: 0, info: 1, warning: 2, critical: 3 };
     const severity = issues.reduce((highest, issue) =>
       rank[issue.severity] > rank[highest] ? issue.severity : highest, "healthy");
     const memory = Number(memoryUsage.rss || 0);
