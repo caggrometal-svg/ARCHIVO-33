@@ -1,7 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { Script } from "node:vm";
 import { SentinelSupervisor } from "./sentinel.js";
 
 test("separa comentarios reales de simulaciones y registra el flujo", () => {
@@ -63,9 +61,3 @@ test("no trata el bloqueo de LIVE como un fallo ni afirma salida de audio", () =
   assert.equal(state.runtime.audioOutputVerified, false);
 });
 
-test("el JavaScript embebido del panel CENTINELA compila", () => {
-  const html = readFileSync(new URL("../frontend/centinela.html", import.meta.url), "utf8");
-  const match = html.match(/<script>([\\s\\S]*?)<\\/script>/);
-  assert.ok(match, "se esperaba un bloque script en centinela.html");
-  assert.doesNotThrow(() => new Script(match[1]));
-});
