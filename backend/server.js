@@ -395,9 +395,9 @@ function queueEvent(type, data = {}, source = "unknown") {
       queue,
       io,
       rejectChat: rejectChatSpam,
-      respond: async ({ text, type: eventType, username }) => {
+      respond: async ({ text, type: eventType, username, sessionId }) => {
         try {
-          const response = await ai.answer({ text, type: eventType, username });
+          const response = await ai.answer({ text, type: eventType, username, sessionId });
           sentinel.recordResponse();
           return response;
         } catch (error) {
