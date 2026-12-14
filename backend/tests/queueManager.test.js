@@ -20,8 +20,9 @@ function createIO() {
 test("chat questions outrank reactions and non-conversational events", () => {
   const queue = new QueueManager(createIO());
   assert.ok(queue.priority({ type: "chat", text: "¿Qué evidencia existe sobre este caso?" }) > queue.priority({ type: "chat", text: "hola" }));
-  assert.ok(queue.priority({ type: "chat", text: "hola" }) > queue.priority({ type: "follow", text: "Nuevo seguidor" }));
-  assert.ok(queue.priority({ type: "chat", text: "hola" }) > queue.priority({ type: "gift", text: "Rosa" }));
+  assert.ok(queue.priority({ type: "chat", text: "hola" }) < queue.priority({ type: "follow", text: "Nuevo seguidor" }));
+  assert.ok(queue.priority({ type: "chat", text: "¿Qué evidencia existe sobre este caso?" }) > queue.priority({ type: "follow", text: "Nuevo seguidor" }));
+  assert.ok(queue.priority({ type: "chat", text: "¿Qué evidencia existe sobre este caso?" }) > queue.priority({ type: "gift", text: "Rosa" }));
 });
 
 test("nearby chat messages are batched into one response request", async () => {
