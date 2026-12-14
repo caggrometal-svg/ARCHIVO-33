@@ -8,11 +8,27 @@ const TOKEN_ALIASES = new Map([
   ["ola", "hola"], ["holaa", "hola"]
 ]);
 
+const SPELLING_FIXES = new Map([
+  ["prueva", "prueba"], ["pruevas", "pruebas"], ["pruevaa", "prueba"],
+  ["berdad", "verdad"], ["berdadero", "verdadero"], ["grasias", "gracias"],
+  ["aser", "hacer"], ["aserlo", "hacerlo"], ["aserme", "hacerme"],
+  ["ablar", "hablar"], ["ablando", "hablando"], ["imformacion", "informacion"],
+  ["inbestigar", "investigar"], ["inbestigacion", "investigacion"],
+  ["bisto", "visto"], ["bideos", "videos"], ["dijistes", "dijiste"],
+  ["esactamente", "exactamente"], ["nesesito", "necesito"], ["nesesario", "necesario"],
+  ["conbersacion", "conversacion"], ["conbersar", "conversar"], ["esplikar", "explicar"],
+  ["esplicame", "explicame"], ["ocurrioo", "ocurrio"]
+]);
+
 const PHONETIC_FIXES = [
   [/\bke\s+onda\b/giu, "que onda"],
   [/\bpor\s+qe\b/giu, "por que"],
+  [/\bporqe\b/giu, "porque"],
+  [/\bporq\b/giu, "porque"],
   [/\bno\s+cacho\b/giu, "no entiendo"],
-  [/\bmas\s+omenos\b/giu, "mas o menos"]
+  [/\bmas\s+omenos\b/giu, "mas o menos"],
+  [/\baveses\b/giu, "a veces"],
+  [/\bhabeses\b/giu, "a veces"]
 ];
 
 /**
@@ -29,7 +45,7 @@ export function understandChatMessage(input = "") {
 
   normalized = normalized.replace(/(^|[\s¿¡])([^\s¿?¡!,.;:]+)([¿?¡!,.;:]*)/gu, (whole, lead, token, punctuation) => {
     const key = token.toLocaleLowerCase("es");
-    return lead + (TOKEN_ALIASES.get(key) || token) + punctuation;
+    return lead + (TOKEN_ALIASES.get(key) || SPELLING_FIXES.get(key) || token) + punctuation;
   });
   for (const [pattern, replacement] of PHONETIC_FIXES) {
     normalized = normalized.replace(pattern, replacement);
