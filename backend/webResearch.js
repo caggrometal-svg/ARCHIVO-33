@@ -133,14 +133,26 @@ export async function researchPublicSources(question, timeoutMs = 9000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const tasks = [
-      searchDuckDuckGo(question, controller.signal),
-      ...RSS_ENDPOINTS.map(provider => searchRss(provider, question, controller.signal)),
-      searchWikipedia(WIKI_ENDPOINTS[0], question, controller.signal),
-      searchWikipedia(WIKI_ENDPOINTS[1], question, controller.signal)
+    const providers = [
+      { name: "DuckDuckGo", task: searchDuckDuckGo(question, controller.signal) },
+      ...RSS_ENDPOINTS.map(provider => ({
+        name: provider.name,
+        task: searchRss(provider, question, controller.signal)
+      })),
+      { name: "Wikipedia ES", task: searchWikipedia(WIKI_ENDPOINTS[0], question, controller.signal) },
+      { name: "Wikipedia EN", task: searchWikipedia(WIKI_ENDPOINTS[1], question, controller.signal) }
     ];
-    const settled = await Promise.allSettled(tasks);
-    const merged = settled.flatMap(item => item.status === "fulfilled" ? item.value : []);
+    const settled = await Promise.allSettled(providers.map(provider => provider.task));
+    const merged = [];
+    settled.forEach((result, index) => {
+      const provider = providers[index].name;
+      if (result.status === "rejected") {
+        console.warn("[web] " + provider + " failed: " + String(result.reason?.message || result.reason).slice(0, 120));
+        return;
+      }
+      console.log("[web] " + provider + ": " + result.value.length + " result(s).");
+      merged.push(...result.value);
+    });
     const seen = new Set();
     return merged.filter(item => {
       if (!item.url || seen.has(item.url)) return false;
