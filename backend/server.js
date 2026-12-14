@@ -251,6 +251,12 @@ function handleTikTokUnavailable(reason, error, generation = activeGeneration) {
 
 async function connectTikTok() {
   const username = normalizeTikTokUsername(process.env.TIKTOK_USERNAME);
+  if (username && !publicLiveEnabled) {
+    tiktokState = "disabled";
+    emitStatus();
+    console.info("[tiktok] Conexión LIVE bloqueada por PUBLIC_LIVE_ENABLED=false.");
+    return;
+  }
   if (username === null) {
     tiktokState = "disconnected";
     console.error("[tiktok] TIKTOK_USERNAME inválido; se requiere un identificador de 2 a 24 caracteres alfanuméricos, punto o guion bajo.");
