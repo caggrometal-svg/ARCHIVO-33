@@ -2,6 +2,7 @@ import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import net from "node:net";
+import { io as socketClient } from "socket.io-client";
 import { fileURLToPath } from "node:url";
 
 const serverFile = fileURLToPath(new URL("../server.js", import.meta.url));
@@ -44,9 +45,11 @@ before(async () => {
       ...process.env,
       PORT: String(port),
       CONTROL_TOKEN: token,
+      CONTROL_TOKEN_OPTIONAL: "false",
       FRONTEND_ORIGINS: "https://panel.example",
       TIKTOK_USERNAME: "",
       GROQ_API_KEY: "",
+      DATABASE_URL: "",
       PUBLIC_LIVE_ENABLED: "false",
       ENABLE_SIMULATION: "false"
     },
@@ -101,4 +104,43 @@ test("API rate limit returns 429 after six requests per minute", async () => {
   const limited = await post("/api/responder");
   assert.ok(responses.every(response => response.status === 200));
   assert.equal(limited.status, 429);
+});
+
+test("Centinela endpoints reject missing credentials and allow a valid operator token", async () => {
+  const deniedStatus = await fetch(baseUrl + "/api/sentinel/status");
+  const deniedHistory = await fetch(baseUrl + "/api/sentinel/incidents");
+  assert.equal(deniedStatus.status, 401);
+  assert.equal(deniedHistory.status, 401);
+
+  const headers = { Authorization: "Bearer " + token };
+  const status = await fetch(baseUrl + "/api/sentinel/status", { headers });
+  const history = await fetch(baseUrl + "/api/sentinel/incidents", { headers });
+  assert.equal(status.status, 200);
+  assert.equal(history.status, 200);
+  const statusBody = await status.json();
+  const historyBody = await history.json();
+  assert.equal(statusBody.persistent, false);
+  assert.equal(historyBody.persistent, false);
+  assert.equal(historyBody.mode, "degraded_memory_only");
+});
+
+test("Socket.IO rejects unauthenticated clients and accepts a valid operator token", async () => {
+  const denied = socketClient(baseUrl, {
+    auth: {}, transports: ["websocket"], reconnection: false,
+    extraHeaders: { Origin: "https://panel.example" }
+  });
+  const deniedError = await new Promise(resolve => denied.once("connect_error", resolve));
+  assert.equal(deniedError.message, "UNAUTHORIZED");
+  denied.close();
+
+  const accepted = socketClient(baseUrl, {
+    auth: { token }, transports: ["websocket"], reconnection: false,
+    extraHeaders: { Origin: "https://panel.example" }
+  });
+  await new Promise((resolve, reject) => {
+    accepted.once("connect", resolve);
+    accepted.once("connect_error", reject);
+  });
+  assert.equal(accepted.connected, true);
+  accepted.disconnect();
 });

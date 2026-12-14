@@ -61,3 +61,38 @@ test("no trata el bloqueo de LIVE como un fallo ni afirma salida de audio", () =
   assert.equal(state.runtime.audioOutputVerified, false);
 });
 
+
+test("recovery records attempts and blocks excess retries with a circuit breaker", async () => {
+  let now = 1000;
+  const recorded = [];
+  const repository = { persistent: true, async recordIncident(value) { recorded.push(value); return value; } };
+  const sentinel = new SentinelSupervisor({
+    clock: () => now, repository, maxRecoveryAttempts: 2,
+    recoveryWindowMs: 60000, recoveryCooldownMs: 0, circuitOpenMs: 30000
+  });
+  const first = await sentinel.beginRecovery({ component: "tiktok", incidentType: "disconnect", recoveryAction: "reconnect" });
+  assert.equal(first.allowed, true);
+  await sentinel.finishRecovery({ attemptId: first.attemptId, component: "tiktok", success: false, result: "failed" });
+  now += 1;
+  const second = await sentinel.beginRecovery({ component: "tiktok", incidentType: "disconnect", recoveryAction: "reconnect" });
+  assert.equal(second.allowed, true);
+  await sentinel.finishRecovery({ attemptId: second.attemptId, component: "tiktok", success: false, result: "failed" });
+  now += 1;
+  const third = await sentinel.beginRecovery({ component: "tiktok", incidentType: "disconnect", recoveryAction: "reconnect" });
+  assert.equal(third.allowed, false);
+  assert.equal(third.reason, "circuit_breaker_open");
+  assert.ok(sentinel.snapshot().recovery.circuitOpenUntil > now);
+  assert.ok(recorded.length >= 5);
+});
+
+test("recovery refuses concurrent attempts and clears breaker after success", async () => {
+  let now = 5000;
+  const sentinel = new SentinelSupervisor({ clock: () => now, maxRecoveryAttempts: 3, recoveryCooldownMs: 0 });
+  const first = await sentinel.beginRecovery({ component: "tiktok" });
+  const concurrent = await sentinel.beginRecovery({ component: "tiktok" });
+  assert.equal(first.allowed, true);
+  assert.equal(concurrent.reason, "recovery_already_running");
+  await sentinel.finishRecovery({ attemptId: first.attemptId, success: true });
+  const next = await sentinel.beginRecovery({ component: "tiktok" });
+  assert.equal(next.allowed, true);
+});

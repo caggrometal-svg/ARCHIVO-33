@@ -1,6 +1,16 @@
 export class SentinelSupervisor {
-  constructor({ clock = () => Date.now() } = {}) {
+  constructor({ clock = () => Date.now(), repository = null, maxRecoveryAttempts = 3, recoveryWindowMs = 10 * 60_000, recoveryCooldownMs = 15_000, circuitOpenMs = 15 * 60_000 } = {}) {
     this.clock = clock;
+    this.repository = repository;
+    this.maxRecoveryAttempts = maxRecoveryAttempts;
+    this.recoveryWindowMs = recoveryWindowMs;
+    this.recoveryCooldownMs = recoveryCooldownMs;
+    this.circuitOpenMs = circuitOpenMs;
+    this.recoveryAttempts = [];
+    this.recoveryCooldownUntil = 0;
+    this.circuitOpenUntil = 0;
+    this.recoveryInProgress = false;
+    this.recoverySequence = 0;
     this.startedAt = this.clock();
     this.counters = {
       realChatReceived: 0,
@@ -50,12 +60,51 @@ export class SentinelSupervisor {
     };
   }
 
+  async recordIncident(incident = {}) {
+    if (!this.repository?.persistent) return null;
+    try { return await this.repository.recordIncident(incident); }
+    catch (error) { this.lastError = { component: "incident_repository", code: String(error?.code || error?.name || "write_failed").slice(0, 60) }; this.lastErrorAt = this.clock(); return null; }
+  }
+
+  async beginRecovery({ component = "unknown", incidentType = "recovery_requested", cause = "unspecified", recoveryAction = "none" } = {}) {
+    const now = this.clock();
+    this.recoveryAttempts = this.recoveryAttempts.filter(at => now - at < this.recoveryWindowMs);
+    let blockedReason = null;
+    if (this.recoveryInProgress) blockedReason = "recovery_already_running";
+    else if (now < this.circuitOpenUntil) blockedReason = "circuit_breaker_open";
+    else if (now < this.recoveryCooldownUntil) blockedReason = "recovery_cooldown";
+    else if (this.recoveryAttempts.length >= this.maxRecoveryAttempts) { this.circuitOpenUntil = now + this.circuitOpenMs; blockedReason = "retry_limit_exceeded"; }
+    if (blockedReason) {
+      await this.recordIncident({ severity: "warning", component, incident_type: incidentType, cause, recovery_action: recoveryAction, recovery_result: "blocked:" + blockedReason, metadata: { attemptsInWindow: this.recoveryAttempts.length, circuitOpenUntil: this.circuitOpenUntil || null } });
+      return { allowed: false, reason: blockedReason };
+    }
+    this.recoveryAttempts.push(now);
+    this.recoveryCooldownUntil = now + this.recoveryCooldownMs;
+    this.recoveryInProgress = true;
+    const attemptId = ++this.recoverySequence;
+    await this.recordIncident({ severity: "warning", component, incident_type: incidentType, cause, recovery_action: recoveryAction, recovery_result: "started", metadata: { attemptId, attemptsInWindow: this.recoveryAttempts.length } });
+    return { allowed: true, attemptId };
+  }
+
+  async finishRecovery({ attemptId, component = "unknown", incidentType = "recovery_result", cause = "unspecified", recoveryAction = "none", success = false, result = "" } = {}) {
+    this.recoveryInProgress = false;
+    if (success) { this.recoveryAttempts = []; this.circuitOpenUntil = 0; }
+    else if (this.recoveryAttempts.length >= this.maxRecoveryAttempts) this.circuitOpenUntil = this.clock() + this.circuitOpenMs;
+    return this.recordIncident({ severity: success ? "info" : "critical", component, incident_type: incidentType, cause, recovery_action: recoveryAction, recovery_result: String(result || (success ? "success" : "failed")).slice(0, 500), resolved_at: success ? new Date(this.clock()).toISOString() : null, metadata: { attemptId, attemptsInWindow: this.recoveryAttempts.length, circuitOpenUntil: this.circuitOpenUntil || null } });
+  }
   recordError(component, code) {
     this.lastError = {
       component: String(component || "unknown").slice(0, 40),
       code: String(code || "unknown_error").replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 60)
     };
     this.lastErrorAt = this.clock();
+    void this.recordIncident({
+      severity: "warning",
+      component: this.lastError.component,
+      incident_type: "component_error",
+      cause: this.lastError.code,
+      recovery_result: "recorded"
+    });
   }
 
   snapshot({
@@ -168,6 +217,9 @@ export class SentinelSupervisor {
         audioAcknowledgementAt: this.lastAudioAcknowledgementAt ? new Date(this.lastAudioAcknowledgementAt).toISOString() : null
       },
       lastError: this.lastError,
+      persistent: Boolean(this.repository?.persistent),
+      persistence: { active: Boolean(this.repository?.persistent), lastError: this.repository?.lastError || null },
+      recovery: { attemptsInWindow: this.recoveryAttempts.length, maxAttempts: this.maxRecoveryAttempts, cooldownUntil: this.recoveryCooldownUntil || null, circuitOpenUntil: this.circuitOpenUntil || null, inProgress: this.recoveryInProgress },
       issues
     };
   }
