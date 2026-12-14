@@ -1,0 +1,38 @@
+name: Staging endpoint verification
+
+on:
+  pull_request:
+    branches:
+      - fix/live-readiness-diagnostics-131226
+    paths:
+      - backend/scripts/staging-verification.mjs
+      - .github/workflows/staging-endpoint-verification.yml
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/phase3-staging-integration-141226
+    paths:
+      - backend/scripts/staging-verification.mjs
+      - .github/workflows/staging-endpoint-verification.yml
+
+permissions:
+  contents: read
+
+jobs:
+  verify-staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify staging HTTP endpoints
+        working-directory: backend
+        env:
+          SMOKE_BASE_URL: https://archivo-33-staging.onrender.com
+          CONTROL_TOKEN: ${{ secrets.CONTROL_TOKEN }}
+          SMOKE_TIMEOUT_MS: "12000"
+        run: node scripts/staging-verification.mjs

@@ -11,6 +11,7 @@ import { normalizeTikTokUsername, enqueueTikTokEvent, safeTikTokErrorDetails, ne
 import { evaluateReadiness } from "./readiness.js";
 import { SentinelSupervisor } from "./sentinel.js";
 import { IncidentRepository } from "./incidentRepository.js";
+import { getWebResearchStatus } from "./webResearch.js";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -512,6 +513,7 @@ function getSentinelSnapshot() {
       generating: Boolean(queue.generating)
     },
     groq,
+    searchEngines: getWebResearchStatus(),
     audioClientConnected: Boolean(queue.audioClientId),
     audioReady: Boolean(queue.audioReady),
     audioOutputVerified: process.env.LIVE_AUDIO_OUTPUT_VERIFIED === "true",
@@ -519,6 +521,10 @@ function getSentinelSnapshot() {
     memoryUsage: process.memoryUsage()
   });
 }
+
+app.get("/api/search/status", rateLimit({ limit: 30, windowMs: 60000 }), requireControl, (_req, res) => {
+  return res.status(200).json({ status: "ok", providers: getWebResearchStatus() });
+});
 
 app.get("/api/sentinel/status", rateLimit({ limit: 30, windowMs: 60000 }), requireControl, (_req, res) => {
   return res.status(200).json(getSentinelSnapshot());
