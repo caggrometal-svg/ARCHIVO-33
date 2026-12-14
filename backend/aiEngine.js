@@ -1,5 +1,6 @@
 import { buscarExpedientes, compararExpedientes, obtenerExpedientes } from "./buscador_expedientes.js";
 import { understandChatMessage } from "./chatUnderstanding.js";
+import { needsWebResearch, researchPublicSources, getWebResearchStatus } from "./webResearch.js";
 
 const MAX_CHARS = 420;
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -161,16 +162,24 @@ export class AIEngine {
     if (!query) return { response: "Escribe una consulta para abrir el expediente.", provider: "local" };
     const comparison = compararExpedientes(query);
     const found = comparison.length ? comparison : buscarExpedientes(query, 3);
-    const context = found.length ? found.map(summarize).join("\n") : localAnswer(query);
+    let context = found.length ? found.map(summarize).join("\n") : localAnswer(query);
+    let webResults = [];
+    if (needsWebResearch(query)) {
+      try {
+        webResults = await researchPublicSources(query);
+        if (webResults.length) context += "\nFuentes web externas recuperadas; contrasta fechas y no extrapoles:\n" + webResults.slice(0, 8).map((x,i) => "["+(i+1)+"] "+x.title+". "+(x.extract||"Sin extracto.")+". Fuente: "+(x.source||"web")+". Fecha: "+(x.pubDate||"no informada")+". URL: "+x.url).join("\n");
+      } catch (error) { console.warn("[web] Investigación no disponible", JSON.stringify({category:error?.name||"error"})); }
+    }
     const generated = await this.askGroq(query, context, originalQuery);
-    const response = generated || sanitizeSpeech(localAnswer(query));
-    const provider = generated ? "groq" : "local";
+    const noEvidence = !found.length && !webResults.length;
+    const response = generated || (noEvidence ? "No pude verificar esa consulta: la búsqueda web no entregó fuentes válidas y no hay un expediente local coincidente. No voy a inventar una respuesta." : sanitizeSpeech(localAnswer(query)));
+    const provider = generated ? (webResults.length ? "groq+web" : "groq") : "local";
     if (!generated) {
       const reason = this.groqStatus.error || (Date.now() < this.groqBlockedUntil ? "temporarily_blocked" : "not_configured");
       console.warn("[ai] Respaldo local activado", JSON.stringify({ reason }));
     }
     this.remember({ type, username, sessionId: sessionId || username, text: originalQuery, interpretedText: query, response, provider, expedienteIds: found.map(x => x.id) });
-    return { response, provider };
+    return { response, provider, webResults, searchStatus: getWebResearchStatus() };
   }
 
   async deadAirObservation() {
