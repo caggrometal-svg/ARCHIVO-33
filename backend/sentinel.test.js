@@ -80,7 +80,7 @@ test("recovery records attempts and blocks excess retries with a circuit breaker
   now += 1;
   const third = await sentinel.beginRecovery({ component: "tiktok", incidentType: "disconnect", recoveryAction: "reconnect" });
   assert.equal(third.allowed, false);
-  assert.equal(third.reason, "retry_limit_exceeded");
+  assert.equal(third.reason, "circuit_breaker_open");
   assert.equal(sentinel.snapshot().recovery.circuitOpenUntil, now + 30000);
   assert.ok(recorded.length >= 5);
 });
