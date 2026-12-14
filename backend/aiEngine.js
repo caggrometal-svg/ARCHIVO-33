@@ -139,7 +139,8 @@ export class AIEngine {
   }
 
   async answerWithMetadata({ text = "", type = "chat", username = "Anónimo" } = {}) {
-    const understood = understandChatMessage(text);\n    const query = understood.normalized;\n    const originalQuery = understood.original;
+    const understood = understandChatMessage(text);
+    const query = understood.normalized;\n    const originalQuery = understood.original;
     if (type !== "chat") return { response: "", provider: "local" };
     if (!query) return { response: "Escribe una consulta para abrir el expediente.", provider: "local" };
     const comparison = compararExpedientes(query);
