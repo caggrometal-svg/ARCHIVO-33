@@ -143,7 +143,8 @@ app.get("/ready", (_req, res) => {
     ...result.body,
     ready,
     security: controlTokenOptional ? "token_optional_staging" : securityReady ? "configured" : "misconfigured",
-    publicLiveEnabled
+    publicLiveEnabled,
+    incidentPersistence: { configured: Boolean(process.env.DATABASE_URL), active: Boolean(incidentRepository.persistent) }
   });
 });
 
@@ -427,6 +428,7 @@ function queueEvent(type, data = {}, source = "unknown") {
     if (accepted && type === "chat") lastSubstantiveChatAt = Date.now();
     return accepted;
   } catch (error) {
+    sentinel.recordError("event_pipeline", error?.code || error?.name || "event_rejected");
     console.warn("[events] Evento descartado", JSON.stringify(safeErrorDetails(error)));
     return false;
   }
