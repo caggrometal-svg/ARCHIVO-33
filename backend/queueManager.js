@@ -5,7 +5,9 @@ export class QueueManager {
     batchWindowMs = 160,
     maxBatch = 4,
     maxReadyResponses = 2,
-    audioTimeoutMs = 18000
+    audioTimeoutMs = 18000,
+    userCooldownMs = 6500,
+    speechTurnCooldownMs = 1200
   } = {}) {
     this.io = io;
     this.maxSize = maxSize;
@@ -14,6 +16,11 @@ export class QueueManager {
     this.maxBatch = maxBatch;
     this.maxReadyResponses = maxReadyResponses;
     this.audioTimeoutMs = audioTimeoutMs;
+    this.userCooldownMs = userCooldownMs;
+    this.speechTurnCooldownMs = speechTurnCooldownMs;
+    this.userLastSeen = new Map();
+    this.nextAudioAt = 0;
+    this.audioCooldownTimer = null;
     this.items = [];
     this.readyResponses = [];
     this.generating = false;
@@ -67,11 +74,22 @@ export class QueueManager {
 
   enqueue(item) {
     if (!item || typeof item.respond !== "function") return false;
+    const now = Date.now();
+    const userKey = String(item.username || "Anónimo").trim().toLowerCase().slice(0, 64);
+    const lastSeen = this.userLastSeen.get(userKey) || 0;
+    const repeatedUser = item.type === "chat" && now - lastSeen < this.userCooldownMs;
     const entry = {
       ...item,
-      priority: this.priority(item),
-      createdAt: Date.now()
+      priority: Math.max(0, this.priority(item) - (repeatedUser ? 14 : 0)),
+      createdAt: now,
+      repeatedUser
     };
+    if (item.type === "chat") this.userLastSeen.set(userKey, now);
+    if (this.userLastSeen.size > 1000) {
+      for (const [key, timestamp] of this.userLastSeen) {
+        if (now - timestamp > this.userCooldownMs * 4) this.userLastSeen.delete(key);
+      }
+    }
 
     this.pruneExpired();
     if (this.items.length >= this.maxSize) {
@@ -202,6 +220,17 @@ export class QueueManager {
 
   dispatchAudio() {
     if (this.audioWaiter || !this.readyResponses.length) return;
+    const cooldownRemaining = this.nextAudioAt - Date.now();
+    if (cooldownRemaining > 0) {
+      if (!this.audioCooldownTimer) {
+        this.audioCooldownTimer = setTimeout(() => {
+          this.audioCooldownTimer = null;
+          this.dispatchAudio();
+        }, cooldownRemaining);
+        this.audioCooldownTimer.unref?.();
+      }
+      return;
+    }
     const clientId = this.audioClientId;
     if (!clientId || !this.audioReady) {
       this.io?.emit?.("response_waiting_for_audio", { count: this.readyResponses.length });
@@ -222,6 +251,7 @@ export class QueueManager {
       settled = true;
       clearTimeout(timeout);
       if (this.audioWaiter?.finish === finish) this.audioWaiter = null;
+      this.nextAudioAt = Date.now() + this.speechTurnCooldownMs;
       this.emitQueueSize();
       queueMicrotask(() => this.dispatchAudio());
     };
