@@ -39,7 +39,7 @@ export function enqueueTikTokEvent({ type, data, queue, io, respond, rejectChat 
   }
   return queue.enqueue({
     ...normalized,
-    respond: () => respond(normalized)
+    respond: payload => respond(payload || normalized)
   });
 }
 
