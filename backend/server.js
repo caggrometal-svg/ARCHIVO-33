@@ -204,6 +204,27 @@ function handleTikTokUnavailable(reason = "conexión no disponible", generation 
   }
 }
 
+function describeTikTokError(error) {
+  if (error instanceof Error) {
+    const code = error.code ? " code=" + String(error.code).slice(0, 60) : "";
+    return (error.name + ": " + error.message + code).slice(0, 200);
+  }
+  if (typeof error === "string") return error.slice(0, 200);
+  if (error && typeof error === "object") {
+    const keys = ["name", "message", "code", "status", "statusCode", "reason"];
+    const details = keys
+      .filter(key => error[key] !== undefined && error[key] !== null)
+      .map(key => key + "=" + String(error[key]).slice(0, 80));
+    if (details.length) return details.join(" ").slice(0, 200);
+    try {
+      const serialized = JSON.stringify(error);
+      if (serialized && serialized !== "{}") return serialized.slice(0, 200);
+    } catch {}
+    return Object.prototype.toString.call(error);
+  }
+  return String(error ?? "sin detalle").slice(0, 200);
+}
+
 async function connectTikTok() {
   const username = (process.env.TIKTOK_USERNAME || "").replace(/^@/, "").trim();
   if (!username) {
@@ -233,9 +254,12 @@ async function connectTikTok() {
     connection.on(WebcastEvent.FOLLOW, data => {
       if (generation === activeGeneration) queueEvent("follow", data);
     });
-    connection.on("disconnected", () => handleTikTokUnavailable("TikTok LIVE se desconectó", generation));
-    connection.on("error", error => {
-      handleTikTokUnavailable("Error del conector: " + (error?.message || "error desconocido"), generation);
+    connection.on("disconnected", reason => {
+      handleTikTokUnavailable("TikTok LIVE se desconectó: " + describeTikTokError(reason), generation);
+    });
+    connection.on("error", (...errors) => {
+      const details = errors.length ? errors.map(describeTikTokError).join(" | ") : "sin detalle del conector";
+      handleTikTokUnavailable("Error del conector: " + details, generation);
     });
 
     let timeoutId;
@@ -259,7 +283,7 @@ async function connectTikTok() {
       emitStatus();
     }
   } catch (error) {
-    handleTikTokUnavailable("TikTok LIVE no disponible: " + (error?.message || "error desconocido"), generation);
+    handleTikTokUnavailable("TikTok LIVE no disponible: " + describeTikTokError(error), generation);
   }
 }
 
