@@ -10,6 +10,7 @@ import { AIEngine } from "./aiEngine.js";
 import { normalizeTikTokUsername, enqueueTikTokEvent, safeTikTokErrorDetails, nextTikTokReconnectDelay } from "./tiktokRuntime.js";
 import { evaluateReadiness } from "./readiness.js";
 import { SentinelSupervisor } from "./sentinel.js";
+import { IncidentRepository } from "./incidentRepository.js";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -89,7 +90,9 @@ const io = new Server(server, {
 });
 const queue = new QueueManager(io);
 const ai = new AIEngine();
-const sentinel = new SentinelSupervisor();
+const incidentRepository = new IncidentRepository();
+await incidentRepository.initialize();
+const sentinel = new SentinelSupervisor({ repository: incidentRepository });
 
 io.use((socket, next) => {
   const origin = socket.handshake.headers.origin;
@@ -219,10 +222,19 @@ function scheduleTikTokReconnect(generation) {
   reconnectDelayMs = nextTikTokReconnectDelay(reconnectDelayMs);
   tiktokState = "reconnecting";
   emitStatus();
-  reconnectTimer = setTimeout(() => {
+  reconnectTimer = setTimeout(async () => {
     reconnectTimer = null;
+    const attempt = await sentinel.beginRecovery({ component: "tiktok", incidentType: "connection_lost", cause: "TikTok connection unavailable", recoveryAction: "reconnect_tiktok" });
+    if (!attempt.allowed) {
+      tiktokState = "recovery_blocked";
+      emitStatus();
+      console.warn("[sentinel] Recuperación TikTok bloqueada", JSON.stringify({ reason: attempt.reason }));
+      return;
+    }
     tiktokConnectStarted = false;
-    void connectTikTok();
+    await connectTikTok();
+    const success = tiktokState === "connected";
+    await sentinel.finishRecovery({ attemptId: attempt.attemptId, component: "tiktok", incidentType: "reconnect_attempt", cause: "Automatic TikTok recovery", recoveryAction: "reconnect_tiktok", success, result: success ? "connected" : "not_connected" });
   }, delay);
   reconnectTimer.unref?.();
   console.log("[tiktok] Reconexión programada", JSON.stringify({ delayMs: delay }));
@@ -245,8 +257,12 @@ function handleTikTokUnavailable(reason, error, generation = activeGeneration) {
       console.warn("[tiktok] Error cerrando conexión", JSON.stringify(safeErrorDetails(closeError)));
     });
   }
-  if (normalizeTikTokUsername(process.env.TIKTOK_USERNAME)) scheduleTikTokReconnect(generation);
-  else {
+  void sentinel.recordIncident({ severity: "warning", component: "tiktok", incident_type: "connection_lost", cause: String(reason || "connection_failed"), recovery_action: publicLiveEnabled ? "reconnect_tiktok" : null, recovery_result: publicLiveEnabled ? "scheduled" : "blocked_public_live_disabled", metadata: { publicLiveEnabled } });
+  if (publicLiveEnabled && normalizeTikTokUsername(process.env.TIKTOK_USERNAME)) scheduleTikTokReconnect(generation);
+  else if (!publicLiveEnabled) {
+    tiktokState = "disabled";
+    emitStatus();
+  } else {
     tiktokState = "simulation";
     emitStatus();
   }
@@ -506,6 +522,12 @@ app.get("/api/sentinel/status", rateLimit({ limit: 30, windowMs: 60000 }), requi
   return res.status(200).json(getSentinelSnapshot());
 });
 
+app.get("/api/sentinel/incidents", rateLimit({ limit: 20, windowMs: 60000 }), requireControl, async (req, res) => {
+  const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 50));
+  const incidents = await incidentRepository.listIncidents({ limit });
+  return res.status(200).json({ persistent: incidentRepository.persistent, mode: incidentRepository.persistent ? "postgresql" : "degraded_memory_only", incidents });
+});
+
 app.post("/api/sentinel/analyze", rateLimit({ limit: 4, windowMs: 60000 }), requireControl, async (_req, res) => {
   const snapshot = getSentinelSnapshot();
   const prompt = "Eres CENTINELA 33, supervisor técnico de ARCHIVO 33. Analiza únicamente este diagnóstico JSON. Distingue hechos medidos de inferencias. No afirmes que el audio llegó a TikTok si audioOutputVerified es false. No inventes reparaciones ni ejecutes acciones. Devuelve en español: causa probable, evidencia, prioridad y siguiente paso seguro. Diagnóstico: " + JSON.stringify(snapshot);
@@ -518,16 +540,20 @@ app.post("/api/sentinel/analyze", rateLimit({ limit: 4, windowMs: 60000 }), requ
   }
 });
 
-app.post("/api/sentinel/actions/reconnect-tiktok", rateLimit({ limit: 2, windowMs: 60000 }), requireControl, (_req, res) => {
+app.post("/api/sentinel/actions/reconnect-tiktok", rateLimit({ limit: 2, windowMs: 60000 }), requireControl, async (_req, res) => {
   if (!publicLiveEnabled) return res.status(409).json({ status: "blocked", message: "La puerta de LIVE público está cerrada; no se iniciará ninguna conexión." });
   if (tiktokState === "connected" || tiktokState === "connecting") return res.status(409).json({ status: "blocked", message: "TikTok ya está conectado o conectando. No se interrumpirá una sesión activa." });
   if (!normalizeTikTokUsername(process.env.TIKTOK_USERNAME)) return res.status(409).json({ status: "blocked", message: "No hay un usuario TikTok válido configurado." });
   if (reconnectTimer) clearTimeout(reconnectTimer);
   reconnectTimer = null;
+  const attempt = await sentinel.beginRecovery({ component: "tiktok", incidentType: "operator_reconnect", cause: "Operator requested reconnection", recoveryAction: "reconnect_tiktok" });
+  if (!attempt.allowed) return res.status(429).json({ status: "blocked", reason: attempt.reason, message: "Recuperación bloqueada por límite, enfriamiento o circuito abierto." });
   tiktokConnectStarted = false;
   tiktokDisconnectHandled = false;
-  void connectTikTok();
-  return res.status(202).json({ status: "accepted", message: "Se solicitó reconectar TikTok; el estado se actualizará en el panel." });
+  await connectTikTok();
+  const success = tiktokState === "connected";
+  await sentinel.finishRecovery({ attemptId: attempt.attemptId, component: "tiktok", incidentType: "operator_reconnect_result", cause: "Operator requested reconnection", recoveryAction: "reconnect_tiktok", success, result: success ? "connected" : "not_connected" });
+  return res.status(success ? 200 : 502).json({ status: success ? "connected" : "failed", message: success ? "TikTok reconectado." : "No se pudo confirmar la reconexión." });
 });
 
 app.use((req, res) => res.status(404).json({ status: "not_found" }));
