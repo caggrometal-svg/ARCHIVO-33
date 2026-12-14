@@ -63,7 +63,7 @@ export class SentinelSupervisor {
   async recordIncident(incident = {}) {
     if (!this.repository?.persistent) return null;
     try { return await this.repository.recordIncident(incident); }
-    catch (error) { this.recordError("incident_repository", error?.code || error?.name || "write_failed"); return null; }
+    catch (error) { this.lastError = { component: "incident_repository", code: String(error?.code || error?.name || "write_failed").slice(0, 60) }; this.lastErrorAt = this.clock(); return null; }
   }
 
   async beginRecovery({ component = "unknown", incidentType = "recovery_requested", cause = "unspecified", recoveryAction = "none" } = {}) {
@@ -98,6 +98,13 @@ export class SentinelSupervisor {
       code: String(code || "unknown_error").replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 60)
     };
     this.lastErrorAt = this.clock();
+    void this.recordIncident({
+      severity: "warning",
+      component: this.lastError.component,
+      incident_type: "component_error",
+      cause: this.lastError.code,
+      recovery_result: "recorded"
+    });
   }
 
   snapshot({
