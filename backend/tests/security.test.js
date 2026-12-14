@@ -45,6 +45,7 @@ before(async () => {
       ...process.env,
       PORT: String(port),
       CONTROL_TOKEN: token,
+      CONTROL_TOKEN_OPTIONAL: "false",
       FRONTEND_ORIGINS: "https://panel.example",
       TIKTOK_USERNAME: "",
       GROQ_API_KEY: "",
