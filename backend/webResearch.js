@@ -165,6 +165,37 @@ async function searchDuckDuckGo(query, signal) {
   return results;
 }
 
+async function searchMojeek(query, signal) {
+  const url = new URL("https://www.mojeek.com/search");
+  url.searchParams.set("q", query.slice(0, 180));
+  const response = await fetch(url, {
+    headers: { "user-agent": "Mozilla/5.0 (compatible; ARCHIVO33/1.0)", accept: "text/html,application/xhtml+xml" },
+    signal
+  });
+  if (!response.ok) throw new Error("Mojeek HTTP " + response.status);
+  const html = await response.text();
+  const blocks = html.match(/<li\\b[^>]*class=["'][^"']*\\bresult\\b[^"']*["'][^>]*>[\\s\\S]*?<\\/li>/gi)
+    || html.match(/<div\\b[^>]*class=["'][^"']*\\bresult\\b[^"']*["'][^>]*>[\\s\\S]*?(?=<div\\b[^>]*class=["'][^"']*\\bresult\\b|<\\/body>)/gi)
+    || [];
+  const results = [];
+  for (const block of blocks) {
+    const anchor = block.match(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/i);
+    if (!anchor) continue;
+    const href = anchor[1].match(/\\bhref=["']([^"']+)["']/i)?.[1];
+    if (!href) continue;
+    try {
+      const target = new URL(decodeHtml(href), "https://www.mojeek.com/");
+      if (!["http:", "https:"].includes(target.protocol) || /(^|\\.)mojeek\\.com$/i.test(target.hostname)) continue;
+      const title = cleanText(anchor[2]);
+      const extractMatch = block.match(/<(p|div|span)\\b[^>]*class=["'][^"']*(?:s|snippet|desc)[^"']*["'][^>]*>([\\s\\S]*?)<\\/\\1>/i);
+      const extract = cleanText(extractMatch?.[2] || "").slice(0, 500);
+      if (title) results.push({ title: title.slice(0, 180), extract, url: target.href, source: "Mojeek" });
+    } catch {}
+    if (results.length >= 5) break;
+  }
+  return results;
+}
+
 async function searchWikipedia(endpoint, query, signal) {
   const url = new URL(endpoint);
   url.search = new URLSearchParams({
@@ -197,6 +228,7 @@ export async function researchPublicSources(question, timeoutMs = 9000) {
   try {
     const providers = [
       { name: "DuckDuckGo", task: searchDuckDuckGo(question, controller.signal) },
+      { name: "Mojeek", task: searchMojeek(question, controller.signal) },
       ...RSS_ENDPOINTS.map(provider => ({
         name: provider.name,
         task: searchRss(provider, question, controller.signal)
