@@ -163,6 +163,11 @@ export class QueueManager {
     if (this.generating || !this.items.length) return;
     this.generating = true;
     const batch = this.takeBatch();
+    if (!batch.length) {
+      this.generating = false;
+      this.emitQueueSize();
+      return;
+    }
     const request = this.buildBatchRequest(batch);
     this.emitQueueSize();
 
@@ -202,6 +207,13 @@ export class QueueManager {
       this.io?.emit?.("response_waiting_for_audio", { count: this.readyResponses.length });
       return;
     }
+
+    const cutoff = Date.now() - this.maxAgeMs;
+    const freshResponses = this.readyResponses.filter(item => item.createdAt >= cutoff);
+    const expiredResponses = this.readyResponses.length - freshResponses.length;
+    this.readyResponses = freshResponses;
+    if (expiredResponses) this.io?.emit?.("queue_discarded", { count: expiredResponses, reason: "stale_response" });
+    if (!this.readyResponses.length) return;
 
     const response = this.readyResponses.shift();
     let settled = false;
