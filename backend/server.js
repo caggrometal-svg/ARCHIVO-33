@@ -376,6 +376,14 @@ function queueEvent(type, data = {}, source = "unknown") {
     }
     const normalized = normalizeTikTokEvent(type, data);
     if (!normalized) return false;
+    if (type === "chat") {
+      io.emit("chat_received", {
+        source,
+        username: normalized.username,
+        text: normalized.text.slice(0, 300),
+        receivedAt: new Date().toISOString()
+      });
+    }
     console.info("[events] Evento recibido", JSON.stringify({ source, type, textLength: normalized.text.length, usernamePresent: normalized.username !== "Anónimo" }));
     const accepted = enqueueTikTokEvent({
       type,
