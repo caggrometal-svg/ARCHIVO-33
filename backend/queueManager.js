@@ -155,19 +155,10 @@ export class QueueManager {
   }
 
   buildBatchRequest(batch) {
-    if (batch.length === 1) return batch[0];
-    const messages = batch.map(item => ({
-      username: String(item.username || "Anónimo").slice(0, 48),
-      text: String(item.text || "").slice(0, 500)
-    }));
-    const text = messages.map(message => "@" + message.username + ": " + message.text).join("\n").slice(0, 1400);
-    return {
-      ...batch[0],
-      text,
-      username: messages.map(message => message.username).filter((name, index, all) => all.indexOf(name) === index).join(", ").slice(0, 120),
-      batchSize: batch.length,
-      messages
-    };
+    if (!Array.isArray(batch) || batch.length !== 1) {
+      throw new Error("queue_requires_exactly_one_chat_per_generation");
+    }
+    return batch[0];
   }
 
   async process() {
