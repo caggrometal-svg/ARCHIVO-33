@@ -1,10 +1,16 @@
 name: Staging endpoint verification
 
 on:
+  pull_request:
+    branches:
+      - fix/live-readiness-diagnostics-131226
+    paths:
+      - backend/scripts/staging-verification.mjs
+      - .github/workflows/staging-endpoint-verification.yml
   workflow_dispatch:
   push:
     branches:
-      - test/staging-endpoint-verification-141226
+      - feat/phase3-staging-integration-141226
     paths:
       - backend/scripts/staging-verification.mjs
       - .github/workflows/staging-endpoint-verification.yml
