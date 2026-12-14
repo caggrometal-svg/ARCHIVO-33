@@ -67,7 +67,7 @@ try {
   const ready = await request("/ready");
   if (![200, 503].includes(ready.status)) failed = true;
 
-  for (const path of ["/api/sentinel/status", "/api/sentinel/incidents"]) {
+  for (const path of ["/api/sentinel/status", "/api/sentinel/incidents", "/api/search/status"]) {
     const anonymous = await request(path, false);
     if (anonymous.status !== 401) failed = true;
 
