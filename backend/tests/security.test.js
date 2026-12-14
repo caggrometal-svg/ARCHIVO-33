@@ -2,6 +2,7 @@ import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import net from "node:net";
+import { io as socketClient } from "socket.io-client";
 import { fileURLToPath } from "node:url";
 
 const serverFile = fileURLToPath(new URL("../server.js", import.meta.url));
@@ -47,6 +48,7 @@ before(async () => {
       FRONTEND_ORIGINS: "https://panel.example",
       TIKTOK_USERNAME: "",
       GROQ_API_KEY: "",
+      DATABASE_URL: "",
       PUBLIC_LIVE_ENABLED: "false",
       ENABLE_SIMULATION: "false"
     },
@@ -119,4 +121,25 @@ test("Centinela endpoints reject missing credentials and allow a valid operator 
   assert.equal(statusBody.persistent, false);
   assert.equal(historyBody.persistent, false);
   assert.equal(historyBody.mode, "degraded_memory_only");
+});
+
+test("Socket.IO rejects unauthenticated clients and accepts a valid operator token", async () => {
+  const denied = socketClient(baseUrl, {
+    auth: {}, transports: ["websocket"], reconnection: false,
+    extraHeaders: { Origin: "https://panel.example" }
+  });
+  const deniedError = await new Promise(resolve => denied.once("connect_error", resolve));
+  assert.equal(deniedError.message, "UNAUTHORIZED");
+  denied.close();
+
+  const accepted = socketClient(baseUrl, {
+    auth: { token }, transports: ["websocket"], reconnection: false,
+    extraHeaders: { Origin: "https://panel.example" }
+  });
+  await new Promise((resolve, reject) => {
+    accepted.once("connect", resolve);
+    accepted.once("connect_error", reject);
+  });
+  assert.equal(accepted.connected, true);
+  accepted.disconnect();
 });
