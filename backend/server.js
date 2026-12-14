@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import http from "node:http";
+import { timingSafeEqual } from "node:crypto";
 import { Server } from "socket.io";
 import { TikTokLiveConnection, WebcastEvent } from "tiktok-live-connector";
 import { QueueManager } from "./queueManager.js";
@@ -14,6 +15,17 @@ app.set("trust proxy", 1);
 const server = http.createServer(app);
 const allowedOrigins = (process.env.FRONTEND_ORIGINS || "")
   .split(",").map(value => value.trim()).filter(Boolean);
+
+const controlToken = String(process.env.CONTROL_TOKEN || "");
+function requireControl(req, res, next) {
+  const header = String(req.headers.authorization || "");
+  const supplied = header.startsWith("Bearer ") ? header.slice(7) : "";
+  const valid = Buffer.byteLength(controlToken, "utf8") >= 32
+    && Buffer.byteLength(supplied, "utf8") === Buffer.byteLength(controlToken, "utf8")
+    && timingSafeEqual(Buffer.from(supplied), Buffer.from(controlToken));
+  if (!valid) return res.status(401).json({ status: "error", code: "CONTROL_AUTH_REQUIRED" });
+  return next();
+}
 
 app.use(cors({
   origin(origin, callback) {
@@ -56,7 +68,7 @@ const torStatusRateLimit = createRateLimiter({ windowMs: 60_000, max: 12 });
 const torFetchRateLimit = createRateLimiter({ windowMs: 60_000, max: 6 });
 const torFetchConcurrency = createConcurrencyLimiter(2);
 
-app.get("/api/tor/status", torStatusRateLimit, async (_req, res) => {
+app.get("/api/tor/status", torStatusRateLimit, requireControl, async (_req, res) => {
   try {
     const status = await torStatus();
     return res.status(200).json({ status: "ok", service: "ARCHIVO 33 Tor", ...status });
@@ -69,7 +81,7 @@ app.get("/api/tor/status", torStatusRateLimit, async (_req, res) => {
   }
 });
 
-app.post("/api/tor/fetch", torFetchRateLimit, torFetchConcurrency, async (req, res) => {
+app.post("/api/tor/fetch", torFetchRateLimit, requireControl, torFetchConcurrency, async (req, res) => {
   const target = String(req.body?.url || "").trim();
   if (!target || target.length > 2048) {
     return res.status(400).json({ status: "error", message: "Se requiere una URL .onion v3 válida." });
