@@ -61,6 +61,25 @@ function requestThroughTor(url, timeoutMs = 20000) {
   });
 }
 
+function isTransientTorError(error) {
+  const code = String(error?.code || "");
+  const message = String(error?.message || error);
+  return ["ETIMEDOUT", "ECONNRESET", "ECONNREFUSED", "EHOSTUNREACH", "ENETUNREACH"].includes(code)
+    || /proxy connection timed out|TOR_REQUEST_TIMEOUT|socket hang up|timed out/i.test(message);
+}
+
+async function requestThroughTorWithRetry(url, timeoutMs = 20000) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return await requestThroughTor(url, timeoutMs);
+    } catch (error) {
+      if (attempt === 1 || !isTransientTorError(error)) throw error;
+      await new Promise(resolve => setTimeout(resolve, 1500));
+    }
+  }
+  throw new Error("TOR_REQUEST_RETRIES_EXHAUSTED");
+}
+
 function extractText(body, contentType = "") {
   if (/application\/json/i.test(contentType)) return body.slice(0, MAX_BYTES);
   return body.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
@@ -80,7 +99,7 @@ export async function torStatus() {
 export async function fetchOnionPage(value) {
   let url = validateOnionUrl(value);
   for (let redirects = 0; redirects <= 3; redirects++) {
-    const response = await requestThroughTor(url);
+    const response = await requestThroughTorWithRetry(url);
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       const location = response.headers.location;
       if (!location) throw new Error("TOR_REDIRECT_WITHOUT_LOCATION");
