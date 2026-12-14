@@ -149,33 +149,16 @@ export class QueueManager {
     if (!first) return [];
     if (first.type !== "chat") return [first];
 
-    const batch = [first];
-    for (let index = 0; index < this.items.length && batch.length < this.maxBatch;) {
-      const candidate = this.items[index];
-      if (candidate.type === "chat" && Date.now() - candidate.createdAt <= this.maxAgeMs) {
-        batch.push(candidate);
-        this.items.splice(index, 1);
-      } else {
-        index += 1;
-      }
-    }
-    return batch;
+    // Never combine unrelated viewers' questions into one LLM prompt.
+    // Each chat must retain its own question -> answer relationship.
+    return [first];
   }
 
   buildBatchRequest(batch) {
-    if (batch.length === 1) return batch[0];
-    const messages = batch.map(item => ({
-      username: String(item.username || "Anónimo").slice(0, 48),
-      text: String(item.text || "").slice(0, 500)
-    }));
-    const text = messages.map(message => "@" + message.username + ": " + message.text).join("\n").slice(0, 1400);
-    return {
-      ...batch[0],
-      text,
-      username: messages.map(message => message.username).filter((name, index, all) => all.indexOf(name) === index).join(", ").slice(0, 120),
-      batchSize: batch.length,
-      messages
-    };
+    if (!Array.isArray(batch) || batch.length !== 1) {
+      throw new Error("queue_requires_exactly_one_chat_per_generation");
+    }
+    return batch[0];
   }
 
   async process() {

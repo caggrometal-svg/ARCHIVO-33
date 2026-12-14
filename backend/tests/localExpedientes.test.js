@@ -27,7 +27,7 @@ test("dead-air intervention uses a real local expediente when Groq is unavailabl
     assert.ok(response.length > 20);
     assert.ok(response.includes("."));
     assert.equal(response.length <= 420, true);
-    assert.equal(ai.history.at(-1).type, "dead_air");
+    assert.equal(ai.getHistory("archivo33-editorial").at(-1).type, "dead_air");
   } finally {
     if (previous === undefined) delete process.env.GROQ_API_KEY;
     else process.env.GROQ_API_KEY = previous;

@@ -43,15 +43,30 @@ export class AIEngine {
   constructor({ historyLimit = 12 } = {}) {
     this.model = String(process.env.GROQ_MODEL || "").trim() || "llama-3.3-70b-versatile";
     this.historyLimit = historyLimit;
-    this.history = [];
+    this.histories = new Map();
     this.deadAirCursor = 0;
     this.groqBlockedUntil = 0;
     this.groqStatus = { configured: Boolean(readGroqKey()), verified: false, status: "unverified", lastCheckedAt: null, error: null };
   }
 
+  sessionKey(entry = {}) {
+    const value = String(entry.sessionId || entry.username || "anonimo").normalize("NFKC").trim().toLocaleLowerCase("es");
+    return value.slice(0, 96) || "anonimo";
+  }
+
   remember(entry) {
-    this.history.push({ ...entry, at: Date.now() });
-    if (this.history.length > this.historyLimit) this.history.shift();
+    const key = this.sessionKey(entry);
+    const history = this.histories.get(key) || [];
+    history.push({ ...entry, sessionId: key, at: Date.now() });
+    if (history.length > this.historyLimit) history.splice(0, history.length - this.historyLimit);
+    this.histories.delete(key);
+    this.histories.set(key, history);
+    while (this.histories.size > 2000) this.histories.delete(this.histories.keys().next().value);
+  }
+
+  getHistory(sessionId) {
+    const key = this.sessionKey({ sessionId });
+    return (this.histories.get(key) || []).map(entry => ({ ...entry }));
   }
 
   getGroqStatus() {
@@ -137,7 +152,7 @@ export class AIEngine {
     return result.ok ? result.content || null : null;
   }
 
-  async answerWithMetadata({ text = "", type = "chat", username = "Anónimo" } = {}) {
+  async answerWithMetadata({ text = "", type = "chat", username = "Anónimo", sessionId = "" } = {}) {
     const query = String(text).trim().slice(0, 1200);
     if (type !== "chat") return { response: "", provider: "local" };
     if (!query) return { response: "Escribe una consulta para abrir el expediente.", provider: "local" };
@@ -151,7 +166,7 @@ export class AIEngine {
       const reason = this.groqStatus.error || (Date.now() < this.groqBlockedUntil ? "temporarily_blocked" : "not_configured");
       console.warn("[ai] Respaldo local activado", JSON.stringify({ reason }));
     }
-    this.remember({ type, username, text: query, response, provider, expedienteIds: found.map(x => x.id) });
+    this.remember({ type, username, sessionId: sessionId || username, text: query, response, provider, expedienteIds: found.map(x => x.id) });
     return { response, provider };
   }
 
@@ -165,7 +180,7 @@ export class AIEngine {
     const generated = await this.askGroq(query, context);
     const fallback = sanitizeSpeech(item.titulo + ". " + (item.evidencia || "La ficha no aporta evidencia detallada.") + " ¿Qué dato adicional permitiría contrastar esta explicación?");
     const response = generated || fallback;
-    this.remember({ type: "dead_air", username: "ARCHIVO 33", text: item.titulo, response, provider: generated ? "groq" : "local", expedienteIds: [item.id] });
+    this.remember({ type: "dead_air", username: "ARCHIVO 33", sessionId: "archivo33-editorial", text: item.titulo, response, provider: generated ? "groq" : "local", expedienteIds: [item.id] });
     return response;
   }
 

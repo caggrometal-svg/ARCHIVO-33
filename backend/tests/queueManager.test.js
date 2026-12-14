@@ -25,17 +25,21 @@ test("chat questions outrank reactions and non-conversational events", () => {
   assert.ok(queue.priority({ type: "chat", text: "¿Qué evidencia existe sobre este caso?" }) > queue.priority({ type: "gift", text: "Rosa" }));
 });
 
-test("nearby chat messages are batched into one response request", async () => {
+test("each viewer question receives an independent response request", async () => {
   const io = createIO();
   const queue = new QueueManager(io, { batchWindowMs: 15 });
-  let request;
-  queue.enqueue({ type: "chat", text: "¿Qué pruebas hay?", username: "Ana", respond: async value => { request = value; return "Respuesta conjunta."; } });
-  queue.enqueue({ type: "chat", text: "¿Y qué dice el expediente?", username: "Luis", respond: async () => "No debe usarse el segundo callback." });
-  await sleep(60);
-  assert.equal(request.batchSize, 2);
-  assert.match(request.text, /Ana/);
-  assert.match(request.text, /Luis/);
-  assert.equal(io.events.filter(event => event.name === "incoming_event").length, 1);
+  const requests = [];
+  queue.enqueue({ type: "chat", text: "¿Qué pruebas hay?", username: "Ana", respond: async value => { requests.push(value); return "Respuesta a Ana."; } });
+  queue.enqueue({ type: "chat", text: "¿Y qué dice el expediente?", username: "Luis", respond: async value => { requests.push(value); return "Respuesta a Luis."; } });
+  await sleep(100);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].text, "¿Qué pruebas hay?");
+  assert.equal(requests[0].username, "Ana");
+  assert.equal(requests[1].text, "¿Y qué dice el expediente?");
+  assert.equal(requests[1].username, "Luis");
+  const received = io.events.filter(event => event.name === "incoming_event");
+  assert.equal(received.length, 2);
+  assert.deepEqual(received.map(event => event.payload.text), ["¿Qué pruebas hay?", "¿Y qué dice el expediente?"]);
 });
 
 test("LLM generation continues while the previous TTS response is playing", async () => {
@@ -95,4 +99,15 @@ test("audio turn cooldown prevents immediate back-to-back speech", async () => {
   assert.equal(io.events.filter(event => event.name === "play_response").length, 1);
   await sleep(45);
   assert.equal(io.events.filter(event => event.name === "play_response").length, 2);
+});
+
+
+test("multi-question generation payloads are rejected instead of merged", () => {
+  const queue = new QueueManager(createIO());
+  const makeItem = (username, text) => ({ type: "chat", username, text, respond: async () => "respuesta" });
+  assert.throws(
+    () => queue.buildBatchRequest([makeItem("Ana", "Pregunta A"), makeItem("Luis", "Pregunta B")]),
+    /queue_requires_exactly_one_chat_per_generation/
+  );
+  assert.equal(queue.buildBatchRequest([makeItem("Ana", "Pregunta A")]).text, "Pregunta A");
 });

@@ -24,7 +24,9 @@ export function normalizeTikTokEvent(type, data = {}) {
     data.username ??
     "Anónimo"
   ).slice(0, 80);
-  return { type, text, username };
+  const identity = data.user?.userId ?? data.user?.id ?? data.userId ?? data.user?.uniqueId ?? data.uniqueId ?? username;
+  const sessionId = "tiktok:" + String(identity || "anonimo").normalize("NFKC").trim().slice(0, 96).toLocaleLowerCase("es");
+  return { type, text, username, sessionId };
 }
 
 export function enqueueTikTokEvent({ type, data, queue, io, respond, rejectChat = () => null }) {
