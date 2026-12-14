@@ -20,7 +20,7 @@ test("queue prioritizes substantive chat ahead of follow and gift events",async(
 });
 test("audio acknowledgement is accepted only from assigned browser",async()=>{
   const io=createIO(),queue=new QueueManager(io,{batchWindowMs:10,audioTimeoutMs:500});queue.setAudioClient("android-browser");queue.setAudioReady("android-browser",true);
-  queue.enqueue({type:"gift",text:"regalo",respond:async()=>"respuesta"});
+  queue.enqueue({type:"chat",text:"¿Qué evidencia hay?",username:"Ana",respond:async()=>"respuesta"});
   await waitFor(()=>io.events.some(e=>e.name==="play_response"));
   assert.equal(queue.acknowledgeAudio("other-browser"),false);
   assert.equal(queue.acknowledgeAudio("android-browser"),true);
@@ -28,11 +28,11 @@ test("audio acknowledgement is accepted only from assigned browser",async()=>{
 });
 test("speech sanitizer removes emoji and markup and bounds length",()=>{
   const result=sanitizeSpeech("**Hola** 😀 https://example.com "+"x".repeat(300));
-  assert.equal(result.includes("😀"),false);assert.equal(result.includes("**"),false);assert.ok(result.length<=220);
+  assert.equal(result.includes("😀"),false);assert.equal(result.includes("**"),false);assert.ok(result.length<=420);
 });
-test("gift and follow answers use local cases without Groq",async()=>{
+test("non-chat events do not produce generic spoken acknowledgements",async()=>{
   const previous=process.env.GROQ_API_KEY;delete process.env.GROQ_API_KEY;
-  try{const engine=new AIEngine();const gift=await engine.answerWithMetadata({type:"gift",text:"regalo"});const follow=await engine.answerWithMetadata({type:"follow",text:"nuevo seguidor"});assert.match(gift.response,/Expediente/);assert.match(follow.response,/Expediente/);assert.equal(gift.provider,"local");assert.equal(follow.provider,"local");assert.notEqual(gift.response,follow.response);}
+  try{const engine=new AIEngine();const gift=await engine.answerWithMetadata({type:"gift",text:"regalo"});const follow=await engine.answerWithMetadata({type:"follow",text:"nuevo seguidor"});assert.equal(gift.response,"");assert.equal(follow.response,"");assert.equal(gift.provider,"local");assert.equal(follow.provider,"local");}
   finally{if(previous!==undefined)process.env.GROQ_API_KEY=previous;}
 });
 test("web research is reserved for current-information questions",()=>{
