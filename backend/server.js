@@ -174,7 +174,7 @@ function allowResponderRequest(ip) {
   return true;
 }
 
-app.post("/api/responder", rateLimit({ limit: 10, windowMs: 60000 }), requireControl, async (req, res) => {
+app.post("/api/responder", rateLimit({ limit: 6, windowMs: 60000 }), requireControl, async (req, res) => {
   if (!allowResponderRequest(req.ip)) return res.status(429).json({ status: "error", message: "Límite temporal de consultas alcanzado." });
   const query = String(req.body?.query ?? req.body?.text ?? "").trim();
   if (!query) return res.status(400).json({ status: "error", message: "Falta el campo query." });
