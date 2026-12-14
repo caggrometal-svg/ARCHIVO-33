@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#030a12">
+<title>CENTINELA 33 // SUPERVISOR LIVE</title>
+<style>
+:root{color-scheme:dark;--bg:#030a12;--panel:#071b29;--line:#24516a;--cyan:#55eaff;--muted:#8aa9b8;--white:#e7faff;--amber:#ffbf62;--red:#ff6472;--green:#63e6a5}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0,#103047,var(--bg) 65%);color:var(--white);font:14px ui-monospace,SFMono-Regular,Consolas,monospace}
+main{width:min(100%,760px);margin:auto;padding:calc(18px + env(safe-area-inset-top)) 14px calc(26px + env(safe-area-inset-bottom));display:grid;gap:12px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:4px 2px 14px}
+h1{font-size:18px;letter-spacing:2px;margin:0;color:var(--cyan)}h1 small{display:block;font-size:9px;color:var(--muted);font-weight:400;margin-top:5px;letter-spacing:1.5px}
+a{color:var(--cyan);font-size:10px;text-decoration:none;border:1px solid var(--line);padding:9px}
+.panel{background:linear-gradient(145deg,#0a2333ed,#04111bed);border:1px solid var(--line);padding:14px;min-width:0}
+.hero{display:flex;align-items:center;justify-content:space-between;gap:12px}.hero strong{font-size:20px;letter-spacing:1px}.state{font-size:10px;padding:8px;border:1px solid var(--amber);color:var(--amber)}.state.healthy{border-color:var(--green);color:var(--green)}.state.critical{border-color:var(--red);color:var(--red)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.metric{border:1px solid #1a3b50;padding:10px;min-width:0}.metric span{display:block;color:var(--muted);font-size:9px;letter-spacing:1px}.metric b{display:block;margin-top:8px;color:var(--cyan);font-size:13px;overflow-wrap:anywhere}
+.section{font-size:10px;letter-spacing:2px;color:var(--cyan);margin:0 0 10px}.issue{border-left:3px solid var(--amber);padding:10px;margin:8px 0;background:#0a1b27}.issue.critical{border-color:var(--red)}.issue.info{border-color:var(--cyan)}.issue b{display:block;font-size:11px;margin-bottom:6px}.issue p{margin:5px 0;color:#b6cbd5;font-size:11px;line-height:1.5}.issue small{color:var(--muted);font-size:10px}
+button{width:100%;min-height:44px;border:1px solid var(--cyan);background:#0b2b3b;color:var(--cyan);font:inherit;font-size:10px;letter-spacing:1px;padding:10px;cursor:pointer;margin-top:8px}
+button.primary{background:var(--cyan);color:#00131a;font-weight:900}button.warn{border-color:var(--amber);color:var(--amber);background:#241b0d}button:disabled{opacity:.4;cursor:not-allowed}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#c5dbe3;font-size:11px;line-height:1.5;margin:0}
+footer{text-align:center;color:var(--muted);font-size:9px;line-height:1.6;padding:8px}
+@media(min-width:600px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>CENTINELA 33<small>SUPERVISOR TÉCNICO · ARCHIVO 33 · STAGING</small></h1><a href="./index.html">VOLVER A DIRECTO33</a></header>
+<section class="panel hero"><div><div class="section">ESTADO GENERAL</div><strong id="overall">CONECTANDO...</strong></div><div id="severity" class="state">ESPERANDO</div></section>
+<section class="panel"><h2 class="section">/// SISTEMAS SUPERVISADOS</h2><div class="grid" id="metrics">
+<div class="metric"><span>BACKEND</span><b>CONSULTANDO</b></div><div class="metric"><span>TIKTOK LIVE</span><b>CONSULTANDO</b></div><div class="metric"><span>CLIENTE DE AUDIO</span><b>CONSULTANDO</b></div><div class="metric"><span>VOZ HABILITADA</span><b>CONSULTANDO</b></div><div class="metric"><span>PROVEEDOR IA</span><b>CONSULTANDO</b></div><div class="metric"><span>SALIDA A LIVE</span><b>NO VERIFICADA</b></div>
+</div></section>
+<section class="panel"><h2 class="section">/// ACTIVIDAD MEDIDA</h2><div class="grid" id="counters"><div class="metric"><span>CHAT REAL</span><b>0</b></div><div class="metric"><span>SIMULACIONES</span><b>0</b></div><div class="metric"><span>ACEPTADOS</span><b>0</b></div><div class="metric"><span>DESCARTADOS</span><b>0</b></div><div class="metric"><span>RESPUESTAS IA</span><b>0</b></div><div class="metric"><span>ACK AUDIO</span><b>0</b></div></div></section>
+<section class="panel"><h2 class="section">/// ALERTAS Y RECOMENDACIONES</h2><div id="issues"><p>Esperando diagnóstico...</p></div></section>
+<section class="panel"><h2 class="section">/// ANÁLISIS DE CENTINELA</h2><div id="analysis"><pre>El análisis generativo se ejecuta solo cuando lo solicitas. La supervisión básica funciona mediante reglas y señales medidas.</pre></div><button id="analyze" class="primary">ANALIZAR CON IA</button></section>
+<section class="panel"><h2 class="section">/// ACCIONES SEGURAS</h2><p style="font-size:10px;line-height:1.6;color:var(--muted)">CENTINELA no interrumpe una conexión TikTok activa ni abre una transmisión pública. Las acciones sensibles requieren confirmación.</p><button id="reconnect" class="warn" disabled>REINTENTAR CONEXIÓN TIKTOK</button><button id="refresh">ACTUALIZAR DIAGNÓSTICO</button></section>
+<section class="panel"><h2 class="section">/// REGISTRO TÉCNICO</h2><pre id="technical">Sin datos todavía.</pre></section>
+<footer>SUPERVISIÓN DE STAGING · NO CERTIFICA QUE EL AUDIO DEL TELÉFONO LLEGUE A TIKTOK · NO MODIFICA PRODUCCIÓN</footer>
+</main>
+<script>
+(()=>{
+"use strict";
+const API=(document.querySelector('meta[name="archivo33-backend-url"]')?.content||"https://archivo-33-staging.onrender.com").replace(/\/$/,"");
+let token=sessionStorage.getItem("archivo33-control-token")||"";
+const $=id=>document.getElementById(id);
+function getToken(){if(!token){token=window.prompt("Introduce el CONTROL_TOKEN de Render. No lo compartas.");if(token)sessionStorage.setItem("archivo33-control-token",token);}return token;}
+async function request(path,method="GET",body){const t=getToken();if(!t)throw new Error("Falta CONTROL_TOKEN");const response=await fetch(API+path,{method,headers:{"Authorization":"Bearer "+t,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined,cache:"no-store"});let data={};try{data=await response.json()}catch{}if(!response.ok)throw new Error(data.message||("HTTP "+response.status));return data;}
+function metric(label,value){return '<div class="metric"><span>'+label+'</span><b>'+String(value??"—")+'</b></div>';}
+function render(s){
+$("overall").textContent=s.severity==="healthy"?"OPERACIÓN ESTABLE":s.severity==="critical"?"ATENCIÓN CRÍTICA":"REQUIERE ATENCIÓN";
+$("severity").textContent=s.severity.toUpperCase();$("severity").className="state "+(s.severity==="healthy"?"healthy":s.severity==="critical"?"critical":"");
+const r=s.runtime||{},f=s.frontend||{},c=s.counters||{};
+$("metrics").innerHTML=[
+metric("BACKEND","ONLINE · "+r.uptimeSeconds+" s"),
+metric("TIKTOK LIVE",String(r.tiktokState||"unknown").toUpperCase()),
+metric("CLIENTE DE AUDIO",r.audioClientConnected?"CONECTADO":"DESCONECTADO"),
+metric("VOZ HABILITADA",r.audioReady?"SÍ":"NO"),
+metric("PROVEEDOR IA",String(r.aiProvider||"unknown").toUpperCase()),
+metric("SALIDA A LIVE",r.audioOutputVerified?"VERIFICADA":"NO VERIFICADA"),
+metric("LATIDO INTERFAZ",f.heartbeatAgeMs===null?"ESPERANDO":Math.round(f.heartbeatAgeMs/1000)+" s"),
+metric("COLA PENDIENTE",r.queuePending??0),
+metric("MEMORIA RSS",String(r.memoryRssMb??"—")+" MB")
+].join("");
+$("counters").innerHTML=[
+metric("CHAT REAL",c.realChatReceived||0),metric("SIMULACIONES",c.simulatedChatReceived||0),
+metric("ACEPTADOS",c.chatAccepted||0),metric("DESCARTADOS",c.chatRejected||0),
+metric("RESPUESTAS IA",c.responsesGenerated||0),metric("ACK AUDIO",c.audioAcknowledgements||0)
+].join("");
+const issues=s.issues||[];
+$("issues").innerHTML=issues.length?issues.map(i=>'<article class="issue '+i.severity+'"><b>'+i.title+'</b><p>'+i.detail+'</p><small>Siguiente paso: '+i.action+'</small></article>').join(""):'<p style="color:#63e6a5">Sin alertas detectadas por las comprobaciones actuales.</p>';
+$("technical").textContent=JSON.stringify({generatedAt:s.generatedAt,lastActivity:s.lastActivity,lastError:s.lastError,frontend:s.frontend},null,2);
+$("reconnect").disabled=!r.publicLiveEnabled||["connected","connecting"].includes(r.tiktokState);
+}
+async function refresh(){ $("refresh").disabled=true;try{const s=await request("/api/sentinel/status");render(s);}catch(e){$("overall").textContent="SIN DIAGNÓSTICO";$("severity").textContent="ERROR";$("severity").className="state critical";$("issues").textContent=e.message;}finally{$("refresh").disabled=false;}}
+$("refresh").addEventListener("click",refresh);
+$("analyze").addEventListener("click",async()=>{$("analyze").disabled=true;$("analysis").textContent="Analizando señales medidas...";try{const r=await request("/api/sentinel/analyze","POST",{});$("analysis").textContent=r.analysis||"Sin análisis";}catch(e){$("analysis").textContent=e.message;}finally{$("analyze").disabled=false;}});
+$("reconnect").addEventListener("click",async()=>{if(!window.confirm("TikTok no figura conectado. ¿Solicitar un nuevo intento? No se iniciará una transmisión si la puerta LIVE está cerrada."))return;$("reconnect").disabled=true;try{const r=await request("/api/sentinel/actions/reconnect-tiktok","POST",{});$("analysis").textContent=r.message||"Solicitud enviada";}catch(e){$("analysis").textContent=e.message;}finally{await refresh();}});
+void refresh();window.setInterval(refresh,10000);
+})();
+</script>
+</body>
+</html>
