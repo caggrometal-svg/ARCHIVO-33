@@ -44,8 +44,8 @@ El panel Vercel y sus ajustes de proyecto son externos al repositorio; confirma 
 - Activar audio solicita Wake Lock de pantalla cuando el navegador lo soporta. Android puede liberar el bloqueo si el navegador pasa a segundo plano o el sistema lo restringe.
 - Voz: prioriza español de Chile si está instalado; si no, usa otra voz española o la predeterminada del dispositivo.
 - Eventos Socket.IO: `simulate_event`, `incoming_event`, `play_response`, `audio_finished`, `queue_update`, `connection_status`, `filtered_event`, `queue_rejected`, `system_message`.
-- Cola pendiente: gift > chat > follow. Una locución ya iniciada no se interrumpe.
-- Quince expedientes locales, memoria corta en RAM, filtros anti-repetición y contingencia local.
+- Cola semántica: preguntas, solicitudes de evidencia y comentarios sustanciales del chat superan reacciones, follows y regalos. Los comentarios próximos se agrupan en lotes de hasta cuatro; los eventos vencidos se descartan. La generación LLM continúa mientras TTS reproduce la respuesta anterior, pero el audio se emite de forma secuencial.
+- Expedientes locales, memoria corta en RAM, filtros anti-repetición y contingencia local. La cola limita eventos pendientes a 30, respuestas preparadas a 2 y antigüedad a 18 segundos.
 - Consultas de actualidad activan una búsqueda pública ligera en Wikipedia ES/EN con timeout de 2,5 segundos. No es un buscador general ni garantiza cobertura noticiosa; si no hay resultados, Groq recibe esa limitación.
 - Groq recibe fecha y hora formateadas con zona America/Santiago. Las respuestas se limitan y sanitizan para voz.
 
