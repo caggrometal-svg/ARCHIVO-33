@@ -29,6 +29,7 @@ jobs:
           node --check aiEngine.js
           node --check queueManager.js
           node --check tiktokRuntime.js
+          node --check chatUnderstanding.js
           node --check readiness.js
           node --check buscador_expedientes.js
           node --check ../frontend/app.js
