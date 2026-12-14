@@ -9,6 +9,7 @@ import { QueueManager } from "./queueManager.js";
 import { AIEngine } from "./aiEngine.js";
 import { normalizeTikTokUsername, enqueueTikTokEvent, safeTikTokErrorDetails, nextTikTokReconnectDelay } from "./tiktokRuntime.js";
 import { evaluateReadiness } from "./readiness.js";
+import { SentinelSupervisor } from "./sentinel.js";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -87,6 +88,7 @@ const io = new Server(server, {
 });
 const queue = new QueueManager(io);
 const ai = new AIEngine();
+const sentinel = new SentinelSupervisor();
 
 io.use((socket, next) => {
   const origin = socket.handshake.headers.origin;
@@ -376,6 +378,7 @@ function queueEvent(type, data = {}, source = "unknown") {
     }
     const normalized = normalizeTikTokEvent(type, data);
     if (!normalized) return false;
+    sentinel.recordChat(source);
     if (type === "chat") {
       io.emit("chat_received", {
         source,
@@ -391,12 +394,18 @@ function queueEvent(type, data = {}, source = "unknown") {
       queue,
       io,
       rejectChat: rejectChatSpam,
-      respond: ({ text, type: eventType, username }) => ai.answer({
-        text,
-        type: eventType,
-        username
-      })
+      respond: async ({ text, type: eventType, username }) => {
+        try {
+          const response = await ai.answer({ text, type: eventType, username });
+          sentinel.recordResponse();
+          return response;
+        } catch (error) {
+          sentinel.recordError("ai", error?.code || error?.name || "generation_failed");
+          throw error;
+        }
+      }
     });
+    sentinel.recordQueueResult(accepted);
     console.info("[events] Resultado de cola", JSON.stringify({ source, type, accepted }));
     if (accepted && type === "chat") lastSubstantiveChatAt = Date.now();
     return accepted;
@@ -465,9 +474,59 @@ io.on("connection", socket => {
     if (!safeType) return;
     queueEvent(safeType, { text: String(text || "Evento de prueba").slice(0, 300), nickname: "Prueba Android" }, "simulation_socket");
   });
+  socket.on("sentinel_heartbeat", data => sentinel.heartbeat(data || {}));
   socket.on("audio_ready", () => queue.setAudioReady(socket.id, true));
-  socket.on("audio_finished", () => queue.acknowledgeAudio(socket.id));
+  socket.on("audio_finished", () => {
+    sentinel.recordAudioAcknowledgement();
+    queue.acknowledgeAudio(socket.id);
+  });
   socket.on("disconnect", () => queue.clearAudioClient(socket.id));
+});
+
+function getSentinelSnapshot() {
+  const groq = ai.getGroqStatus();
+  return sentinel.snapshot({
+    tiktokState,
+    publicLiveEnabled,
+    queue: {
+      pending: (queue.items?.length || 0) + (queue.readyResponses?.length || 0),
+      generating: Boolean(queue.generating)
+    },
+    groq,
+    audioClientConnected: Boolean(queue.audioClientId),
+    audioReady: Boolean(queue.audioReady),
+    audioOutputVerified: process.env.LIVE_AUDIO_OUTPUT_VERIFIED === "true",
+    uptimeSeconds: process.uptime(),
+    memoryUsage: process.memoryUsage()
+  });
+}
+
+app.get("/api/sentinel/status", rateLimit({ limit: 30, windowMs: 60000 }), requireControl, (_req, res) => {
+  return res.status(200).json(getSentinelSnapshot());
+});
+
+app.post("/api/sentinel/analyze", rateLimit({ limit: 4, windowMs: 60000 }), requireControl, async (_req, res) => {
+  const snapshot = getSentinelSnapshot();
+  const prompt = "Eres CENTINELA 33, supervisor técnico de ARCHIVO 33. Analiza únicamente este diagnóstico JSON. Distingue hechos medidos de inferencias. No afirmes que el audio llegó a TikTok si audioOutputVerified es false. No inventes reparaciones ni ejecutes acciones. Devuelve en español: causa probable, evidencia, prioridad y siguiente paso seguro. Diagnóstico: " + JSON.stringify(snapshot);
+  try {
+    const result = await ai.answerWithMetadata({ text: prompt, type: "chat", username: "CENTINELA 33" });
+    return res.status(200).json({ status: "ok", analysis: result.response, provider: result.provider, snapshot });
+  } catch (error) {
+    sentinel.recordError("sentinel_ai", error?.code || error?.name || "analysis_failed");
+    return res.status(200).json({ status: "rules_only", analysis: "El análisis generativo no está disponible. Se conserva el diagnóstico determinista y sus acciones seguras.", snapshot: getSentinelSnapshot() });
+  }
+});
+
+app.post("/api/sentinel/actions/reconnect-tiktok", rateLimit({ limit: 2, windowMs: 60000 }), requireControl, (_req, res) => {
+  if (!publicLiveEnabled) return res.status(409).json({ status: "blocked", message: "La puerta de LIVE público está cerrada; no se iniciará ninguna conexión." });
+  if (tiktokState === "connected" || tiktokState === "connecting") return res.status(409).json({ status: "blocked", message: "TikTok ya está conectado o conectando. No se interrumpirá una sesión activa." });
+  if (!normalizeTikTokUsername(process.env.TIKTOK_USERNAME)) return res.status(409).json({ status: "blocked", message: "No hay un usuario TikTok válido configurado." });
+  if (reconnectTimer) clearTimeout(reconnectTimer);
+  reconnectTimer = null;
+  tiktokConnectStarted = false;
+  tiktokDisconnectHandled = false;
+  void connectTikTok();
+  return res.status(202).json({ status: "accepted", message: "Se solicitó reconectar TikTok; el estado se actualizará en el panel." });
 });
 
 app.use((req, res) => res.status(404).json({ status: "not_found" }));
