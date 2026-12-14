@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const configuredUrl = String(window.ARCHIVO33_BACKEND_URL || document.querySelector('meta[name="archivo33-backend-url"]')?.content || "").trim();
-  const backendUrl = configuredUrl.replace(/\/$/, "") || "https://archivo-33-1.onrender.com";
+  const backendUrl = configuredUrl.replace(/\/$/, "") || "https://archivo-33-staging.onrender.com";
   const $ = id => document.getElementById(id);
   const statusEl=$("status"), connectionStateEl=$("connectionState"), generationStateEl=$("generationState"), voiceStateEl=$("voiceState");
   const logEl=$("log"), overlay=$("startOverlay"), voiceSelect=$("voiceSelect"), modeToggle=$("modeToggle");
