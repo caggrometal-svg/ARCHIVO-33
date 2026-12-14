@@ -211,7 +211,7 @@ function describeTikTokError(error) {
   }
   if (typeof error === "string") return error.slice(0, 200);
   if (error && typeof error === "object") {
-    const keys = ["name", "message", "code", "status", "statusCode", "reason"];
+    const keys = ["name", "message", "code", "status", "statusCode", "reason", "info", "exception"];
     const details = keys
       .filter(key => error[key] !== undefined && error[key] !== null)
       .map(key => key + "=" + String(error[key]).slice(0, 80));
