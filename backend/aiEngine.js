@@ -17,6 +17,27 @@ function localAnswer(query) {
   if (comparison.length > 1) return "Comparación: " + comparison.slice(0,2).map(x=>x.titulo + ": " + x.estado).join(" ");
   return summarize(found[0]);
 }
+function selectDiverseSources(sources, limit = 6) {
+  const groups = new Map();
+  for (const source of sources) {
+    const provider = String(source.source || "Other").split(" · ")[0];
+    if (!groups.has(provider)) groups.set(provider, []);
+    groups.get(provider).push(source);
+  }
+  const selected = [];
+  while (selected.length < limit) {
+    let added = false;
+    for (const group of groups.values()) {
+      if (!group.length) continue;
+      selected.push(group.shift());
+      added = true;
+      if (selected.length >= limit) break;
+    }
+    if (!added) break;
+  }
+  return selected;
+}
+
 export class AIEngine {
   constructor({historyLimit=12}={}) {
     this.model=process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
@@ -48,9 +69,10 @@ export class AIEngine {
     const webContext=sources.map((source,index)=>"FUENTE WEB "+(index+1)+" ["+source.source+"]: "+source.title+" — "+source.extract+" URL: "+source.url).join("\n");
     const context=(found.length?found.map(summarize).join("\n"):localAnswer(query))+(webContext?"\n\nINVESTIGACIÓN WEB EN TIEMPO REAL:\n"+webContext:"\nNo se obtuvieron fuentes web verificables en esta consulta.");
     const generated=await this.askGroq(query,context);
-    const webFallback=sources.length?"Hallazgo web: "+sources.slice(0,2).map(source=>source.title+". "+source.extract+" Fuente: "+source.source).join(" ") : null;
+    const selectedSources=selectDiverseSources(sources,6);
+    const webFallback=selectedSources.length?"Hallazgo web: "+selectedSources.slice(0,2).map(source=>source.title+". "+source.extract+" Fuente: "+source.source).join(" ") : null;
     const response=generated||sanitizeSpeech(webFallback||localAnswer(query));
-    const references=sources.slice(0,6).map(({title,url,source,extract})=>({title,url,source,extract}));
+    const references=selectedSources.map(({title,url,source,extract})=>({title,url,source,extract}));
     this.remember({type,username,text:query,response,sourceCount:references.length,expedienteIds:found.map(x=>x.id)});
     return {text:response,sources:references};
   }
