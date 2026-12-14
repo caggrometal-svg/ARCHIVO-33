@@ -149,17 +149,9 @@ export class QueueManager {
     if (!first) return [];
     if (first.type !== "chat") return [first];
 
-    const batch = [first];
-    for (let index = 0; index < this.items.length && batch.length < this.maxBatch;) {
-      const candidate = this.items[index];
-      if (candidate.type === "chat" && Date.now() - candidate.createdAt <= this.maxAgeMs) {
-        batch.push(candidate);
-        this.items.splice(index, 1);
-      } else {
-        index += 1;
-      }
-    }
-    return batch;
+    // Never combine unrelated viewers' questions into one LLM prompt.
+    // Each chat must retain its own question -> answer relationship.
+    return [first];
   }
 
   buildBatchRequest(batch) {
