@@ -106,6 +106,7 @@ export class QueueManager {
 
     this.items.push(entry);
     this.sortQueue();
+    if (item.type === "chat") this.io?.emit?.("analysis_started", { username: item.username || "Anónimo", text: String(item.text || "").slice(0, 300) });
     this.emitQueueSize();
     this.scheduleProcess();
     return true;
@@ -190,8 +191,10 @@ export class QueueManager {
     this.emitQueueSize();
 
     try {
+      this.io?.emit?.("generation_started", { batchSize: batch.length, username: request.username || "Anónimo" });
       const response = await batch[0].respond(request);
       const text = typeof response === "string" ? response : String(response?.text || "");
+      this.io?.emit?.("generation_complete", { batchSize: batch.length });
       if (text) {
         this.io?.emit?.("incoming_event", {
           type: request.type,
@@ -208,6 +211,7 @@ export class QueueManager {
         while (this.readyResponses.length > this.maxReadyResponses) this.readyResponses.shift();
       }
     } catch (error) {
+      this.io?.emit?.("generation_complete", { batchSize: batch.length, error: true });
       console.error("[queue] Error generando respuesta:", error?.message || error);
       this.io?.emit?.("system_message", "El evento quedó registrado, pero no se pudo generar la respuesta.");
     } finally {
