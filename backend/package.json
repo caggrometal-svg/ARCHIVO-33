@@ -1,6 +1,20 @@
 {
-  "name":"archivo33-backend","version":"1.1.0","private":true,"type":"module",
-  "scripts":{"start":"node server.js","dev":"node --watch server.js","test":"node --test"},
-  "engines":{"node":">=20"},
-  "dependencies":{"cors":"^2.8.5","dotenv":"^16.4.7","express":"^4.21.2","socket.io":"^4.8.1","tiktok-live-connector":"^2.1.0"}
+  "name": "archivo33-backend",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22 <27" },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test",
+    "check": "node --check server.js && node --check aiEngine.js && node --check queueManager.js && node --check buscador_expedientes.js && node --check ../frontend/app.js"
+  },
+  "dependencies": {
+    "cors": "2.8.5",
+    "dotenv": "16.4.7",
+    "express": "4.21.2",
+    "socket.io": "4.8.1",
+    "tiktok-live-connector": "2.5.0"
+  }
 }

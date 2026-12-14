@@ -1,31 +1,35 @@
 name: ARCHIVO 33 CI
-
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
-
+permissions:
+  contents: write
 jobs:
-  backend-tests:
+  backend:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+          persist-credentials: true
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install backend dependencies
-        working-directory: backend
-        run: npm install --no-audit --no-fund
-      - name: Run automated tests
-        working-directory: backend
-        run: npm test
-      - name: Check JavaScript syntax
+      - name: Generate and commit lockfile once
         run: |
-          node --check backend/server.js
-          node --check backend/aiEngine.js
-          node --check backend/webResearch.js
-          node --check backend/queueManager.js
-          node --check frontend/app.js
+          if [ ! -f package-lock.json ]; then
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "build: lock backend dependencies [skip ci]"
+            git push
+          fi
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run check
+      - run: npm test
