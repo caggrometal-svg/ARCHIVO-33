@@ -1,6 +1,6 @@
 import { buscarExpedientes, compararExpedientes, obtenerExpedientes } from "./buscador_expedientes.js";
 
-const MAX_CHARS = 220;
+const MAX_CHARS = 420;
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 
 function readGroqKey() {
@@ -87,7 +87,7 @@ export class AIEngine {
         method: "POST",
         signal: controller.signal,
         headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: this.model, temperature: 0.2, max_tokens: maxTokens, messages })
+        body: JSON.stringify({ model: this.model, temperature: 0.68, max_tokens: maxTokens, messages })
       });
       if (!response.ok) {
         let providerCode = null;
@@ -130,7 +130,7 @@ export class AIEngine {
   async askGroq(query, context) {
     if (Date.now() < this.groqBlockedUntil) return null;
     const result = await this.requestGroq([
-      { role: "system", content: "Eres ARCHIVO 33. Responde en español natural de Chile, tono sobrio, máximo 2 o 3 frases cortas y 320 caracteres. Distingue hechos, hipótesis y especulación. Usa solo el contexto entregado; no inventes datos, fuentes ni certezas. Sin markdown, emojis ni enlaces." },
+      { role: "system", content: "Eres ARCHIVO 33. Responde en español natural de Chile, como co-host analítico y directo. Usa 2 a 4 frases cortas, máximo 60 palabras. Distingue evidencia documentada, hipótesis y especulación. Contrasta la pregunta con el contexto local; no inventes datos, fuentes ni certezas. Sin listas, markdown, emojis ni introducciones robóticas." },
       { role: "system", content: "Contexto local:\n" + context },
       { role: "user", content: query.slice(0, 1200) }
     ]);
@@ -139,8 +139,7 @@ export class AIEngine {
 
   async answerWithMetadata({ text = "", type = "chat", username = "Anónimo" } = {}) {
     const query = String(text).trim().slice(0, 1200);
-    if (type === "follow") return { response: "Expediente 33: nuevo seguidor registrado. Bienvenido.", provider: "local" };
-    if (type === "gift") return { response: "Expediente 33: regalo recibido y registrado. Gracias por apoyar la investigación.", provider: "local" };
+    if (type !== "chat") return { response: "", provider: "local" };
     if (!query) return { response: "Escribe una consulta para abrir el expediente.", provider: "local" };
     const comparison = compararExpedientes(query);
     const found = comparison.length ? comparison : buscarExpedientes(query, 3);
