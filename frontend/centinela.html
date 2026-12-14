@@ -37,46 +37,6 @@ footer{text-align:center;color:var(--muted);font-size:9px;line-height:1.6;paddin
 <section class="panel"><h2 class="section">/// REGISTRO TÉCNICO</h2><pre id="technical">Sin datos todavía.</pre></section>
 <footer>SUPERVISIÓN DE STAGING · NO CERTIFICA QUE EL AUDIO DEL TELÉFONO LLEGUE A TIKTOK · NO MODIFICA PRODUCCIÓN</footer>
 </main>
-<script>
-(()=>{
-"use strict";
-const API=(document.querySelector('meta[name="archivo33-backend-url"]')?.content||"https://archivo-33-staging.onrender.com").replace(/\/$/,"");
-let token=sessionStorage.getItem("archivo33-control-token")||"";
-const $=id=>document.getElementById(id);
-function getToken(){if(!token){token=window.prompt("Introduce el CONTROL_TOKEN de Render. No lo compartas.");if(token)sessionStorage.setItem("archivo33-control-token",token);}return token;}
-async function request(path,method="GET",body){const t=getToken();if(!t)throw new Error("Falta CONTROL_TOKEN");const response=await fetch(API+path,{method,headers:{"Authorization":"Bearer "+t,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined,cache:"no-store"});let data={};try{data=await response.json()}catch{}if(!response.ok)throw new Error(data.message||("HTTP "+response.status));return data;}
-function metric(label,value){return '<div class="metric"><span>'+label+'</span><b>'+String(value??"—")+'</b></div>';}
-function render(s){
-$("overall").textContent=s.severity==="healthy"?"OPERACIÓN ESTABLE":s.severity==="critical"?"ATENCIÓN CRÍTICA":"REQUIERE ATENCIÓN";
-$("severity").textContent=s.severity.toUpperCase();$("severity").className="state "+(s.severity==="healthy"?"healthy":s.severity==="critical"?"critical":"");
-const r=s.runtime||{},f=s.frontend||{},c=s.counters||{};
-$("metrics").innerHTML=[
-metric("BACKEND","ONLINE · "+r.uptimeSeconds+" s"),
-metric("TIKTOK LIVE",String(r.tiktokState||"unknown").toUpperCase()),
-metric("CLIENTE DE AUDIO",r.audioClientConnected?"CONECTADO":"DESCONECTADO"),
-metric("VOZ HABILITADA",r.audioReady?"SÍ":"NO"),
-metric("PROVEEDOR IA",String(r.aiProvider||"unknown").toUpperCase()),
-metric("SALIDA A LIVE",r.audioOutputVerified?"VERIFICADA":"NO VERIFICADA"),
-metric("LATIDO INTERFAZ",f.heartbeatAgeMs===null?"ESPERANDO":Math.round(f.heartbeatAgeMs/1000)+" s"),
-metric("COLA PENDIENTE",r.queuePending??0),
-metric("MEMORIA RSS",String(r.memoryRssMb??"—")+" MB")
-].join("");
-$("counters").innerHTML=[
-metric("CHAT REAL",c.realChatReceived||0),metric("SIMULACIONES",c.simulatedChatReceived||0),
-metric("ACEPTADOS",c.chatAccepted||0),metric("DESCARTADOS",c.chatRejected||0),
-metric("RESPUESTAS IA",c.responsesGenerated||0),metric("ACK AUDIO",c.audioAcknowledgements||0)
-].join("");
-const issues=s.issues||[];
-$("issues").innerHTML=issues.length?issues.map(i=>'<article class="issue '+i.severity+'"><b>'+i.title+'</b><p>'+i.detail+'</p><small>Siguiente paso: '+i.action+'</small></article>').join(""):'<p style="color:#63e6a5">Sin alertas detectadas por las comprobaciones actuales.</p>';
-$("technical").textContent=JSON.stringify({generatedAt:s.generatedAt,lastActivity:s.lastActivity,lastError:s.lastError,frontend:s.frontend},null,2);
-$("reconnect").disabled=!r.publicLiveEnabled||["connected","connecting"].includes(r.tiktokState);
-}
-async function refresh(){ $("refresh").disabled=true;try{const s=await request("/api/sentinel/status");render(s);}catch(e){$("overall").textContent="SIN DIAGNÓSTICO";$("severity").textContent="ERROR";$("severity").className="state critical";$("issues").textContent=e.message;}finally{$("refresh").disabled=false;}}
-$("refresh").addEventListener("click",refresh);
-$("analyze").addEventListener("click",async()=>{$("analyze").disabled=true;$("analysis").textContent="Analizando señales medidas...";try{const r=await request("/api/sentinel/analyze","POST",{});$("analysis").textContent=r.analysis||"Sin análisis";}catch(e){$("analysis").textContent=e.message;}finally{$("analyze").disabled=false;}});
-$("reconnect").addEventListener("click",async()=>{if(!window.confirm("TikTok no figura conectado. ¿Solicitar un nuevo intento? No se iniciará una transmisión si la puerta LIVE está cerrada."))return;$("reconnect").disabled=true;try{const r=await request("/api/sentinel/actions/reconnect-tiktok","POST",{});$("analysis").textContent=r.message||"Solicitud enviada";}catch(e){$("analysis").textContent=e.message;}finally{await refresh();}});
-void refresh();window.setInterval(refresh,10000);
-})();
-</script>
+<script src="./centinela.js"></script>
 </body>
 </html>
