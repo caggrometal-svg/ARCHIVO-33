@@ -1,0 +1,25 @@
+name: Frontend security checks
+on:
+  pull_request:
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend-tests.yml"
+  push:
+    branches:
+      - staging/directo33-integration-141226
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend-tests.yml"
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check frontend JavaScript syntax
+        run: |
+          node --check frontend/app.js
+          node --check frontend/centinela.js
+          node --check frontend/sw.js

@@ -26,6 +26,13 @@ footer{text-align:center;color:var(--muted);font-size:9px;line-height:1.6;paddin
 <body>
 <main>
 <header><h1>CENTINELA 33<small>SUPERVISOR TÉCNICO · ARCHIVO 33 · STAGING</small></h1><a href="./index.html">VOLVER A DIRECTO33</a></header>
+<section class="panel" id="operatorPanel">
+<h2 class="section">/// AUTENTICACIÓN DE OPERADOR</h2>
+<p style="font-size:10px;line-height:1.6;color:var(--muted)">La clave se mantiene en sessionStorage de esta pestaña. No se incluye en el código ni se transmite a terceros.</p>
+<input id="operatorToken" type="password" autocomplete="current-password" placeholder="Clave de operador" style="width:100%;min-height:44px;padding:10px;background:#04111b;border:1px solid var(--line);color:var(--white);font:inherit">
+<button id="operatorLogin" class="primary">AUTENTICAR OPERADOR</button>
+<div id="operatorAuthState" aria-live="polite" style="font-size:10px;color:var(--muted);margin-top:8px">Sesión no autenticada</div>
+</section>
 <section class="panel hero"><div><div class="section">ESTADO GENERAL</div><strong id="overall">CONECTANDO...</strong></div><div id="severity" class="state">ESPERANDO</div></section>
 <section class="panel"><h2 class="section">/// SISTEMAS SUPERVISADOS</h2><div class="grid" id="metrics">
 <div class="metric"><span>BACKEND</span><b>CONSULTANDO</b></div><div class="metric"><span>TIKTOK LIVE</span><b>CONSULTANDO</b></div><div class="metric"><span>CLIENTE DE AUDIO</span><b>CONSULTANDO</b></div><div class="metric"><span>VOZ HABILITADA</span><b>CONSULTANDO</b></div><div class="metric"><span>PROVEEDOR IA</span><b>CONSULTANDO</b></div><div class="metric"><span>SALIDA A LIVE</span><b>NO VERIFICADA</b></div>
