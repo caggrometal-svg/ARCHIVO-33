@@ -1,30 +1,209 @@
+let lastProviderStatus = {};
+export function getWebResearchStatus() { return Object.fromEntries(Object.entries(lastProviderStatus).map(([k,v]) => [k,{...v}])); }
 const WIKI_ENDPOINTS = [
   "https://es.wikipedia.org/w/api.php",
   "https://en.wikipedia.org/w/api.php"
 ];
-
-const CURRENT_INTENT = /\b(hoy|actual|actualidad|últim[oa]s?|noticia|noticias|ahora|reciente|fecha|cuándo|cuanto|cuánt[oa]s?|cifra|precio|cotización|presidente|elección|resultado|verifica|confirm[ao]|202[5-9]|20[3-9][0-9])\b/i;
+const SEARCH_ENDPOINT = "https://html.duckduckgo.com/html/";
+const RSS_ENDPOINTS = [
+  { name: "Bing", url: "https://www.bing.com/search", params: query => ({ q: query, format: "rss" }) },
+  { name: "Google News", url: "https://news.google.com/rss/search", params: query => ({ q: query, hl: "es-419", gl: "CL", ceid: "CL:es-419" }) }
+];
+const CONVERSATIONAL = /^(hola|buenas|buenos días|buenas tardes|buenas noches|gracias|ok|vale|sí|no|jaja+|jeje+|cómo estás|qué tal)(?:[,.!?\\s].*)?$/i;
 
 export function needsWebResearch(question = "") {
-  return CURRENT_INTENT.test(String(question));
+  const query = String(question).trim();
+  return query.length >= 5 && !CONVERSATIONAL.test(query);
+}
+
+function decodeHtml(value = "") {
+  return String(value)
+    .replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(0x10ffff, Number(n) || 32)))
+    .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(Math.min(0x10ffff, parseInt(n, 16) || 32)));
+}
+
+function cleanText(value = "") {
+  return decodeHtml(String(value).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).trim();
+}
+
+function xmlValue(item, tag) {
+  const match = item.match(new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + tag + ">", "i"));
+  if (!match) return "";
+  return match[1].replace(/^<!\[CDATA\[|\]\]>$/g, "").trim();
+}
+
+async function searchRss(provider, query, signal) {
+  const url = new URL(provider.url);
+  for (const [key, value] of Object.entries(provider.params(query.slice(0, 180)))) {
+    url.searchParams.set(key, value);
+  }
+  const response = await fetch(url, {
+    headers: { "user-agent": "Mozilla/5.0 (compatible; ARCHIVO33/1.0)", accept: "application/rss+xml, application/xml, text/xml" },
+    signal
+  });
+  if (!response.ok) throw new Error(provider.name + " HTTP " + response.status);
+  const xml = await response.text();
+  const items = xml.match(/<item(?:\s[^>]*)?>[\s\S]*?<\/item>/gi) || [];
+  return items.slice(0, 5).flatMap(item => {
+    const title = cleanText(xmlValue(item, "title"));
+    const link = decodeHtml(xmlValue(item, "link"));
+    const description = cleanText(xmlValue(item, "description")).slice(0, 500);
+    const publisher = cleanText(xmlValue(item, "source"));
+    try {
+      const target = new URL(link);
+      if (!title || !["http:", "https:"].includes(target.protocol)) return [];
+      return [{
+        title: title.slice(0, 180),
+        extract: description,
+        url: target.href,
+        source: publisher ? provider.name + " · " + publisher.slice(0, 70) : provider.name
+      }];
+    } catch {
+      return [];
+    }
+  });
+}
+
+async function searchDuckDuckGoLite(query, signal) {
+  const response = await fetch("https://lite.duckduckgo.com/lite/", {
+    method: "POST",
+    headers: {
+      "user-agent": "Mozilla/5.0 (compatible; ARCHIVO33/1.0; +https://archivo-33.vercel.app)",
+      "accept": "text/html,application/xhtml+xml",
+      "content-type": "application/x-www-form-urlencoded",
+      "referer": "https://lite.duckduckgo.com/"
+    },
+    body: new URLSearchParams({ q: query.slice(0, 180) }).toString(),
+    signal
+  });
+  if (!response.ok) throw new Error("DuckDuckGo Lite HTTP " + response.status);
+  const html = await response.text();
+  const anchors = html.match(/<a\b[^>]*class=["'][^"']*\bresult-link\b[^"']*["'][^>]*>[\s\S]*?<\/a>/gi) || [];
+  const snippets = html.match(/<td\b[^>]*class=["'][^"']*\bresult-snippet\b[^"']*["'][^>]*>[\s\S]*?<\/td>/gi) || [];
+  const results = [];
+  for (let index = 0; index < anchors.length && results.length < 5; index++) {
+    const anchor = anchors[index];
+    const attributes = anchor.match(/^<a\b([^>]*)>/i)?.[1] || "";
+    const hrefMatch = attributes.match(/\bhref=["']([^"']+)["']/i);
+    if (!hrefMatch) continue;
+    const title = cleanText(anchor.replace(/^<a\b[^>]*>/i, "").replace(/<\/a>$/i, ""));
+    if (!title) continue;
+    try {
+      let target = new URL(decodeHtml(hrefMatch[1]), "https://lite.duckduckgo.com/lite/");
+      if ((target.hostname === "duckduckgo.com" || target.hostname.endsWith(".duckduckgo.com")) && target.pathname === "/l/") {
+        const destination = target.searchParams.get("uddg");
+        if (!destination) continue;
+        target = new URL(destination);
+      }
+      if (!["http:", "https:"].includes(target.protocol)) continue;
+      if (target.hostname === "duckduckgo.com" || target.hostname.endsWith(".duckduckgo.com")) continue;
+      results.push({
+        title: title.slice(0, 180),
+        extract: cleanText(snippets[index] || "").slice(0, 500),
+        url: target.href,
+        source: "DuckDuckGo"
+      });
+    } catch {}
+  }
+  return results;
+}
+
+async function searchDuckDuckGo(query, signal) {
+  const url = new URL(SEARCH_ENDPOINT);
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "user-agent": "Mozilla/5.0 (compatible; ARCHIVO33/1.0; +https://archivo-33.vercel.app)",
+      "accept": "text/html,application/xhtml+xml",
+      "content-type": "application/x-www-form-urlencoded",
+      "referer": "https://html.duckduckgo.com/"
+    },
+    body: new URLSearchParams({ q: query.slice(0, 180) }).toString(),
+    signal
+  });
+  if (!response.ok) {
+    if (response.status === 403 || response.status === 202) {
+      const liteResults = await searchDuckDuckGoLite(query, signal);
+      if (liteResults.length) return liteResults;
+      throw new Error("DuckDuckGo HTML HTTP " + response.status + "; Lite returned 0 results");
+    }
+    throw new Error("DuckDuckGo HTTP " + response.status);
+  }
+  const html = await response.text();
+  const blocks = html.match(/<div class="result[^"]*"[^>]*>[\s\S]*?(?=<div class="result[^"]*"|<\/body>)/gi) || [];
+  const results = [];
+  for (const block of blocks) {
+    const anchor = block.match(/<a\b([^>]*)>([\s\S]*?)<\/a>/i);
+    if (!anchor) continue;
+    const attributes = anchor[1];
+    if (!/\bclass=["'][^"']*\bresult__a\b[^"']*["']/i.test(attributes)) continue;
+    const hrefMatch = attributes.match(/\bhref=["']([^"']+)["']/i);
+    if (!hrefMatch) continue;
+    try {
+      let target = new URL(decodeHtml(hrefMatch[1]), SEARCH_ENDPOINT);
+      if ((target.hostname === "duckduckgo.com" || target.hostname.endsWith(".duckduckgo.com")) && target.pathname === "/l/") {
+        const destination = target.searchParams.get("uddg");
+        if (!destination) continue;
+        target = new URL(destination);
+      }
+      if (!["http:", "https:"].includes(target.protocol)) continue;
+      if (target.hostname === "duckduckgo.com" || target.hostname.endsWith(".duckduckgo.com")) continue;
+      const snippetMatch = block.match(/<(div|a|td|span)\b[^>]*class=["'][^"']*\bresult__snippet\b[^"']*["'][^>]*>([\s\S]*?)<\/\1>/i);
+      results.push({
+        title: cleanText(anchor[2]).slice(0, 180),
+        extract: cleanText(snippetMatch?.[2] || "").slice(0, 500),
+        url: target.href,
+        source: "DuckDuckGo"
+      });
+    } catch {}
+    if (results.length >= 5) break;
+  }
+  if (!results.length && /captcha|anomaly|unusual traffic/i.test(html)) {
+    throw new Error("DuckDuckGo anti-bot challenge");
+  }
+  return results;
+}
+
+async function searchMojeek(query, signal) {
+  const url = new URL("https://www.mojeek.com/search");
+  url.searchParams.set("q", query.slice(0, 180));
+  const response = await fetch(url, {
+    headers: { "user-agent": "Mozilla/5.0 (compatible; ARCHIVO33/1.0)", accept: "text/html,application/xhtml+xml" },
+    signal
+  });
+  if (!response.ok) throw new Error("Mojeek HTTP " + response.status);
+  const html = await response.text();
+  const anchors = html.match(/<a\b[^>]*href=["'][^"']+["'][^>]*>[\s\S]*?<\/a>/gi) || [];
+  const results = [];
+  for (const anchor of anchors) {
+    const attributes = anchor.match(/^<a\b([^>]*)>/i)?.[1] || "";
+    const href = attributes.match(/\bhref=["']([^"']+)["']/i)?.[1];
+    const classes = attributes.match(/\bclass=["']([^"']+)["']/i)?.[1] || "";
+    if (!href || !/(result|title|ob)/i.test(classes)) continue;
+    try {
+      const target = new URL(decodeHtml(href), "https://www.mojeek.com/");
+      if (!["http:", "https:"].includes(target.protocol) || /(^|\.)mojeek\.com$/i.test(target.hostname)) continue;
+      const title = cleanText(anchor.replace(/^<a\b[^>]*>/i, "").replace(/<\/a>$/i, ""));
+      if (!title) continue;
+      results.push({ title: title.slice(0, 180), extract: "", url: target.href, source: "Mojeek" });
+    } catch {}
+    if (results.length >= 5) break;
+  }
+  return results;
 }
 
 async function searchWikipedia(endpoint, query, signal) {
   const url = new URL(endpoint);
   url.search = new URLSearchParams({
-    action: "query",
-    generator: "search",
-    gsrsearch: query.slice(0, 180),
-    gsrlimit: "3",
-    prop: "extracts",
-    exintro: "1",
-    explaintext: "1",
-    exsentences: "2",
-    format: "json",
-    origin: "*"
+    action: "query", generator: "search", gsrsearch: query.slice(0, 180),
+    gsrlimit: "3", prop: "extracts", exintro: "1", explaintext: "1",
+    exsentences: "2", format: "json", origin: "*"
   }).toString();
   const response = await fetch(url, {
-    headers: { "user-agent": "ARCHIVO33/1.0 (public research helper)" },
+    headers: { "user-agent": "ARCHIVO33/1.1 (public research helper)" },
     signal
   });
   if (!response.ok) throw new Error("Wikipedia HTTP " + response.status);
@@ -32,23 +211,43 @@ async function searchWikipedia(endpoint, query, signal) {
   return Object.values(payload?.query?.pages || {})
     .filter(page => page?.title && page?.extract)
     .slice(0, 3)
-    .map(page => ({ title: page.title, extract: String(page.extract).slice(0, 420), url: "https://" + (endpoint.includes("es.wikipedia.org") ? "es" : "en") + ".wikipedia.org/wiki/" + encodeURIComponent(page.title.replace(/ /g, "_")) }));
+    .map(page => ({
+      title: page.title,
+      extract: String(page.extract).slice(0, 420),
+      url: "https://" + (endpoint.includes("es.wikipedia.org") ? "es" : "en") +
+        ".wikipedia.org/wiki/" + encodeURIComponent(page.title.replace(/ /g, "_")),
+      source: "Wikipedia"
+    }));
 }
 
-export async function researchPublicSources(question, timeoutMs = 2500) {
+export async function researchPublicSources(question, timeoutMs = 9000) {
   if (!needsWebResearch(question)) return [];
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    for (const endpoint of WIKI_ENDPOINTS) {
-      try {
-        const results = await searchWikipedia(endpoint, question, controller.signal);
-        if (results.length) return results;
-      } catch (error) {
-        if (controller.signal.aborted) break;
+    const providers = [
+      { name: "DuckDuckGo", task: searchDuckDuckGo(question, controller.signal) },
+      { name: "Mojeek", task: searchMojeek(question, controller.signal) },
+      ...RSS_ENDPOINTS.map(provider => ({
+        name: provider.name,
+        task: searchRss(provider, question, controller.signal)
+      })),
+      { name: "Wikipedia ES", task: searchWikipedia(WIKI_ENDPOINTS[0], question, controller.signal) },
+      { name: "Wikipedia EN", task: searchWikipedia(WIKI_ENDPOINTS[1], question, controller.signal) }
+    ];
+    const settled = await Promise.allSettled(providers.map(provider => provider.task));
+    const merged = [];
+    settled.forEach((result, index) => {
+      const provider = providers[index].name;
+      if (result.status === "rejected") {
+        lastProviderStatus[provider] = { status: result.reason?.name === "AbortError" ? "timeout" : "error", latencyMs: null, resultCount: 0, lastError: String(result.reason?.message || "provider_error").slice(0, 100) };
+        console.warn("[web] " + provider + " failed: " + String(result.reason?.message || result.reason).slice(0, 120)); return;
       }
-    }
-    return [];
+      lastProviderStatus[provider] = { status: "ok", latencyMs: null, resultCount: result.value.length, lastError: null };
+      console.log("[web] " + provider + ": " + result.value.length + " result(s)."); merged.push(...result.value);
+    });
+    const seen = new Set();
+    return merged.filter(item => { try { const u = new URL(item.url); if (u.protocol !== "https:" || !u.hostname || u.hostname.endsWith(".onion")) return false; u.hash = ""; for (const k of [...u.searchParams.keys()]) if (/^(utm_|fbclid|gclid|mc_cid|mc_eid)/i.test(k)) u.searchParams.delete(k); const canonical=u.href.replace(/\\/$/,""); const title=String(item.title||"").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu," ").trim(); if(seen.has(canonical)||(title&&seen.has("title:"+title))) return false; seen.add(canonical); if(title) seen.add("title:"+title); item.url=canonical; return true; } catch { return false; } }).slice(0,12);
   } finally {
     clearTimeout(timer);
   }
