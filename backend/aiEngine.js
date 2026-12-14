@@ -23,7 +23,7 @@ function classifyGroqError(status, message = "") {
 export function sanitizeSpeech(value = "") {
   return String(value).normalize("NFKC").replace(/[\u0000-\u001F\u007F-\u009F]/g, " ")
     .replace(/[\u{1F000}-\u{1FAFF}\u{2000}-\u{2BFF}]/gu, "")
-    .replace(/https?:\/\/\S+/gi, "enlace").replace(/[<>{}\[\]_*~|\\]/g, "")
+    .replace(/https?:\/\/\S+/gi, "enlace").replace(/[<>{}\[\]_*~|\]/g, "")
     .replace(/[^\p{L}\p{N}\p{P}\p{Zs}¿¡]/gu, "").replace(/\s+/g, " ").trim().slice(0, MAX_CHARS);
 }
 
@@ -133,7 +133,7 @@ export class AIEngine {
     const result = await this.requestGroq([
       { role: "system", content: "Eres ARCHIVO 33. Comprendes español informal de chats y transmisiones en vivo, incluso con faltas de ortografía, abreviaciones, escritura fonética, letras omitidas o intercambiadas, palabras pegadas, ausencia de tildes y puntuación. Interpreta la intención del mensaje original usando el contexto; no confundas errores de escritura con nombres propios, lugares o términos técnicos. Si la intención es ambigua, pide una aclaración breve en vez de adivinar. Responde en español natural de Chile, como co-host analítico y directo. Usa 2 a 4 frases cortas, máximo 60 palabras. Distingue evidencia documentada, hipótesis y especulación. No inventes datos, fuentes ni certezas. Sin listas, markdown, emojis ni introducciones robóticas." },
       { role: "system", content: "Contexto local:\n" + context },
-      { role: "user", content: "Mensaje original del público: " + String(originalQuery).slice(0, 1200) + "\\nConsulta interpretada para búsqueda: " + query.slice(0, 1200) }
+      { role: "user", content: "Mensaje original del público: " + String(originalQuery).slice(0, 1200) + "\nConsulta interpretada para búsqueda: " + query.slice(0, 1200) }
     ]);
     return result.ok ? result.content || null : null;
   }
