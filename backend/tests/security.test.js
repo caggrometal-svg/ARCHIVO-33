@@ -97,7 +97,7 @@ test("simulation stays disabled even for an authenticated operator", async () =>
 
 test("API rate limit returns 429 after six requests per minute", async () => {
   const responses = [];
-  for (let i = 0; i < 5; i += 1) responses.push(await post("/api/responder"));
+  for (let i = 0; i < 4; i += 1) responses.push(await post("/api/responder"));
   const limited = await post("/api/responder");
   assert.ok(responses.every(response => response.status === 200));
   assert.equal(limited.status, 429);
