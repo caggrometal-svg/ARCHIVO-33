@@ -59,9 +59,15 @@ const research = await fetchJson(base + "/api/responder", {
   body: JSON.stringify({ query: "NASA Artemis program" })
 });
 const liveSources = Array.isArray(research.body.sources) ? research.body.sources : [];
+const sourceProviders = [...new Set(liveSources.map(source => String(source.source || "").split(" · ")[0]))];
 if (!research.response.ok || research.body.status !== "ok" || liveSources.length === 0 ||
-    !liveSources.every(source => /^https?:\/\//i.test(source.url || ""))) {
-  throw new Error("RENDER_LIVE_RESEARCH_FAILED: " + JSON.stringify(research.body).slice(0, 700));
+    !liveSources.every(source => /^https?:\/\//i.test(source.url || "")) ||
+    !sourceProviders.includes("Bing") || !sourceProviders.includes("Google News")) {
+  throw new Error("RENDER_LIVE_RESEARCH_FAILED: " + JSON.stringify({
+    status: research.response.status,
+    body: research.body,
+    sourceProviders
+  }).slice(0, 900));
 }
 
 const socketUrl = base + "/socket.io/?EIO=4&transport=polling";
