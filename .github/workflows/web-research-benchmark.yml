@@ -1,0 +1,34 @@
+name: Public search provider benchmark
+on:
+  workflow_dispatch:
+    inputs:
+      query:
+        description: "Search query (5-300 characters)"
+        required: false
+        default: "actualidad científica y noticias recientes Chile"
+  push:
+    branches:
+      - test/phase3-provider-benchmark-141226
+    paths:
+      - backend/webResearch.js
+      - backend/scripts/benchmark-web-research.mjs
+      - .github/workflows/web-research-benchmark.yml
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install backend dependencies
+        run: npm install --no-audit --no-fund
+        working-directory: backend
+      - name: Benchmark public search providers
+        run: node scripts/benchmark-web-research.mjs
+        working-directory: backend
+        env:
+          WEB_BENCH_QUERY: ${{ inputs.query || 'actualidad científica y noticias recientes Chile' }}
