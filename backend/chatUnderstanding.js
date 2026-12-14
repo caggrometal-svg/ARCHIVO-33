@@ -1,11 +1,11 @@
 const TOKEN_ALIASES = new Map([
   ["q", "que"], ["qe", "que"], ["k", "que"], ["ke", "que"],
-  ["xq", "por que"], ["pq", "porque"], ["dnd", "donde"], ["qndo", "cuando"],
+  ["xq", "por que"], ["dnd", "donde"], ["qndo", "cuando"],
   ["kien", "quien"], ["kienes", "quienes"], ["cmo", "como"], ["cm", "como"],
   ["bn", "bien"], ["xfa", "por favor"], ["xfa!", "por favor"],
   ["tmb", "tambien"], ["tb", "tambien"], ["pa", "para"], ["toy", "estoy"],
   ["tas", "estas"], ["ta", "esta"], ["stoi", "estoy"], ["aver", "a ver"],
-  ["haber", "a ver"], ["ola", "hola"], ["holaa", "hola"]
+  ["ola", "hola"], ["holaa", "hola"]
 ]);
 
 const PHONETIC_FIXES = [
