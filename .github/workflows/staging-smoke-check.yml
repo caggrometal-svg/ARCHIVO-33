@@ -1,6 +1,8 @@
 name: ARCHIVO 33 Staging Smoke Check
 on:
   workflow_dispatch:
+  push:
+    branches: ["fix/live-readiness-diagnostics-131226"]
   workflow_run:
     workflows: ["ARCHIVO 33 CI"]
     types: [completed]
@@ -8,7 +10,7 @@ permissions:
   contents: read
 jobs:
   staging-smoke:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'fix/live-readiness-diagnostics-131226')
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'fix/live-readiness-diagnostics-131226')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
