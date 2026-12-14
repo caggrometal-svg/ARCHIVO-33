@@ -10,21 +10,21 @@ function createIO() {
 }
 async function waitFor(predicate,timeoutMs=1500){const started=Date.now();while(!predicate()){if(Date.now()-started>timeoutMs)throw new Error("Timed out waiting for event");await new Promise(resolve=>setTimeout(resolve,5));}}
 
-test("queue emits pending events in gift, chat, follow priority",async()=>{
+test("queue prioritizes substantive chat ahead of follow and gift events",async()=>{
   const io=createIO(),queue=new QueueManager(io),respond=type=>async()=>type;
   queue.enqueue({type:"follow",text:"",respond:respond("follow")});
-  queue.enqueue({type:"chat",text:"pregunta",respond:respond("chat")});
+  queue.enqueue({type:"chat",text:"¿Qué evidencia existe en el expediente?",respond:respond("chat")});
   queue.enqueue({type:"gift",text:"regalo",respond:respond("gift")});
   await waitFor(()=>io.events.filter(e=>e.name==="incoming_event").length===3);
-  assert.deepEqual(io.events.filter(e=>e.name==="incoming_event").map(e=>e.payload.type),["gift","chat","follow"]);
+  assert.deepEqual(io.events.filter(e=>e.name==="incoming_event").map(e=>e.payload.type),["chat","follow","gift"]);
 });
 test("audio acknowledgement is accepted only from assigned browser",async()=>{
-  const io=createIO(),queue=new QueueManager(io,{audioTimeoutMs:500});queue.setAudioClient("android-browser");
+  const io=createIO(),queue=new QueueManager(io,{batchWindowMs:10,audioTimeoutMs:500});queue.setAudioClient("android-browser");queue.setAudioReady("android-browser",true);
   queue.enqueue({type:"gift",text:"regalo",respond:async()=>"respuesta"});
   await waitFor(()=>io.events.some(e=>e.name==="play_response"));
   assert.equal(queue.acknowledgeAudio("other-browser"),false);
   assert.equal(queue.acknowledgeAudio("android-browser"),true);
-  await waitFor(()=>queue.busy===false);
+  await waitFor(()=>!queue.audioWaiter && queue.readyResponses.length===0);
 });
 test("speech sanitizer removes emoji and markup and bounds length",()=>{
   const result=sanitizeSpeech("**Hola** 😀 https://example.com "+"x".repeat(300));
