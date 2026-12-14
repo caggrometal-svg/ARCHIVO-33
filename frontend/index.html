@@ -16,6 +16,11 @@
       </button>
       <div id="status" class="status connecting" role="status" aria-live="polite">CONECTANDO</div>
     </header>
+    <section class="state-strip" aria-label="Estados del sistema">
+      <div class="state-chip"><span>CONEXIÓN</span><strong id="connectionState">CONECTANDO</strong></div>
+      <div class="state-chip"><span>GENERACIÓN</span><strong id="generationState">ESCUCHANDO</strong></div>
+      <div class="state-chip"><span>VOZ</span><strong id="voiceState">LISTA</strong></div>
+    </section>
     <section class="live-stage" aria-live="polite">
       <div class="live-meta"><span id="liveEvent">SISTEMA EN ESPERA</span><span id="clock">--:--:--</span></div>
       <div class="avatar-wrap" id="avatarWrap">
@@ -49,13 +54,12 @@
       <section class="controls">
         <div class="section-title">/// PRUEBA DE RESPUESTA</div>
         <div class="button-grid">
-          <button type="button" data-type="gift">SIMULAR GIFT</button>
           <button type="button" data-type="chat">SIMULAR CHAT</button>
-          <button type="button" data-type="follow">SIMULAR FOLLOW</button>
         </div>
-        <label class="test-label" for="testText">MENSAJE DE PRUEBA</label>
+        <label class="test-label" for="testText">MENSAJE DE PRUEBA / CONSULTA LOCAL</label>
         <input id="testText" maxlength="180" value="¿Qué sabemos realmente de los UAP?">
         <button id="sendTest" class="primary" type="button">ENVIAR PREGUNTA</button>
+        <button id="localSearch" class="secondary" type="button">BUSCAR EN EXPEDIENTES LOCALES</button>
         <label class="test-label" for="voiceSelect">VOZ EN ESPAÑOL</label>
         <select id="voiceSelect" aria-label="Seleccionar voz en español"><option value="auto">Seleccionando voz...</option></select>
         <p id="voiceStatus" class="voice-status" aria-live="polite">Buscando voces instaladas en Android...</p>
