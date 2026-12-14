@@ -9,3 +9,11 @@ for (const path of ["../frontend/app.js", "../frontend/centinela.js"]) {
     assert.doesNotThrow(() => new Script(source));
   });
 }
+
+test("Directo33 presenta el estado de CENTINELA durante el LIVE", () => {
+  const app = readFileSync(new URL("../frontend/app.js", import.meta.url), "utf8");
+  const html = readFileSync(new URL("../frontend/index.html", import.meta.url), "utf8");
+  assert.match(app, /api\\/sentinel\\/status/);
+  assert.match(app, /sentinelMini/);
+  assert.match(html, /id="sentinelMini"/);
+});
