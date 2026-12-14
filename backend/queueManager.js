@@ -27,12 +27,12 @@ export class QueueManager {
     if (item?.type !== "chat") return item?.type === "follow" ? 1 : 0;
     const text = String(item.text || "").normalize("NFKC").toLowerCase();
     const words = text.match(/[\p{L}\p{N}]{3,}/gu) || [];
-    let score = 20 + Math.min(words.length, 12);
+    let score = Math.min(words.length, 12) * 2;
     if (/[?¿]/u.test(text)) score += 10;
     if (/\b(por qu[eé]|c[oó]mo|cu[aá]ndo|d[oó]nde|qui[eé]n|qu[eé]|cu[aá]l|expl[ií]ca|demuestra|evidencia|fuente|teor[ií]a|hip[oó]tesis|prueba|documento|relaci[oó]n|comparar|opini[oó]n)\b/iu.test(text)) score += 12;
     if (words.length >= 5) score += 5;
     if (words.length <= 2) score -= 8;
-    return score;
+    return Math.max(0, score);
   }
 
   setAudioClient(socketId) {
