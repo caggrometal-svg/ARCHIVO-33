@@ -52,6 +52,32 @@
       while(logEl.children.length>20)logEl.lastElementChild.remove();
     }
   }
+  function renderSources(sources){
+    const panel=$("researchResults"),status=$("searchStatus");
+    if(!panel||!status)return;
+    panel.replaceChildren();
+    const valid=(Array.isArray(sources)?sources:[]).filter(source=>{
+      try{return ["http:","https:"].includes(new URL(source.url).protocol);}catch{return false;}
+    }).slice(0,6);
+    if(!valid.length){
+      status.textContent="SIN FUENTES WEB PARA ESTA RESPUESTA";
+      const empty=document.createElement("p");empty.className="muted";
+      empty.textContent="No se recibieron referencias web en este evento.";
+      panel.appendChild(empty);return;
+    }
+    const providers=[...new Set(valid.map(source=>String(source.source||"Web").split(" · ")[0]))];
+    status.textContent=valid.length+" FUENTES · "+providers.join(" / ").toUpperCase();
+    for(const source of valid){
+      const card=document.createElement("article");card.className="research-source";
+      const provider=document.createElement("span");provider.className="research-provider";
+      provider.textContent=String(source.source||"WEB").toUpperCase();
+      const link=document.createElement("a");link.href=new URL(source.url).href;
+      link.target="_blank";link.rel="noopener noreferrer";
+      link.textContent=source.title||"Abrir fuente";
+      const extract=document.createElement("p");extract.textContent=source.extract||"Sin extracto disponible.";
+      card.append(provider,link,extract);panel.appendChild(card);
+    }
+  }
   function updateMode(){
     $("app").classList.toggle("live-mode",liveMode);
     $("liveState").textContent=liveMode?"MODO LIVE":"MODO CONTROL";
@@ -127,13 +153,13 @@
     socket.io.on("reconnect_attempt",()=>setBackendStatus("connecting"));
     socket.on("connection_status",data=>{tiktokStatus=data?.status||"simulation";if(socket.connected)setBackendStatus("connected");});
     socket.on("queue_update",data=>queueEl.textContent=data?.length??0);
-    socket.on("incoming_event",data=>{eventKind=data.type||"chat";setLiveStatus(eventKind.toUpperCase());$("captionLabel").textContent=(data.username||"USUARIO").toUpperCase();log(eventKind.toUpperCase()+" · "+(data.username||"Anónimo")+" · "+(data.text||""));logSources(data.sources);});
+    socket.on("incoming_event",data=>{eventKind=data.type||"chat";setLiveStatus(eventKind.toUpperCase());$("captionLabel").textContent=(data.username||"USUARIO").toUpperCase();log(eventKind.toUpperCase()+" · "+(data.username||"Anónimo")+" · "+(data.text||""));logSources(data.sources);renderSources(data.sources);});
     socket.on("filtered_event",data=>log("CHAT FILTRADO: "+(data.reason||"spam")));
     socket.on("queue_rejected",data=>log("EVENTO RECHAZADO: cola llena ("+data.type+")."));
     socket.on("play_response",data=>{
       if(localMode){socket.emit("audio_finished");return;}
       $("subtitle").textContent=data.text||"";$("captionLabel").textContent="EXPEDIENTE C33";
-      log("ARCHIVO C33: "+data.text,"response");speak(data.text,true,data.type);
+      log("ARCHIVO C33: "+data.text,"response");renderSources(data.sources);speak(data.text,true,data.type);
     });
     socket.on("system_message",message=>log(message));
   }
