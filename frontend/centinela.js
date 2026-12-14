@@ -1,10 +1,10 @@
 (()=>{
 "use strict";
 const API=(document.querySelector('meta[name="archivo33-backend-url"]')?.content||"https://archivo-33-staging.onrender.com").replace(/\/$/,"");
-let token=sessionStorage.getItem("archivo33-control-token")||"";
+
 const $=id=>document.getElementById(id);
-function getToken(){if(!token){token=window.prompt("Introduce el CONTROL_TOKEN de Render. No lo compartas.");if(token)sessionStorage.setItem("archivo33-control-token",token);}return token;}
-async function request(path,method="GET",body){const t=getToken();if(!t)throw new Error("Falta CONTROL_TOKEN");const response=await fetch(API+path,{method,headers:{"Authorization":"Bearer "+t,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined,cache:"no-store"});let data={};try{data=await response.json()}catch{}if(!response.ok)throw new Error(data.message||("HTTP "+response.status));return data;}
+
+async function request(path,method="GET",body){const response=await fetch(API+path,{method,headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined,cache:"no-store"});let data={};try{data=await response.json()}catch{}if(!response.ok)throw new Error(data.message||("HTTP "+response.status));return data;}
 function metric(label,value){return '<div class="metric"><span>'+label+'</span><b>'+String(value??"—")+'</b></div>';}
 function render(s){
 $("overall").textContent=s.severity==="healthy"?"OPERACIÓN ESTABLE":s.severity==="critical"?"ATENCIÓN CRÍTICA":"REQUIERE ATENCIÓN";
