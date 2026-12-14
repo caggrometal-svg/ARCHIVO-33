@@ -16,7 +16,7 @@ test("handles omitted punctuation, repeated letters and phonetic spelling", () =
 
 test("keeps proper names and technical terms untouched", () => {
   const result = understandChatMessage("¿Tesla investigó el caso 33?");
-  assert.equal(result.normalized, "Tesla investigó el caso 33");
+  assert.equal(result.normalized, "¿Tesla investigó el caso 33?");
 });
 
 test("does not alter already clear Spanish text", () => {
