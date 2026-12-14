@@ -23,7 +23,7 @@ function classifyGroqError(status, message = "") {
 export function sanitizeSpeech(value = "") {
   return String(value).normalize("NFKC").replace(/[\u0000-\u001F\u007F-\u009F]/g, " ")
     .replace(/[\u{1F000}-\u{1FAFF}\u{2000}-\u{2BFF}]/gu, "")
-    .replace(/https?:\/\/\S+/gi, "enlace").replace(/[<>{}\[\]_*~|\]/g, "")
+    .replace(/https?:\/\/\S+/gi, "enlace").replace(/[<>{}\[\]_*~|\\]/g, "")
     .replace(/[^\p{L}\p{N}\p{P}\p{Zs}¿¡]/gu, "").replace(/\s+/g, " ").trim().slice(0, MAX_CHARS);
 }
 
