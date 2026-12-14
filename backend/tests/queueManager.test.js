@@ -40,7 +40,7 @@ test("nearby chat messages are batched into one response request", async () => {
 
 test("LLM generation continues while the previous TTS response is playing", async () => {
   const io = createIO();
-  const queue = new QueueManager(io, { batchWindowMs: 10, audioTimeoutMs: 1000 });
+  const queue = new QueueManager(io, { batchWindowMs: 10, audioTimeoutMs: 1000, speechTurnCooldownMs: 0 });
   queue.setAudioClient("audio-1");
   queue.setAudioReady("audio-1", true);
 
@@ -65,4 +65,34 @@ test("expired chat is discarded instead of being spoken late", async () => {
   await sleep(60);
   assert.equal(io.events.filter(event => event.name === "incoming_event").length, 0);
   assert.ok(io.events.some(event => event.name === "queue_discarded"));
+});
+
+test("repeat messages from the same viewer are demoted during the cooldown", () => {
+  const io = createIO();
+  const queue = new QueueManager(io, { batchWindowMs: 500, userCooldownMs: 10000 });
+  queue.enqueue({ type: "chat", text: "¿Qué evidencia existe sobre este expediente?", username: "Ana", respond: async () => "Primera." });
+  queue.enqueue({ type: "chat", text: "¿Qué evidencia existe sobre este expediente?", username: "Ana", respond: async () => "Segunda." });
+  const first = queue.items.find(item => !item.repeatedUser);
+  const repeated = queue.items.find(item => item.repeatedUser);
+  assert.ok(first);
+  assert.ok(repeated);
+  assert.ok(repeated.priority < first.priority);
+});
+
+test("audio turn cooldown prevents immediate back-to-back speech", async () => {
+  const io = createIO();
+  const queue = new QueueManager(io, { batchWindowMs: 5, audioTimeoutMs: 1000, speechTurnCooldownMs: 40 });
+  queue.setAudioClient("audio-2");
+  queue.setAudioReady("audio-2", true);
+  queue.enqueue({ type: "chat", text: "Primera pregunta sustancial", username: "Ana", respond: async () => "Primera respuesta." });
+  await sleep(25);
+  assert.equal(io.events.filter(event => event.name === "play_response").length, 1);
+  queue.enqueue({ type: "chat", text: "Segunda pregunta sustancial", username: "Luis", respond: async () => "Segunda respuesta." });
+  await sleep(25);
+  assert.equal(io.events.filter(event => event.name === "play_response").length, 1);
+  queue.acknowledgeAudio("audio-2");
+  await sleep(10);
+  assert.equal(io.events.filter(event => event.name === "play_response").length, 1);
+  await sleep(45);
+  assert.equal(io.events.filter(event => event.name === "play_response").length, 2);
 });
