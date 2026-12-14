@@ -2,7 +2,7 @@ name: ARCHIVO 33 CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "fix/live-readiness-diagnostics-131226"]
   pull_request:
     branches: [main]
 
@@ -27,6 +27,7 @@ jobs:
           node --check backend/server.js
           node --check backend/aiEngine.js
           node --check backend/webResearch.js
+          node --check backend/aiEngine.js
           node --check backend/queueManager.js
           node --check backend/tiktokRuntime.js
           node --check backend/readiness.js
