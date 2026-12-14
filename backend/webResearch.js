@@ -174,22 +174,19 @@ async function searchMojeek(query, signal) {
   });
   if (!response.ok) throw new Error("Mojeek HTTP " + response.status);
   const html = await response.text();
-  const blocks = html.match(/<li\b[^>]*class=["'][^"']*\bresult\b[^"']*["'][^>]*>[\s\S]*?<\/li>/gi)
-    || html.match(/<div\b[^>]*class=["'][^"']*\bresult\b[^"']*["'][^>]*>[\s\S]*?(?=<div\b[^>]*class=["'][^"']*\bresult\b|<\/body>)/gi)
-    || [];
+  const anchors = html.match(/<a\b[^>]*href=["'][^"']+["'][^>]*>[\s\S]*?<\/a>/gi) || [];
   const results = [];
-  for (const block of blocks) {
-    const anchor = block.match(/<a\b([^>]*)>([\s\S]*?)<\/a>/i);
-    if (!anchor) continue;
-    const href = anchor[1].match(/\bhref=["']([^"']+)["']/i)?.[1];
-    if (!href) continue;
+  for (const anchor of anchors) {
+    const attributes = anchor.match(/^<a\b([^>]*)>/i)?.[1] || "";
+    const href = attributes.match(/\bhref=["']([^"']+)["']/i)?.[1];
+    const classes = attributes.match(/\bclass=["']([^"']+)["']/i)?.[1] || "";
+    if (!href || !/(result|title|ob)/i.test(classes)) continue;
     try {
       const target = new URL(decodeHtml(href), "https://www.mojeek.com/");
       if (!["http:", "https:"].includes(target.protocol) || /(^|\.)mojeek\.com$/i.test(target.hostname)) continue;
-      const title = cleanText(anchor[2]);
-      const extractMatch = block.match(/<(p|div|span)\b[^>]*class=["'][^"']*(?:s|snippet|desc)[^"']*["'][^>]*>([\s\S]*?)<\/\1>/i);
-      const extract = cleanText(extractMatch?.[2] || "").slice(0, 500);
-      if (title) results.push({ title: title.slice(0, 180), extract, url: target.href, source: "Mojeek" });
+      const title = cleanText(anchor.replace(/^<a\b[^>]*>/i, "").replace(/<\/a>$/i, ""));
+      if (!title) continue;
+      results.push({ title: title.slice(0, 180), extract: "", url: target.href, source: "Mojeek" });
     } catch {}
     if (results.length >= 5) break;
   }
