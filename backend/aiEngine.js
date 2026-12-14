@@ -1,4 +1,5 @@
 import { buscarExpedientes, compararExpedientes, obtenerExpedientes } from "./buscador_expedientes.js";
+import { understandChatMessage } from "./chatUnderstanding.js";
 
 const MAX_CHARS = 420;
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -127,31 +128,31 @@ export class AIEngine {
     return { ...this.getGroqStatus(), verified: result.ok };
   }
 
-  async askGroq(query, context) {
+  async askGroq(query, context, originalQuery = query) {
     if (Date.now() < this.groqBlockedUntil) return null;
     const result = await this.requestGroq([
-      { role: "system", content: "Eres ARCHIVO 33. Responde en español natural de Chile, como co-host analítico y directo. Usa 2 a 4 frases cortas, máximo 60 palabras. Distingue evidencia documentada, hipótesis y especulación. Contrasta la pregunta con el contexto local; no inventes datos, fuentes ni certezas. Sin listas, markdown, emojis ni introducciones robóticas." },
+      { role: "system", content: "Eres ARCHIVO 33. Comprendes español informal de chats y transmisiones en vivo, incluso con faltas de ortografía, abreviaciones, escritura fonética, letras omitidas o intercambiadas, palabras pegadas, ausencia de tildes y puntuación. Interpreta la intención del mensaje original usando el contexto; no confundas errores de escritura con nombres propios, lugares o términos técnicos. Si la intención es ambigua, pide una aclaración breve en vez de adivinar. Responde en español natural de Chile, como co-host analítico y directo. Usa 2 a 4 frases cortas, máximo 60 palabras. Distingue evidencia documentada, hipótesis y especulación. No inventes datos, fuentes ni certezas. Sin listas, markdown, emojis ni introducciones robóticas." },
       { role: "system", content: "Contexto local:\n" + context },
-      { role: "user", content: query.slice(0, 1200) }
+      { role: "user", content: "Mensaje original del público: " + String(originalQuery).slice(0, 1200) + "\\nConsulta interpretada para búsqueda: " + query.slice(0, 1200) }
     ]);
     return result.ok ? result.content || null : null;
   }
 
   async answerWithMetadata({ text = "", type = "chat", username = "Anónimo" } = {}) {
-    const query = String(text).trim().slice(0, 1200);
+    const understood = understandChatMessage(text);\n    const query = understood.normalized;\n    const originalQuery = understood.original;
     if (type !== "chat") return { response: "", provider: "local" };
     if (!query) return { response: "Escribe una consulta para abrir el expediente.", provider: "local" };
     const comparison = compararExpedientes(query);
     const found = comparison.length ? comparison : buscarExpedientes(query, 3);
     const context = found.length ? found.map(summarize).join("\n") : localAnswer(query);
-    const generated = await this.askGroq(query, context);
+    const generated = await this.askGroq(query, context, originalQuery);
     const response = generated || sanitizeSpeech(localAnswer(query));
     const provider = generated ? "groq" : "local";
     if (!generated) {
       const reason = this.groqStatus.error || (Date.now() < this.groqBlockedUntil ? "temporarily_blocked" : "not_configured");
       console.warn("[ai] Respaldo local activado", JSON.stringify({ reason }));
     }
-    this.remember({ type, username, text: query, response, provider, expedienteIds: found.map(x => x.id) });
+    this.remember({ type, username, text: originalQuery, interpretedText: query, response, provider, expedienteIds: found.map(x => x.id) });
     return { response, provider };
   }
 
