@@ -102,6 +102,8 @@ const userWindows = new Map();
 const MESSAGE_TTL_MS = 90_000;
 const USER_WINDOW_MS = 12_000;
 const MAX_USER_MESSAGES = 5;
+let lastSubstantiveChatAt = Date.now();
+let lastDeadAirAt = 0;
 
 app.get("/", (_req, res) => res.json({ name: "ARCHIVO 33", status: "ok", mode: tiktokState }));
 app.get("/health", (_req, res) => res.status(200).json({ status: "ok", service: "ARCHIVO 33" }));
@@ -378,12 +380,30 @@ function queueEvent(type, data = {}, source = "unknown") {
       })
     });
     console.info("[events] Resultado de cola", JSON.stringify({ source, type, accepted }));
+    if (accepted && type === "chat") lastSubstantiveChatAt = Date.now();
     return accepted;
   } catch (error) {
     console.warn("[events] Evento descartado", JSON.stringify(safeErrorDetails(error)));
     return false;
   }
 }
+
+const deadAirIntervalMs = Math.max(30000, Math.min(Number(process.env.DEAD_AIR_INTERVAL_MS || 45000), 180000));
+const deadAirCooldownMs = Math.max(90000, Math.min(Number(process.env.DEAD_AIR_COOLDOWN_MS || 120000), 600000));
+const deadAirTimer = setInterval(() => {
+  const now = Date.now();
+  if (tiktokState !== "connected" || !queue.audioClientId || !queue.audioReady) return;
+  if (now - lastSubstantiveChatAt < deadAirIntervalMs || now - lastDeadAirAt < deadAirCooldownMs) return;
+  if (queue.generating || queue.audioWaiter || queue.items.length || queue.readyResponses.length) return;
+  lastDeadAirAt = now;
+  queue.enqueue({
+    type: "chat",
+    text: "Intervención editorial basada en expediente local",
+    username: "ARCHIVO 33",
+    respond: () => ai.deadAirObservation()
+  });
+}, 5000);
+deadAirTimer.unref?.();
 
 function normalizeSimulationType(type) {
   return ["gift", "chat", "follow"].includes(type) ? type : null;
