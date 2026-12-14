@@ -364,6 +364,10 @@ function rejectChatSpam(text, username = "Anónimo") {
 
 function queueEvent(type, data = {}, source = "unknown") {
   try {
+    if (type !== "chat") {
+      io.emit("filtered_event", { type, reason: "non_conversational_event" });
+      return false;
+    }
     const normalized = normalizeTikTokEvent(type, data);
     if (!normalized) return false;
     console.info("[events] Evento recibido", JSON.stringify({ source, type, textLength: normalized.text.length, usernamePresent: normalized.username !== "Anónimo" }));
