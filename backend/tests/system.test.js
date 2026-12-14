@@ -13,7 +13,7 @@ async function waitFor(predicate,timeoutMs=1500){const started=Date.now();while(
 test("queue prioritizes substantive chat ahead of follow and gift events",async()=>{
   const io=createIO(),queue=new QueueManager(io),respond=type=>async()=>type;
   queue.enqueue({type:"follow",text:"",respond:respond("follow")});
-  queue.enqueue({type:"chat",text:"pregunta",respond:respond("chat")});
+  queue.enqueue({type:"chat",text:"¿Qué evidencia existe en el expediente?",respond:respond("chat")});
   queue.enqueue({type:"gift",text:"regalo",respond:respond("gift")});
   await waitFor(()=>io.events.filter(e=>e.name==="incoming_event").length===3);
   assert.deepEqual(io.events.filter(e=>e.name==="incoming_event").map(e=>e.payload.type),["chat","follow","gift"]);
