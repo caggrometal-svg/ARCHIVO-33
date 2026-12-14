@@ -48,5 +48,5 @@
   if("speechSynthesis"in window){loadVoices();window.speechSynthesis.onvoiceschanged=loadVoices;}else $("voiceStatus").textContent="Este navegador no ofrece síntesis de voz.";
   if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
   function tick(){$("clock").textContent=new Intl.DateTimeFormat("es-CL",{timeZone:"America/Santiago",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date());}
-  void loadLocalRecords();tick();window.setInterval(tick,1000);setGenerationState("listening");setVoiceState("ready");setConnectionState("connecting");updateMode();connect();
+  tick();window.setInterval(tick,1000);setGenerationState("listening");setVoiceState("ready");setConnectionState("connecting");updateMode();void loadLocalRecords().finally(connect);
 })();
