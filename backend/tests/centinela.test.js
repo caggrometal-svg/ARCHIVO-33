@@ -134,7 +134,7 @@ test("Centinela restores checks, providers, incidents and rolling counters after
   assert.equal(status.incidents.find(incident => incident.id === "tor-incident").resolvedAt, "2026-12-15T00:08:00.000Z");
   assert.equal(status.providers.find(provider => provider.name === "Bing").results, 4);
   assert.equal(status.providers.find(provider => provider.name === "Mojeek").failures, 1);
-  assert.equal(status.incidents[0].id, "incident-1");
+  assert.equal(status.incidents.find(incident => incident.id === "incident-1").detail, "Mojeek HTTP 403");
   assert.equal(status.metricsWindowDays, 30);
 });
 
