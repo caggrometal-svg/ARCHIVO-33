@@ -17,6 +17,7 @@ concurrency:
 
 jobs:
   docker-tor-live:
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -44,8 +45,7 @@ jobs:
 
   render-staging-live:
     if: always() && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
-    needs: docker-tor-live
-    runs-on: ubuntu-latest
+        runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout
