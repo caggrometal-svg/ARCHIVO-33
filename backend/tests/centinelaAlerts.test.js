@@ -25,7 +25,7 @@ test("Centinela signs alert payloads and suppresses duplicate notifications", as
     assert.equal(calls[0].body.includes("secret user query"), false);
     const payload = JSON.parse(calls[0].body);
     assert.ok(payload.text.includes("[Centinela33]"));
-    assert.ok(payload.content.includes("Prueba"));
+    assert.ok(payload.content.includes("DB timeout"));
   } finally {
     globalThis.fetch = oldFetch;
     if (oldUrl === undefined) delete process.env.CENTINELA_ALERT_WEBHOOK_URL; else process.env.CENTINELA_ALERT_WEBHOOK_URL = oldUrl;
