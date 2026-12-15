@@ -155,7 +155,7 @@ function queueEvent(type, data = {}) {
       type,
       text,
       username,
-      respond: () => ai.answer({ text, type, username })
+      respond: () => ai.answerDetailed({ text, type, username })
     });
   } catch (error) {
     console.warn("[events] Evento descartado:", error?.message || error);
