@@ -20,9 +20,11 @@ test("a single weak body-word match is not enough to select a dossier", () => {
 });
 
 test("the common standalone typo 'qe' normalizes to 'que' without broad fuzzy matching", () => {
-  const corrected = buscarExpedientes("qe es el arca de la alianza", 10);
-  assert.ok(corrected.some(item => normalize(item.titulo).includes("arca")));
+  const corrected = buscarExpedientes("qe es gobekli tepe", 10);
+  assert.ok(corrected.some(item => normalize(item.titulo).includes("gobekli")));
   assert.equal(corrected.some(item => normalize(item.titulo).includes("piramide")), false);
   const unrelated = buscarExpedientes("qe", 10);
   assert.deepEqual(unrelated, []);
+  const unknown = buscarExpedientes("qe es el arca de la alianza", 10);
+  assert.equal(unknown.some(item => normalize(item.titulo).includes("piramide")), false);
 });
