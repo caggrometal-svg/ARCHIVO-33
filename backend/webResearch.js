@@ -314,18 +314,18 @@ export async function researchPublicSources(question, timeoutMs = 9000, onProvid
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const providers = [
-      { name: "DuckDuckGo", task: () => searchDuckDuckGo(question, controller.signal) },
+      { name: "DuckDuckGo", task: signal => searchDuckDuckGo(question, signal) },
       { name: "Mojeek", task: () => searchMojeek(question, controller.signal) },
       ...RSS_ENDPOINTS.map(provider => ({
         name: provider.name,
-        task: () => searchRss(provider, question, controller.signal)
+        task: signal => searchRss(provider, question, signal)
       })),
-      { name: "Wikipedia ES", task: () => searchWikipedia(WIKI_ENDPOINTS[0], question, controller.signal) },
-      { name: "Wikipedia EN", task: () => searchWikipedia(WIKI_ENDPOINTS[1], question, controller.signal) },
-      { name: "Wikidata", task: () => searchWikidata(question, controller.signal) },
-      ...(CURRENT_INTENT.test(question) ? [{ name: "GDELT", task: () => searchGdelt(question, controller.signal) }] : []),
-      ...(process.env.BRAVE_SEARCH_API_KEY ? [{ name: "Brave", task: () => searchBrave(question, controller.signal) }] : []),
-      ...(process.env.TAVILY_API_KEY ? [{ name: "Tavily", task: () => searchTavily(question, controller.signal) }] : [])
+      { name: "Wikipedia ES", task: signal => searchWikipedia(WIKI_ENDPOINTS[0], question, signal) },
+      { name: "Wikipedia EN", task: signal => searchWikipedia(WIKI_ENDPOINTS[1], question, signal) },
+      { name: "Wikidata", task: signal => searchWikidata(question, signal) },
+      ...(CURRENT_INTENT.test(question) ? [{ name: "GDELT", task: signal => searchGdelt(question, signal) }] : []),
+      ...(process.env.BRAVE_SEARCH_API_KEY ? [{ name: "Brave", task: signal => searchBrave(question, signal) }] : []),
+      ...(process.env.TAVILY_API_KEY ? [{ name: "Tavily", task: signal => searchTavily(question, signal) }] : [])
     ];
     const active = providers.filter(provider => {
       let skip = false;
@@ -335,7 +335,18 @@ export async function researchPublicSources(question, timeoutMs = 9000, onProvid
       }
       return !skip;
     });
-    const settled = await Promise.allSettled(active.map(provider => provider.task()));
+    const settled = await Promise.allSettled(active.map(async provider => {
+      const providerController = new AbortController();
+      const abortWithParent = () => providerController.abort();
+      controller.signal.addEventListener("abort", abortWithParent, { once: true });
+      const providerTimer = setTimeout(() => providerController.abort(), Math.max(100, Math.min(5000, timeoutMs)));
+      try {
+        return await provider.task(providerController.signal);
+      } finally {
+        clearTimeout(providerTimer);
+        controller.signal.removeEventListener("abort", abortWithParent);
+      }
+    }));
     const merged = [];
     settled.forEach((result, index) => {
       const provider = active[index].name;
