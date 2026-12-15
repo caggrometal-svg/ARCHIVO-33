@@ -28,6 +28,7 @@ export class Centinela {
     this.persistChain = Promise.resolve();
     this.pendingEvents = [];
     this.persistenceDropped = 0;
+    this.flushing = false;
   }
 
   async initialize() {
@@ -68,7 +69,8 @@ export class Centinela {
   }
 
   async flushPending() {
-    if (!this.store?.ready || !this.pendingEvents.length) return 0;
+    if (!this.store?.ready || !this.pendingEvents.length || this.flushing) return 0;
+    this.flushing = true;
     let written = 0;
     try {
       while (this.pendingEvents.length) {
@@ -88,6 +90,8 @@ export class Centinela {
         dropped: this.persistenceDropped
       };
       throw error;
+    } finally {
+      this.flushing = false;
     }
   }
 
