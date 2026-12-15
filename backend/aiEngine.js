@@ -28,6 +28,23 @@ export function sanitizeSpeech(value = "") {
     .replace(/[^\p{L}\p{N}\p{P}\p{Zs}¿¡]/gu, "").replace(/\s+/g, " ").trim().slice(0, MAX_CHARS);
 }
 
+
+export function buildWebFallback(results = []) {
+  if (!Array.isArray(results) || results.length === 0) return null;
+  const excerpts = results
+    .filter(item => item && typeof item.title === "string" && item.title.trim() && typeof item.extract === "string" && item.extract.trim())
+    .slice(0, 2);
+  if (!excerpts.length) {
+    return "Encontré resultados externos, pero no incluyen extractos suficientes para responder con seguridad. No voy a inventar una síntesis.";
+  }
+  const details = excerpts.map(item => {
+    const source = String(item.source || "fuente externa").slice(0, 70);
+    const date = item.pubDate ? " Fecha: " + String(item.pubDate).slice(0, 50) + "." : "";
+    return item.title + ". Extracto: " + item.extract + ". Fuente: " + source + "." + date;
+  }).join(" ");
+  return sanitizeSpeech("Encontré información externa relacionada. " + details);
+}
+
 function summarize(item) {
   const source = typeof item.fuentes === "string" ? item.fuentes : Array.isArray(item.fuentes) ? item.fuentes.map(x => typeof x === "string" ? x : x?.titulo || x?.nombre || x?.url).filter(Boolean).join(", ") : "";
   return [item.titulo, "Evidencia: " + (item.evidencia || "no detallada"), "Hipótesis: " + (item.hipotesis || "no documentada"), "Especulación: " + (item.especulacion || "no documentada"), "Estado: " + (item.estado || "no evaluado"), "Fuentes: " + (source || "no especificadas")].join(". ");
@@ -172,8 +189,9 @@ export class AIEngine {
     }
     const generated = await this.askGroq(query, context, originalQuery);
     const noEvidence = !found.length && !webResults.length;
-    const response = generated || (noEvidence ? "No pude verificar esa consulta: la búsqueda web no entregó fuentes válidas y no hay un expediente local coincidente. No voy a inventar una respuesta." : sanitizeSpeech(localAnswer(query)));
-    const provider = generated ? (webResults.length ? "groq+web" : "groq") : "local";
+    const webFallback = !generated && webResults.length ? buildWebFallback(webResults) : null;
+    const response = generated || webFallback || (noEvidence ? "No pude verificar esa consulta: la búsqueda web no entregó fuentes válidas y no hay un expediente local coincidente. No voy a inventar una respuesta." : sanitizeSpeech(localAnswer(query)));
+    const provider = generated ? (webResults.length ? "groq+web" : "groq") : webFallback ? "web-fallback" : "local";
     if (!generated) {
       const reason = this.groqStatus.error || (Date.now() < this.groqBlockedUntil ? "temporarily_blocked" : "not_configured");
       console.warn("[ai] Respaldo local activado", JSON.stringify({ reason }));
