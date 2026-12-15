@@ -554,10 +554,12 @@ async function runCentinelaHealthCycle() {
       );
       const successful = observations.filter(item => item.outcome === "ok").length;
       const failed = observations.filter(item => item.outcome === "error").length;
+      const skipped = observations.filter(item => item.outcome === "skipped").length;
       const attempted = observations.filter(item => item.outcome !== "skipped").length;
-      const searchState = successful > 0 ? (failed > 0 ? "degraded" : "ok") : attempted > 0 ? "down" : "degraded";
+      const searchState = successful > 0 ? (failed > 0 || skipped > 0 ? "degraded" : "ok") : attempted > 0 ? "down" : "degraded";
       centinela.recordCheck("search", searchState, {
-        sources: sources.length, providersOk: successful, providersFailed: failed, providersAttempted: attempted
+        sources: sources.length, providersOk: successful, providersFailed: failed,
+        providersSkipped: skipped, providersAttempted: attempted
       });
     }
 
