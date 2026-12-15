@@ -36,3 +36,45 @@ test("Centinela records empty-source and answer-error incidents with bounded his
   assert.equal(status.state, "degraded");
   assert.deepEqual(status.incidents.map(item => item.type), ["answer_error", "no_sources"]);
 });
+
+test("Centinela persists operational events without query or identity data", async () => {
+  const saved = [];
+  const store = {
+    ready: true,
+    async initialize() { this.ready = true; },
+    async writeEvent(event) { saved.push(event); },
+    async recentEvents() { return saved; },
+    async prune() { return 2; }
+  };
+  const monitor = new Centinela({ store });
+  assert.equal(await monitor.initialize(), true);
+  monitor.recordCheck("database", "ok", { engine: "PostgreSQL" });
+  monitor.record({ outcome: "ok", queryType: "chat", sources: [{ title: "Evidence", url: "https://example.org" }] });
+  await monitor.persistChain;
+  assert.ok(saved.some(event => event.type === "health_transition"));
+  assert.ok(saved.some(event => event.type === "request_completed"));
+  assert.equal(JSON.stringify(saved).includes("username"), false);
+  assert.equal(JSON.stringify(saved).includes("https://example.org"), false);
+  assert.equal(await monitor.prune(), 2);
+});
+
+test("Centinela applies a bounded provider cooldown after repeated failures", () => {
+  const monitor = new Centinela();
+  for (let index = 0; index < 3; index++) {
+    monitor.recordProvider({ provider: "Bing", outcome: "error", errorCode: "HTTP 503" });
+  }
+  assert.equal(monitor.shouldSkipProvider("Bing"), true);
+  monitor.recordProvider({ provider: "Bing", outcome: "ok", resultCount: 2 });
+  assert.equal(monitor.shouldSkipProvider("Bing"), false);
+  assert.equal(monitor.snapshot().providers[0].consecutiveFailures, 0);
+});
+
+test("Centinela reports component transitions and only escalates degraded or down states", () => {
+  const monitor = new Centinela();
+  monitor.recordCheck("tiktok", "disabled", { liveEnabled: false });
+  monitor.recordCheck("database", "down", { message: "DB_TIMEOUT" });
+  const snapshot = monitor.snapshot();
+  assert.equal(snapshot.state, "critical");
+  assert.equal(snapshot.incidents[0].component, "database");
+  assert.equal(snapshot.checks.tiktok.status, "disabled");
+});
