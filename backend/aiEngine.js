@@ -40,10 +40,10 @@ function selectDiverseSources(sources, limit = 6) {
 }
 
 export class AIEngine {
-  constructor({historyLimit=12,onionFetcher=fetchOnionPage,onProviderObservation=null}={}) {
+  constructor({historyLimit=12,onionFetcher=fetchOnionPage,onProviderObservation=null,shouldSkipProvider=null}={}) {
     this.model=process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
     this.historyLimit=historyLimit; this.history=[]; this.groqBlockedUntil=0;
-    this.onionFetcher=onionFetcher; this.onProviderObservation=onProviderObservation;
+    this.onionFetcher=onionFetcher; this.onProviderObservation=onProviderObservation; this.shouldSkipProvider=shouldSkipProvider;
   }
   remember(entry) { this.history.push({...entry,at:Date.now()}); if(this.history.length>this.historyLimit)this.history.shift(); }
   async askGroq(query,context) {
@@ -61,6 +61,21 @@ export class AIEngine {
       const body=await response.json(); return sanitizeSpeech(body.choices?.[0]?.message?.content||"")||null;
     } catch { this.groqBlockedUntil=Date.now()+15000; return null; } finally { clearTimeout(timer); }
   }
+  async probeGroq() {
+    const key=process.env.GROQ_API_KEY;
+    if(!key)return {status:"not_configured"};
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),6000);
+    try {
+      const response=await fetch("https://api.groq.com/openai/v1/models",{
+        headers:{"Authorization":"Bearer "+key,"Accept":"application/json"},signal:controller.signal
+      });
+      if(response.ok)return {status:"ok"};
+      return {status:response.status===401||response.status===403?"down":"degraded",code:"GROQ_HTTP_"+response.status};
+    } catch(error) {
+      return {status:"down",code:String(error?.name==="AbortError"?"GROQ_TIMEOUT":"GROQ_NETWORK_ERROR")};
+    } finally {clearTimeout(timer);}
+  }
   async answerDetailed({text="",type="chat",username="Anónimo",allowTorResearch=false}={}) {
     const query=String(text).trim().slice(0,1200);
     if(type==="follow")return {text:"Expediente 33: nuevo seguidor registrado. Bienvenido.",sources:[]};
@@ -76,7 +91,7 @@ export class AIEngine {
     const onionUrl=allowTorResearch?requestedOnionUrl:null;
     const webQuery=onionUrl?query.replace(/(?:https?:\/\/)?[a-z2-7]{56}\.onion(?:\/[^\s<>"']*)?/ig," ").trim():query;
     const [webSources,onionPage]=await Promise.all([
-      researchPublicSources(webQuery,9000,observation=>this.onProviderObservation?.(observation)),
+      researchPublicSources(webQuery,9000,observation=>this.onProviderObservation?.(observation),provider=>this.shouldSkipProvider?.(provider)),
       onionUrl?this.onionFetcher(onionUrl).catch(()=>null):Promise.resolve(null)
     ]);
     if(onionUrl&&(!onionPage||!String(onionPage.text||"").trim())){
