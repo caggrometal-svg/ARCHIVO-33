@@ -17,7 +17,7 @@ test("Groq probe is non-billing and reports configuration and authentication", a
     assert.deepEqual(await new AIEngine().probeGroq(), { status: "ok" });
     assert.equal(requested, "https://api.groq.com/openai/v1/models");
     globalThis.fetch = async () => new Response("unauthorized", { status: 401 });
-    assert.deepEqual(await new AIEngine().probeGroq(), { status: "down", code: "GROQ_HTTP_401" });
+    assert.deepEqual(await new AIEngine().probeGroq(), { status: "degraded", code: "GROQ_HTTP_401" });
   } finally {
     globalThis.fetch = oldFetch;
     if (oldKey === undefined) delete process.env.GROQ_API_KEY; else process.env.GROQ_API_KEY = oldKey;
