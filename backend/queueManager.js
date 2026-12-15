@@ -13,6 +13,11 @@ export class QueueManager {
     this.lastErrorCode = null;
     this.completedCount = 0;
     this.failedCount = 0;
+    this.rejectedCount = 0;
+    this.droppedCount = 0;
+    this.lastRejectedAt = null;
+    this.lastRejectedType = null;
+    this.lastDroppedAt = null;
   }
 
   snapshot() {
@@ -26,7 +31,12 @@ export class QueueManager {
       lastErrorAt: this.lastErrorAt,
       lastErrorCode: this.lastErrorCode,
       completed: this.completedCount,
-      failed: this.failedCount
+      failed: this.failedCount,
+      rejected: this.rejectedCount,
+      dropped: this.droppedCount,
+      lastRejectedAt: this.lastRejectedAt,
+      lastRejectedType: this.lastRejectedType,
+      lastDroppedAt: this.lastDroppedAt
     };
   }
 
@@ -36,7 +46,7 @@ export class QueueManager {
 
   setAudioClient(socketId) {
     if (this.audioClientId && this.audioClientId !== socketId && this.audioWaiter) {
-      this.audioWaiter.finish();
+      this.audioWaiter.finish(false);
     }
     this.audioClientId = socketId;
   }
@@ -44,12 +54,12 @@ export class QueueManager {
   clearAudioClient(socketId) {
     if (this.audioClientId !== socketId) return;
     this.audioClientId = null;
-    if (this.audioWaiter) this.audioWaiter.finish();
+    if (this.audioWaiter) this.audioWaiter.finish(false);
   }
 
   acknowledgeAudio(socketId) {
     if (!this.audioWaiter || this.audioWaiter.socketId !== socketId) return false;
-    this.audioWaiter.finish();
+    this.audioWaiter.finish(true);
     return true;
   }
 
@@ -64,10 +74,16 @@ export class QueueManager {
         0
       );
       if (this.items[lowestIndex].priority >= entry.priority) {
+        this.rejectedCount += 1;
+        this.lastRejectedAt = new Date().toISOString();
+        this.lastRejectedType = String(item.type || "unknown").slice(0, 30);
         this.io.emit("queue_rejected", { type: item.type, reason: "queue_full" });
         return false;
       }
-      this.items.splice(lowestIndex, 1);
+      const [dropped] = this.items.splice(lowestIndex, 1);
+      this.droppedCount += 1;
+      this.lastDroppedAt = new Date().toISOString();
+      this.io.emit("queue_dropped", { type: dropped.type, reason: "higher_priority_event" });
     }
 
     this.items.push(entry);
@@ -89,15 +105,15 @@ export class QueueManager {
     return new Promise(resolve => {
       let settled = false;
       let timeout = null;
-      const finish = () => {
+      const finish = (acknowledged = false) => {
         if (settled) return;
         settled = true;
         if (timeout) clearTimeout(timeout);
         if (this.audioWaiter?.finish === finish) this.audioWaiter = null;
-        resolve();
+        resolve(acknowledged);
       };
       this.audioWaiter = { socketId, finish };
-      timeout = setTimeout(finish, this.audioTimeoutMs);
+      timeout = setTimeout(() => finish(false), this.audioTimeoutMs);
     });
   }
 
@@ -145,9 +161,16 @@ export class QueueManager {
         username: item.username || "Anónimo",
         sources
       });
-      await confirmation;
-      this.completedCount += 1;
-      this.lastCompletedAt = new Date().toISOString();
+      const acknowledged = await confirmation;
+      if (acknowledged) {
+        this.completedCount += 1;
+        this.lastCompletedAt = new Date().toISOString();
+      } else {
+        this.failedCount += 1;
+        this.lastErrorAt = new Date().toISOString();
+        this.lastErrorCode = "AUDIO_ACK_TIMEOUT";
+        this.io.emit("system_message", "La respuesta se generó, pero el audio no confirmó su reproducción.");
+      }
     } catch (error) {
       this.failedCount += 1;
       this.lastErrorAt = new Date().toISOString();
