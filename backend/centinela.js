@@ -1,8 +1,16 @@
-const MAX_INCIDENTS = 30;
+const MAX_INCIDENTS = 60;
 const MAX_PROVIDERS = 12;
+const MAX_EVENTS = 120;
+const PROVIDER_COOLDOWN_MS = 60_000;
+
+function safeText(value, max = 120) {
+  return String(value ?? "").replace(/[\r\n\t]/g, " ").slice(0, max);
+}
 
 export class Centinela {
-  constructor() {
+  constructor({ store = null, onAlert = null } = {}) {
+    this.store = store;
+    this.onAlert = onAlert;
     this.startedAt = new Date().toISOString();
     this.total = 0;
     this.succeeded = 0;
@@ -12,8 +20,63 @@ export class Centinela {
     this.tor = { verified: 0, unavailable: 0, blocked: 0 };
     this.providers = new Map();
     this.incidents = [];
+    this.checks = {};
+    this.events = [];
+    this.persistence = { status: store ? "connecting" : "not_configured", lastError: null, lastWriteAt: null };
     this.lastRequestAt = null;
     this.lastDurationMs = null;
+    this.persistChain = Promise.resolve();
+  }
+
+  async initialize() {
+    if (!this.store) return false;
+    try {
+      await this.store.initialize();
+      this.persistence = { status: "ok", lastError: null, lastWriteAt: null };
+      this.emit("info", "database", "persistence_ready", {});
+      return true;
+    } catch (error) {
+      this.persistence = { status: "degraded", lastError: safeText(error?.code || error?.message || "DATABASE_ERROR") };
+      this.addIncident("database", "persistence_unavailable", this.persistence.lastError, "critical");
+      return false;
+    }
+  }
+
+  emit(level, component, type, detail = {}) {
+    const event = {
+      at: new Date().toISOString(),
+      level: ["info", "warning", "critical"].includes(level) ? level : "info",
+      component: safeText(component, 40),
+      type: safeText(type, 60),
+      detail: detail && typeof detail === "object" ? detail : {}
+    };
+    this.events.unshift(event);
+    this.events = this.events.slice(0, MAX_EVENTS);
+    if (this.store) {
+      this.persistChain = this.persistChain.then(async () => {
+        await this.store.writeEvent(event);
+        this.persistence = { status: "ok", lastError: null, lastWriteAt: new Date().toISOString() };
+      }).catch(error => {
+        this.persistence = { status: "degraded", lastError: safeText(error?.code || error?.message || "DATABASE_WRITE_FAILED"), lastWriteAt: this.persistence.lastWriteAt };
+      });
+    }
+    return event;
+  }
+
+  addIncident(component, type, detail, level = "warning") {
+    const incident = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+      at: new Date().toISOString(),
+      component: safeText(component, 40),
+      type: safeText(type, 60),
+      detail: safeText(detail, 160),
+      level
+    };
+    this.incidents.unshift(incident);
+    this.incidents = this.incidents.slice(0, MAX_INCIDENTS);
+    this.emit(level, incident.component, incident.type, { message: incident.detail, incidentId: incident.id });
+    if (this.onAlert) Promise.resolve(this.onAlert(incident)).catch(() => {});
+    return incident;
   }
 
   record({ outcome = "ok", durationMs = 0, queryType = "chat", sources = [], torStatus = "not_requested", errorCode = "" } = {}) {
@@ -22,66 +85,102 @@ export class Centinela {
     this.lastDurationMs = Math.max(0, Number(durationMs) || 0);
     if (outcome === "error") {
       this.failed += 1;
-      this.addIncident("answer_error", errorCode || "ANSWER_ERROR");
+      this.addIncident("directo33", "answer_error", errorCode || "ANSWER_ERROR", "critical");
       return;
     }
-
     this.succeeded += 1;
     const validSources = Array.isArray(sources) ? sources : [];
     if (validSources.length) this.withSources += 1;
     else {
       this.withoutSources += 1;
-      if (queryType === "chat") this.addIncident("no_sources", "La consulta terminó sin fuentes públicas.");
+      if (queryType === "chat") this.addIncident("directo33", "no_sources", "Consulta sustantiva sin fuentes recuperadas", "warning");
     }
-
     if (Object.hasOwn(this.tor, torStatus)) this.tor[torStatus] += 1;
-    if (torStatus === "unavailable") this.addIncident("tor_unavailable", "No se pudo recuperar el contenido onion.");
-    if (torStatus === "blocked") this.addIncident("tor_blocked", "Acceso onion bloqueado por autorización.");
+    if (torStatus === "unavailable") this.addIncident("tor", "tor_unavailable", "No se pudo recuperar el contenido onion", "critical");
+    if (torStatus === "blocked") this.addIncident("tor", "tor_blocked", "Acceso onion bloqueado por autorización", "warning");
+    this.emit("info", "directo33", "request_completed", {
+      durationMs: this.lastDurationMs, sourceCount: validSources.length, torStatus: safeText(torStatus, 30)
+    });
   }
 
   recordProvider({ provider = "Other", outcome = "ok", resultCount = 0, errorCode = "" } = {}) {
-    const name = String(provider).slice(0, 60);
+    const name = safeText(provider, 60);
     const current = this.providers.get(name) || {
-      requests: 0, successes: 0, failures: 0, results: 0, lastStatus: null, lastSeenAt: null, lastErrorCode: null
+      requests: 0, successes: 0, failures: 0, results: 0, consecutiveFailures: 0,
+      lastStatus: null, lastSeenAt: null, lastErrorCode: null, nextRetryAt: null
     };
     current.requests += 1;
-    current.lastStatus = outcome === "error" ? "error" : "ok";
     current.lastSeenAt = new Date().toISOString();
     if (outcome === "error") {
       current.failures += 1;
-      current.lastErrorCode = String(errorCode || "PROVIDER_ERROR").slice(0, 60);
-      this.addIncident("provider_error", name + ": " + current.lastErrorCode);
+      current.consecutiveFailures += 1;
+      current.lastStatus = "error";
+      current.lastErrorCode = safeText(errorCode || "PROVIDER_ERROR", 60);
+      if (current.consecutiveFailures >= 3) current.nextRetryAt = Date.now() + PROVIDER_COOLDOWN_MS;
+      this.addIncident("search", "provider_error", name + ": " + current.lastErrorCode, "warning");
+    } else if (outcome === "skipped") {
+      current.lastStatus = "cooldown";
     } else {
       current.successes += 1;
       current.results += Math.max(0, Number(resultCount) || 0);
+      current.consecutiveFailures = 0;
+      current.lastStatus = "ok";
       current.lastErrorCode = null;
+      current.nextRetryAt = null;
     }
     this.providers.delete(name);
     this.providers.set(name, current);
     while (this.providers.size > MAX_PROVIDERS) this.providers.delete(this.providers.keys().next().value);
   }
 
-  addIncident(type, detail) {
-    this.incidents.unshift({ type, detail: String(detail).slice(0, 100), at: new Date().toISOString() });
-    this.incidents = this.incidents.slice(0, MAX_INCIDENTS);
+  shouldSkipProvider(provider) {
+    const current = this.providers.get(String(provider));
+    if (!current?.nextRetryAt) return false;
+    if (Date.now() >= current.nextRetryAt) { current.nextRetryAt = null; return false; }
+    return true;
+  }
+
+  recordCheck(component, status, detail = {}) {
+    const allowed = ["ok", "degraded", "down", "not_configured", "disabled", "unknown"];
+    const nextStatus = allowed.includes(status) ? status : "unknown";
+    const previous = this.checks[component]?.status;
+    this.checks[component] = { status: nextStatus, checkedAt: new Date().toISOString(), detail };
+    if (previous !== nextStatus) {
+      const level = nextStatus === "down" ? "critical" : nextStatus === "degraded" ? "warning" : "info";
+      this.emit(level, component, "health_transition", { from: previous || "unknown", to: nextStatus, ...detail });
+      if (["down", "degraded"].includes(nextStatus)) {
+        this.addIncident(component, "health_" + nextStatus, safeText(detail.message || nextStatus, 120), level);
+      }
+    }
   }
 
   snapshot() {
+    const states = Object.values(this.checks).map(check => check.status);
+    const state = states.includes("down") ? "critical"
+      : states.includes("degraded") || this.failed > 0 || this.persistence.status === "degraded" ? "degraded"
+      : "healthy";
     return {
-      state: this.failed ? "degraded" : [...this.providers.values()].some(provider => provider.lastStatus === "error") ? "partial" : "observing",
-      startedAt: this.startedAt,
-      totals: {
-        requests: this.total,
-        succeeded: this.succeeded,
-        failed: this.failed,
-        withSources: this.withSources,
-        withoutSources: this.withoutSources
-      },
-      lastRequestAt: this.lastRequestAt,
-      lastDurationMs: this.lastDurationMs,
-      providers: [...this.providers.entries()].map(([name, stats]) => ({ name, ...stats })),
-      tor: { ...this.tor },
-      incidents: this.incidents.map(item => ({ ...item }))
+      state, startedAt: this.startedAt,
+      totals: { requests: this.total, succeeded: this.succeeded, failed: this.failed, withSources: this.withSources, withoutSources: this.withoutSources },
+      lastRequestAt: this.lastRequestAt, lastDurationMs: this.lastDurationMs,
+      providers: [...this.providers.entries()].map(([name, stats]) => ({
+        name, ...stats, nextRetryAt: stats.nextRetryAt ? new Date(stats.nextRetryAt).toISOString() : null
+      })),
+      tor: { ...this.tor }, checks: { ...this.checks },
+      persistence: { ...this.persistence }, incidents: this.incidents.map(item => ({ ...item })),
+      recentEvents: this.events.slice(0, 20)
     };
+  }
+
+  async recentEvents(limit = 100) {
+    if (this.store?.ready) {
+      try { return await this.store.recentEvents(limit); } catch {}
+    }
+    return this.events.slice(0, Math.max(1, Math.min(200, Number(limit) || 100)));
+  }
+
+  async prune() {
+    if (!this.store?.ready) return 0;
+    try { return await this.store.prune(30); } catch { return 0; }
   }
 }
