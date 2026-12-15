@@ -74,7 +74,7 @@ export class AIEngine {
         headers:{"Authorization":"Bearer "+key,"Accept":"application/json"},signal:controller.signal
       });
       if(response.ok)return {status:"ok"};
-      return {status:response.status===401||response.status===403?"down":"degraded",code:"GROQ_HTTP_"+response.status};
+      return {status:response.status===401?"degraded":response.status===403?"down":"degraded",code:"GROQ_HTTP_"+response.status};
     } catch(error) {
       return {status:"down",code:String(error?.name==="AbortError"?"GROQ_TIMEOUT":"GROQ_NETWORK_ERROR")};
     } finally {clearTimeout(timer);}
