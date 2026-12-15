@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buscarExpedientes } from "../buscador_expedientes.js";
+const normalize = value => String(value).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
 
 test("an unrelated substring inside 'marcas' cannot match 'arca de la alianza'", () => {
   const results = buscarExpedientes("arca de la alianza", 10);
-  assert.equal(results.some(item => /piramide/i.test(item.titulo)), false);
+  assert.equal(results.some(item => normalize(item.titulo).includes("piramide")), false);
 });
 
 test("whole-word title matches still find the intended local dossier", () => {
