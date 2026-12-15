@@ -73,13 +73,14 @@ Centinela no modifica código, secretos, ramas Git ni producción por su cuenta.
 - Estado: `GET /api/centinela/status`.
 - Historial: `GET /api/centinela/events?limit=60`.
 - Preparar diagnóstico para ChatGPT: `GET /api/centinela/assistant/brief`.
+- Generar enlace temporal de solo lectura (15 min) desde el panel para compartir el diagnóstico en la conversación ChatGPT actual: `POST /api/centinela/assistant/share`.
 - Registrar análisis devuelto por ChatGPT: `POST /api/centinela/assistant/advice`.
 - Todos los endpoints de operación requieren `Authorization: Bearer <CONTROL_TOKEN>`.
 
 ### Alertas y asistencia ChatGPT
 Configura opcionalmente `CENTINELA_ALERT_WEBHOOK_URL` (HTTPS) y `CENTINELA_ALERT_SECRET` (mínimo 32 caracteres) para enviar avisos firmados HMAC y deduplicados a un receptor externo. El dashboard también muestra los incidentes persistidos.
 
-El contrato para una GPT Action está en `docs/centinela-chatgpt-action.yaml`; instrucciones en `docs/centinela-chatgpt-bridge.md`. Permite consultar el estado y devolver recomendaciones autenticadas. No puede introducir mensajes espontáneos en la conversación ChatGPT actual ni mantenerla escuchando en segundo plano: esa conexión requiere configurar la acción en una GPT compatible.
+El contrato para una GPT Action está en `docs/centinela-chatgpt-action.yaml`; instrucciones en `docs/centinela-chatgpt-bridge.md`. La GPT Action permite consultar el estado y devolver recomendaciones autenticadas. Para esta conversación ChatGPT, el panel genera un enlace temporal de 15 minutos que el operador pega aquí cuando necesita asistencia. No existe escucha o envío espontáneo a la conversación actual.
 
 
 ## Prueba automatizada
