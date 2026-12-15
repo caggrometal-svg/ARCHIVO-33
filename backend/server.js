@@ -564,9 +564,14 @@ async function runCentinelaHealthCycle() {
     }
 
     const queueState = queue.snapshot();
-    centinela.recordCheck("queue", queueState.processingDurationMs > 30_000 ? "degraded" : "ok", {
+    const queueRecentError = [queueState.lastErrorAt, queueState.lastRejectedAt].some(value =>
+      value && Date.now() - new Date(value).getTime() < 10 * 60_000
+    );
+    const queueDegraded = queueState.processingDurationMs > 30_000 || queueState.pending >= 12 || queueRecentError;
+    centinela.recordCheck("queue", queueDegraded ? "degraded" : "ok", {
       pending: queueState.pending, busy: queueState.busy, audioClientConnected: queueState.audioClientConnected,
-      processingDurationMs: queueState.processingDurationMs
+      processingDurationMs: queueState.processingDurationMs, failed: queueState.failed,
+      rejected: queueState.rejected, dropped: queueState.dropped
     });
 
     const liveEnabled = process.env.ENABLE_TIKTOK_LIVE === "true";
