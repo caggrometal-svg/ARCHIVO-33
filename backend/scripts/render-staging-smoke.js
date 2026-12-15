@@ -31,6 +31,13 @@ if (!ready.response.ok || ready.body.ready !== true || ready.body.checks?.databa
   throw new Error("RENDER_READINESS_FAILED: " + JSON.stringify(ready.body).slice(0, 500));
 }
 
+const providerHealth = await fetchJson(base + "/api/health/providers");
+const requiredProviders = ["duckduckgo", "mojeek", "bingRss", "googleNewsRss", "wikipedia", "wikidata", "gdelt"];
+if (!providerHealth.response.ok || providerHealth.body.status !== "ok" ||
+    !requiredProviders.every(name => typeof providerHealth.body.providers?.[name] === "boolean")) {
+  throw new Error("PROVIDER_HEALTH_FAILED: " + JSON.stringify(providerHealth.body).slice(0, 500));
+}
+
 let tor = null;
 for (let attempt = 1; attempt <= 24; attempt += 1) {
   try {
@@ -77,6 +84,7 @@ const research = await fetchJson(base + "/api/responder", {
 const liveSources = Array.isArray(research.body.sources) ? research.body.sources : [];
 const sourceProviders = [...new Set(liveSources.map(source => String(source.source || "").split(" · ")[0]))];
 if (!research.response.ok || research.body.status !== "ok" || liveSources.length === 0 ||
+    !research.body.research?.attempted || research.body.research.sourceCount !== liveSources.length ||
     !liveSources.every(source => /^https?:\/\//i.test(source.url || "")) ||
     !sourceProviders.includes("Bing") || !sourceProviders.includes("Google News")) {
   throw new Error("RENDER_LIVE_RESEARCH_FAILED: " + JSON.stringify({
@@ -103,6 +111,7 @@ console.log(JSON.stringify({
   renderHealth: health.status,
   renderReady: ready.body.ready,
   databaseReady: ready.body.checks.database,
+  providerHealth: providerHealth.body.providers,
   torConfirmed: tor.isTor,
   torExitIpReturned: Boolean(tor.exitIp),
   torPublicFetchBlockedWithoutOperatorToken: protectedFetch.response.status === 403,
