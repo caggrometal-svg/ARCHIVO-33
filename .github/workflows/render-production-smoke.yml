@@ -1,0 +1,33 @@
+name: ARCHIVO 33 production smoke
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - ".github/workflows/render-production-smoke.yml"
+      - ".github/scripts/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: archivo33-production-smoke
+  cancel-in-progress: true
+
+jobs:
+  production-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify Render production deployment
+        run: node .github/scripts/render-production-smoke.js
+        env:
+          ARCHIVO33_BASE_URL: https://archivo-33-1.onrender.com
+          ARCHIVO33_FRONTEND_ORIGIN: https://archivo-33-frontend.onrender.com
