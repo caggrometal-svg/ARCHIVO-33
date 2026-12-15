@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { QueueManager } from "../queueManager.js";
 import { sanitizeSpeech, AIEngine } from "../aiEngine.js";
 import { needsWebResearch, researchPublicSources } from "../webResearch.js";
+import { getTikTokLiveConfig } from "../tiktokGate.js";
 
 function createIO() {
   const events=[];
@@ -43,4 +44,16 @@ test("public research returns an empty result instead of throwing when lookup fa
   const original=globalThis.fetch;globalThis.fetch=async()=>{throw new Error("offline");};
   try{assert.deepEqual(await researchPublicSources("noticias actuales",80),[]);}
   finally{globalThis.fetch=original;}
+});
+
+test("TikTok LIVE is disabled unless explicitly enabled",()=>{
+  assert.deepEqual(getTikTokLiveConfig({}),{enabled:false,username:"",shouldConnect:false});
+  assert.equal(getTikTokLiveConfig({TIKTOK_USERNAME:"canal"}).shouldConnect,false);
+  assert.equal(getTikTokLiveConfig({ENABLE_TIKTOK_LIVE:"false",TIKTOK_USERNAME:"canal"}).shouldConnect,false);
+});
+test("TikTok LIVE requires both explicit opt-in and a username",()=>{
+  assert.equal(getTikTokLiveConfig({ENABLE_TIKTOK_LIVE:"true"}).shouldConnect,false);
+  assert.deepEqual(getTikTokLiveConfig({ENABLE_TIKTOK_LIVE:"true",TIKTOK_USERNAME:"@canal"}),{
+    enabled:true,username:"canal",shouldConnect:true
+  });
 });
