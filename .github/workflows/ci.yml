@@ -35,6 +35,7 @@ jobs:
           node --check backend/centinelaAlerts.js
           node --check backend/centinelaDashboard.js
           node --check backend/centinelaShare.js
+          node --check backend/centinelaTargets.js
           node --check backend/scripts/live-search-smoke.js
           node --check backend/scripts/tor-live-smoke.js
           node --check backend/scripts/render-staging-smoke.js
