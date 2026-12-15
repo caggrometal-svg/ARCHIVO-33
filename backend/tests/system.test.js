@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { QueueManager } from "../queueManager.js";
 import { sanitizeSpeech, AIEngine } from "../aiEngine.js";
-import { needsWebResearch, researchPublicSources } from "../webResearch.js";
+import { needsWebResearch, researchPublicSources, getResearchProviderStatus } from "../webResearch.js";
 
 function createIO() {
   const events=[];
@@ -54,6 +54,9 @@ test("Directo33 returns external source metadata and grounds fallback response",
     if(url.includes("wikipedia.org")) return {
       ok:true,json:async()=>({query:{pages:{"1":{title:"Arca de la Alianza",extract:"El Arca de la Alianza es un objeto descrito en textos bíblicos como un cofre sagrado."}}}})
     };
+    if(url.includes("wikidata.org")) return {
+      ok:true,json:async()=>({search:[{id:"Q123",label:"Arca de la Alianza",description:"Objeto religioso descrito en la Biblia"}]})
+    };
     return {ok:true,json:async()=>({articles:[]})};
   };
   try {
@@ -63,6 +66,7 @@ test("Directo33 returns external source metadata and grounds fallback response",
     assert.ok(result.sources.every(source=>source.url.startsWith("https://")));
     assert.match(result.response,/Arca de la Alianza|fuente consultada/i);
     assert.ok(result.research.providers.includes("wikipedia-es"));
+    assert.ok(result.research.providers.includes("wikidata"));
   } finally {
     globalThis.fetch=originalFetch;
     if(previousKey!==undefined)process.env.GROQ_API_KEY=previousKey;
@@ -84,4 +88,13 @@ test("queue forwards answer sources to the live browser",async()=>{
   assert.equal(event.payload.research.sourceCount,1);
   queue.acknowledgeAudio("live-browser");
   await waitFor(()=>queue.busy===false);
+});
+
+test("research provider diagnostics expose availability without secrets",()=>{
+  const status=getResearchProviderStatus();
+  assert.equal(status.wikipedia,true);
+  assert.equal(status.wikidata,true);
+  assert.equal(status.gdelt,true);
+  assert.equal(typeof status.brave,"boolean");
+  assert.equal(typeof status.tavily,"boolean");
 });
