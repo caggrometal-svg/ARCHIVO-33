@@ -49,7 +49,7 @@ export class AIEngine {
   }
   remember(entry) { this.history.push({...entry,at:Date.now()}); if(this.history.length>this.historyLimit)this.history.shift(); }
   async askGroq(query,context) {
-    const key=String(process.env.GROQ_API_KEY||"").trim().replace(/^Bearer\\s+/i,""); if(!key || key===this.groqRejectedKey || Date.now()<this.groqBlockedUntil)return null;
+    const key=String(process.env.GROQ_API_KEY||"").trim().replace(/^Bearer\s+/i,""); if(!key || key===this.groqRejectedKey || Date.now()<this.groqBlockedUntil)return null;
     const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),Math.max(1000,Math.min(Number(process.env.GROQ_TIMEOUT_MS||9000),20000)));
     try {
       const response=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",signal:controller.signal,
@@ -64,7 +64,7 @@ export class AIEngine {
     } catch { this.groqBlockedUntil=Date.now()+15000; return null; } finally { clearTimeout(timer); }
   }
   async probeGroq() {
-    const key=String(process.env.GROQ_API_KEY||"").trim().replace(/^Bearer\\s+/i,"");
+    const key=String(process.env.GROQ_API_KEY||"").trim().replace(/^Bearer\s+/i,"");
     if(!key)return {status:"not_configured"};
     if(key===this.groqRejectedKey)return {status:"degraded",code:"GROQ_HTTP_401"};
     const controller=new AbortController();
