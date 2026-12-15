@@ -4,7 +4,7 @@ export const centinelaDashboard = String.raw`<!doctype html>
 :root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#101820;color:#edf2f4}body{margin:0;padding:16px;max-width:1000px;margin-inline:auto}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:1.35rem;margin:8px 0}h2{font-size:1rem;margin:0 0 12px;color:#b8c7ce}small,.muted{color:#9eafb8}.panel{background:#192832;border:1px solid #30424c;border-radius:12px;padding:14px;margin:12px 0}input,button{font:inherit;border-radius:8px;padding:10px;border:1px solid #49616d;background:#101820;color:#fff}button{background:#234a5c;cursor:pointer}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}.metric{background:#101820;border-radius:9px;padding:12px}.metric strong{display:block;font-size:1.3rem}.good{color:#73d99a}.warn{color:#f3c969}.bad{color:#ff8585}.list{display:grid;gap:8px}.item{padding:10px;background:#101820;border-radius:8px;overflow-wrap:anywhere}.row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.status{font-weight:700;text-transform:uppercase}
 </style></head><body>
 <header><div><h1>CENTINELA33</h1><small>Supervisión operativa de ARCHIVO 33</small></div><button id="refresh">Actualizar</button></header>
-<section class="panel"><h2>Acceso de operador</h2><div class="row"><input id="token" type="password" autocomplete="off" placeholder="CONTROL_TOKEN" style="flex:1;min-width:210px"><button id="connect">Conectar</button><button id="share">Compartir con ChatGPT</button></div><small>El token solo permanece en la sesión de esta pestaña.</small><p id="message" class="muted">Introduce el token de control para cargar el diagnóstico.</p><p id="shareLink" class="muted"></p></section>
+<section class="panel"><h2>Acceso de operador</h2><div class="row"><input id="token" type="password" autocomplete="off" placeholder="CONTROL_TOKEN" style="flex:1;min-width:210px"><button id="connect">Conectar</button><button id="share">Compartir con ChatGPT</button><button id="alertTest">Probar alertas</button></div><small>El token solo permanece en la sesión de esta pestaña.</small><p id="message" class="muted">Introduce el token de control para cargar el diagnóstico.</p><p id="shareLink" class="muted"></p><p id="alertResult" class="muted"></p></section>
 <section class="panel"><div class="row"><h2>Estado general</h2><span id="overall" class="status">SIN CONEXIÓN</span></div><div class="grid" id="metrics"></div></section>
 <section class="panel"><h2>Flujo y cola de respuestas</h2><div id="queue" class="grid"></div><p id="queueError" class="muted"></p></section><section class="panel"><h2>Componentes y conectividad</h2><div id="checks" class="list"></div></section><section class="panel"><h2>Proveedores de búsqueda</h2><div id="providers" class="list"></div></section><section class="panel"><h2>Incidentes recientes</h2><div id="incidents" class="list"></div></section><section class="panel"><h2>Eventos persistidos</h2><div id="events" class="list"></div></section>
 <script>
@@ -26,6 +26,15 @@ $("events").innerHTML=(events.events||[]).map(e=>'<div class="item"><div class="
 $("message").textContent="Actualizado: "+new Date().toLocaleTimeString();
 }catch(e){$("message").textContent="No se pudo consultar: "+e.message;}}
 $("connect").onclick=()=>{token=$("token").value.trim();sessionStorage.setItem("centinela_token",token);refresh();};$("refresh").onclick=refresh;
+$("alertTest").onclick=async()=>{
+ if(!token){$("alertResult").textContent="Conecta primero con el token de operador.";return;}
+ $("alertResult").textContent="Enviando prueba…";
+ try{
+  const response=await fetch("/api/centinela/alerts/test",{method:"POST",cache:"no-store",headers:{Authorization:"Bearer "+token}});
+  const result=await response.json();
+  $("alertResult").textContent=result.delivered?"Alerta de prueba entregada.":"Alerta no entregada: "+(result.reason||result.code||"sin canal configurado");
+ }catch(error){$("alertResult").textContent="Error al probar alertas: "+error.message;}
+};
 $("share").onclick=async()=>{
  if(!token){$("shareLink").textContent="Conecta primero con el token de operador.";return;}
  $("shareLink").textContent="Generando enlace temporal…";
