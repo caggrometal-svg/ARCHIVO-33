@@ -7,6 +7,7 @@ import { Server } from "socket.io";
 import { TikTokLiveConnection, WebcastEvent } from "tiktok-live-connector";
 import { QueueManager } from "./queueManager.js";
 import { AIEngine } from "./aiEngine.js";
+import { getTikTokLiveConfig } from "./tiktokGate.js";
 import { torStatus, fetchOnionPage, validateOnionUrl } from "./torResearch.js";
 import { createRateLimiter, createConcurrencyLimiter } from "./torRateLimit.js";
 import { Centinela } from "./centinela.js";
@@ -160,7 +161,7 @@ app.post("/api/centinela/assistant/share", (req, res) => {
   if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
   try {
     const { token, expiresAt } = createCentinelaShareToken(900);
-    const baseUrl = String(process.env.CENTINELA_PUBLIC_BASE_URL || "https://archivo-33-tor-staging.onrender.com").replace(/\/$/, "");
+    const baseUrl = String(process.env.CENTINELA_PUBLIC_BASE_URL || "https://archivo-33-1.onrender.com").replace(/\/$/, "");
     return res.status(201).json({
       status: "ok",
       expiresAt,
@@ -354,8 +355,8 @@ function handleTikTokUnavailable(reason = "conexión no disponible", generation 
     });
   }
 
-  const username = (process.env.TIKTOK_USERNAME || "").replace(/^@/, "").trim();
-  if (username && !reconnectTimer) {
+  const liveConfig = getTikTokLiveConfig();
+  if (liveConfig.shouldConnect && !reconnectTimer) {
     const offline = /requested user isn't online/i.test(String(reason));
     const delay = offline ? 30000 : reconnectDelayMs;
     reconnectDelayMs = offline ? 30000 : Math.min(reconnectDelayMs * 2, 300000);
@@ -391,13 +392,14 @@ function describeTikTokError(error) {
 }
 
 async function connectTikTok() {
-  if (process.env.ENABLE_TIKTOK_LIVE !== "true") {
+  const liveConfig = getTikTokLiveConfig();
+  if (!liveConfig.enabled) {
     tiktokState = "simulation";
     emitStatus();
-    console.log("[tiktok] Integración desactivada; modo simulación activo.");
+    console.log("[tiktok] Integración LIVE desactivada; modo simulación activo.");
     return;
   }
-  const username = (process.env.TIKTOK_USERNAME || "").replace(/^@/, "").trim();
+  const username = liveConfig.username;
   if (!username) {
     tiktokState = "simulation";
     emitStatus();

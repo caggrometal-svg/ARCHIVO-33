@@ -50,7 +50,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Verify Render staging, Tor onion fetch and Vercel CORS
+      - name: Verify Render staging, Tor access gates, live research and preview CORS
         run: node backend/scripts/render-staging-smoke.js
         env:
           ARCHIVO33_BASE_URL: https://archivo-33-tor-staging.onrender.com

@@ -69,7 +69,7 @@ async function searchDuckDuckGoLite(query, signal) {
   const response = await fetch("https://lite.duckduckgo.com/lite/", {
     method: "POST",
     headers: {
-      "user-agent": "Mozilla/5.0 (compatible; ARCHIVO33/1.0; +https://archivo-33.vercel.app)",
+      "user-agent": "Mozilla/5.0 (compatible; ARCHIVO33/1.0; +https://archivo-33-frontend.onrender.com)",
       "accept": "text/html,application/xhtml+xml",
       "content-type": "application/x-www-form-urlencoded",
       "referer": "https://lite.duckduckgo.com/"
@@ -114,7 +114,7 @@ async function searchDuckDuckGo(query, signal) {
   const response = await fetch(url, {
     method: "POST",
     headers: {
-      "user-agent": "Mozilla/5.0 (compatible; ARCHIVO33/1.0; +https://archivo-33.vercel.app)",
+      "user-agent": "Mozilla/5.0 (compatible; ARCHIVO33/1.0; +https://archivo-33-frontend.onrender.com)",
       "accept": "text/html,application/xhtml+xml",
       "content-type": "application/x-www-form-urlencoded",
       "referer": "https://html.duckduckgo.com/"

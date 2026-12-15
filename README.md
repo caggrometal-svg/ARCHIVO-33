@@ -1,8 +1,8 @@
 # ARCHIVO 33 — EXPEDIENTE C33 LIVE
 
-Panel móvil vertical para operar respuestas de TikTok LIVE desde Android. Frontend estático en Vercel, backend Node.js + Express + Socket.IO en Render, Groq opcional y voz Web Speech del navegador.
+Panel móvil vertical para operar respuestas de TikTok LIVE desde Android. Frontend estático y backend Node.js + Express + Socket.IO alojados en Render, Groq opcional y voz Web Speech del navegador.
 
-## Arquitectura y despliegue
+## Arquitectura y despliegue\n\nConsulta también [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) y [docs/RENDER_OPERATIONS.md](docs/RENDER_OPERATIONS.md) para el mapa operativo y las reglas de despliegue.
 
 **Backend Render:** `https://archivo-33-1.onrender.com`
 
@@ -18,21 +18,22 @@ Para habilitar Tor en Render, cambia el servicio backend a runtime **Docker**, R
 
 Variables en Render:
 - `GROQ_API_KEY`: clave privada opcional; sin ella se usan expedientes locales.
-- `TIKTOK_USERNAME`: usuario sin @; vacío mantiene simulación.
+- `TIKTOK_USERNAME`: usuario sin @. `ENABLE_TIKTOK_LIVE=false` mantiene LIVE desactivado.
 - `FRONTEND_ORIGINS`: dominios públicos permitidos del frontend.
 - `TOR_SOCKS_URL`: proxy SOCKS de Tor; en la imagen Docker se configura como `socks5h://127.0.0.1:9050`.
 - `PORT`: Render lo asigna automáticamente.
 
-**Frontend Vercel:**
+**Frontend Render Static Site:**
+- Production URL: `https://archivo-33-frontend.onrender.com`
+- C33 preview URL: `https://archivo-33-preview.onrender.com` (staging; may remain suspended outside validation)
 - Repository: `caggrometal-svg/ARCHIVO-33`
-- Branch: `main`
+- Production branch: `main`
 - Root Directory: `frontend`
-- Framework: Other
-- Build Command: vacío
-- Output Directory: `.`
-- Backend por defecto: `https://archivo-33-1.onrender.com`, definido en `frontend/index.html`.
+- Build Command: `echo 'ARCHIVO 33 static frontend: no build required'`
+- Publish Directory: `.`
+- Backend selection: `frontend/app.js` uses the primary API in production and the isolated Tor staging API on the Render preview hostname.
 
-El panel Vercel y sus ajustes de proyecto son externos al repositorio; confirma allí Root Directory y dominio. No guardes `GROQ_API_KEY` en Vercel ni en el frontend.
+Keep API keys and control tokens out of the frontend. 
 
 ## Funciones
 
@@ -56,7 +57,7 @@ Centinela supervisa el backend ARCHIVO 33, los backends primario/secundario conf
 - La tabla `centinela_events` se crea automáticamente con índices por fecha y componente.
 - Los eventos no contienen texto de consultas, nombres de usuario, URLs ni credenciales.
 - Se conservan 30 días y se depuran diariamente.
-- La base de datos de observabilidad debe ser independiente de IAC33.
+- La base de datos de observabilidad debe estar dedicada exclusivamente a ARCHIVO 33.
 
 ### Recuperación automática segura
 - PostgreSQL: reconexión controlada cuando falla el ping.
@@ -101,11 +102,11 @@ node scripts/live-search-smoke.js
 
 ## Salir al aire desde Android
 
-1. Abre la URL pública de Vercel en Chrome Android, en vertical.
+1. Abre https://archivo-33-frontend.onrender.com en Chrome Android, en vertical.
 2. En Modo Control, toca ACTIVAR AUDIO y luego PROBAR AUDIO. Acepta el audio y verifica el volumen multimedia.
 3. Selecciona una voz española instalada. Se prefiere es-CL si Android la ofrece; no se bloquea la reproducción si no existe.
 4. Espera a que el estado indique backend conectado. Render Free puede tardar en despertar tras inactividad.
-5. Configura `TIKTOK_USERNAME` en Render sin @ y comprueba los logs; la conexión real solo queda demostrada cuando el conector informa conexión.
+5. Mantén `ENABLE_TIKTOK_LIVE=false` por defecto. Solo una prueba autorizada puede establecerlo en `true` junto con `TIKTOK_USERNAME`; después verifica conexión en logs.
 6. Prueba regalos, chat y follow con simulación. Verifica la prioridad de eventos pendientes.
 7. Toca el encabezado EXPEDIENTE C33 para entrar en Modo LIVE.
 8. En TikTok, inicia el LIVE y comparte pantalla del teléfono. Mantén ARCHIVO C33 en primer plano; evita bloquear el teléfono.
@@ -113,4 +114,4 @@ node scripts/live-search-smoke.js
 
 ## Límites y validación en vivo
 
-`GET /health` conserva HTTP 200 y `{"status":"ok"}`. El smoke test `backend/scripts/live-search-smoke.js` consulta proveedores públicos reales desde GitHub Actions; eso no demuestra conectividad desde Render. Las pruebas automatizadas tampoco demuestran bootstrap de Tor en Render, disponibilidad de Groq, recepción real de eventos TikTok, compatibilidad TTS de cada Android ni publicación de Vercel. La voz sale del navegador del teléfono, no del servidor ni de la cámara. La investigación Wikipedia aporta contexto de enciclopedia, no verificación periodística independiente.
+`GET /health` conserva HTTP 200 y `{"status":"ok"}`. El smoke test `backend/scripts/live-search-smoke.js` consulta proveedores públicos reales desde GitHub Actions; eso no demuestra conectividad desde Render. Las pruebas automatizadas tampoco demuestran bootstrap de Tor en Render, disponibilidad de Groq, recepción real de eventos TikTok, compatibilidad TTS de cada Android ni publicación del frontend. La voz sale del navegador del teléfono, no del servidor ni de la cámara. La investigación Wikipedia aporta contexto de enciclopedia, no verificación periodística independiente.

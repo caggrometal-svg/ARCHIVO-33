@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: Read-only operational diagnostics and authenticated incident-assistance exchange for ARCHIVO 33.
 servers:
-  - url: https://archivo-33-tor-staging.onrender.com
+  - url: https://archivo-33-1.onrender.com
 security:
   - ControlToken: []
 components:
