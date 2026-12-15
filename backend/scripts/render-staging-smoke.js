@@ -5,7 +5,14 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function fetchJson(url, options = {}) {
   const response = await fetch(url, { ...options, signal: AbortSignal.timeout(20_000) });
-  const body = await response.json();
+  const raw = await response.text();
+  let body;
+  try {
+    body = raw ? JSON.parse(raw) : {};
+  } catch {
+    throw new Error("NON_JSON_RESPONSE: HTTP " + response.status + " " +
+      (response.headers.get("content-type") || "unknown-content-type") + " " + raw.slice(0, 240));
+  }
   return { response, body };
 }
 
@@ -26,10 +33,22 @@ for (let attempt = 1; attempt <= 30; attempt += 1) {
 }
 if (!health) throw new Error("RENDER_HEALTH_FAILED: " + lastError);
 
-const ready = await fetchJson(base + "/ready");
-if (!ready.response.ok || ready.body.ready !== true || ready.body.checks?.database !== "ok") {
-  throw new Error("RENDER_READINESS_FAILED: " + JSON.stringify(ready.body).slice(0, 500));
+let ready = null;
+let readyError = "";
+for (let attempt = 0; attempt < 12; attempt += 1) {
+  try {
+    const result = await fetchJson(base + "/ready");
+    if (result.response.ok && result.body.ready === true && result.body.checks?.database === "ok") {
+      ready = result;
+      break;
+    }
+    readyError = "HTTP " + result.response.status + ": " + JSON.stringify(result.body).slice(0, 240);
+  } catch (error) {
+    readyError = error?.message || String(error);
+  }
+  if (attempt < 11) await sleep(5_000);
 }
+if (!ready) throw new Error("RENDER_READINESS_FAILED: " + readyError);
 
 const providerHealth = await fetchJson(base + "/api/health/providers");
 const requiredProviders = ["duckduckgo", "mojeek", "bingRss", "googleNewsRss", "wikipedia", "wikidata", "gdelt"];
