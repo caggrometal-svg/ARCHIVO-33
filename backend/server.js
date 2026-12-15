@@ -121,6 +121,19 @@ app.get("/api/centinela/events", async (req, res) => {
   const events = await centinela.recentEvents(req.query.limit);
   return res.status(200).json({ status: "ok", events });
 });
+app.post("/api/centinela/alerts/test", async (req, res) => {
+  res.set("Cache-Control", "no-store, private");
+  if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
+  const result = await sendCentinelaAlert({
+    id: "manual-" + Date.now().toString(36),
+    at: new Date().toISOString(),
+    level: "info",
+    component: "operator",
+    type: "test_alert",
+    detail: "Prueba del canal de alertas Centinela33"
+  });
+  return res.status(result.delivered ? 200 : 503).json({ status: result.delivered ? "ok" : "error", ...result });
+});
 app.get("/api/centinela/assistant/brief", async (req, res) => {
   res.set("Cache-Control", "no-store, private");
   if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
@@ -605,6 +618,11 @@ async function runCentinelaHealthCycle() {
     } else {
       centinela.recordCheck("frontend_cors", "not_configured", { message: "FRONTEND_ORIGINS vacío" });
     }
+    const alertsConfigured = Boolean(process.env.CENTINELA_ALERT_WEBHOOK_URL) && String(process.env.CENTINELA_ALERT_SECRET || "").length >= 32;
+    centinela.recordCheck("alerts", alertsConfigured ? "ok" : "not_configured", {
+      configured: alertsConfigured,
+      message: alertsConfigured ? "Webhook HTTPS y HMAC configurados" : "Falta URL HTTPS o secreto HMAC de 32 caracteres"
+    });
     centinela.recordCheck("socket_io", "ok", { connectedClients: io.engine.clientsCount });
 
     if (centinelaStore?.ready && Date.now() - lastPruneAt >= 24 * 60 * 60_000) {
