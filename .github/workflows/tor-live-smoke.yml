@@ -26,7 +26,7 @@ jobs:
       - name: Build backend with Tor
         run: docker build -t archivo33-tor-smoke ./backend
       - name: Start backend and Tor container
-        run: docker run -d --name archivo33-tor-smoke -p 3000:3000 archivo33-tor-smoke
+        run: docker run -d --name archivo33-tor-smoke -e TOR_PUBLIC_FETCH_ENABLED=true -p 3000:3000 archivo33-tor-smoke
       - name: Verify Tor exit and official Tor Project onion service
         run: node backend/scripts/tor-live-smoke.js
         env:

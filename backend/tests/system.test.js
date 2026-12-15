@@ -197,7 +197,7 @@ test("Directo33 does not invent content when an onion fetch fails",async()=>{
   const host="c".repeat(56)+".onion";
   const engine=new AIEngine({onionFetcher:async()=>{throw new Error("TOR_REQUEST_TIMEOUT");}});
   try{
-    const result=await engine.answerDetailed({text:"Resume http://"+host+"/archivo"});
+    const result=await engine.answerDetailed({text:"Resume http://"+host+"/archivo",allowTorResearch:true});
     assert.equal(result.tor.status,"unavailable");
     assert.equal(result.sources.length,0);
     assert.match(result.text,/No pude acceder/);
