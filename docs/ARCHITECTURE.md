@@ -25,7 +25,7 @@ These roles may share a backend process, but their responsibilities, credentials
 | Public research | `backend/webResearch.js` | DuckDuckGo, Mojeek, Bing RSS, Google News RSS, Wikipedia, Wikidata, GDELT; optional Brave/Tavily |
 | Automated checks | `.github/workflows/` | Backend tests and JavaScript syntax validation |
 
-The C33 supervisor modules are part of the consolidated release branch. They become production capabilities only after the reviewed PR is merged, Render deploys the commit, the production database initializes, and `/ready` plus the protected dashboard are verified.
+The C33 supervisor modules, local relevance ranking, authenticated manual question path, and expanded provider stack are part of the consolidated release branch. They become production capabilities only after the reviewed PR is merged, Render deploys the commit, the production database initializes, and `/ready` plus the protected dashboard are verified.
 
 ## 3. Centinela33 integration status
 

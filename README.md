@@ -43,9 +43,9 @@ Keep API keys and control tokens out of the frontend.
 - Voz: prioriza español de Chile si está instalado; si no, usa otra voz española o la predeterminada del dispositivo.
 - Eventos Socket.IO: `simulate_event`, `incoming_event`, `play_response`, `audio_finished`, `queue_update`, `connection_status`, `filtered_event`, `queue_rejected`, `system_message`.
 - Cola pendiente: gift > chat > follow. Una locución ya iniciada no se interrumpe.
-- Quince expedientes locales, memoria corta en RAM, filtros anti-repetición y contingencia local.
+- Quince expedientes locales, ranking por relevancia para evitar coincidencias débiles, memoria corta en RAM, filtros anti-repetición y contingencia local.
 - Las preguntas sustantivas consultan DuckDuckGo HTML, Mojeek, Bing RSS, Google News RSS, Wikipedia ES/EN, Wikidata y GDELT (para actualidad) en paralelo; Brave y Tavily son opcionales y requieren sus propias claves. El timeout global es de 9 segundos y se devuelven hasta 12 resultados deduplicados. Las respuestas incluyen hasta seis referencias con título, extracto, proveedor, identificador de proveedor y URL; el panel las muestra como enlaces y el endpoint `/api/responder` devuelve `sources` y `research`. Groq recibe esos resultados como contexto, pero un fragmento de buscador no equivale por sí solo a verificación independiente.
-- Navegación Tor aislada para direcciones onion v3: `GET /api/tor/status` y `POST /api/tor/fetch` con `{ "url": "http://<56-caracteres>.onion/" }`. Se bloquean hosts públicos, puertos no estándar, redirecciones fuera de `.onion`, tipos binarios y respuestas mayores de 512 KB.
+- Navegación Tor aislada para direcciones onion v3; permanece desactivada en producción hasta que un servicio Tor dedicado esté configurado y validado: `GET /api/tor/status` y `POST /api/tor/fetch` con `{ "url": "http://<56-caracteres>.onion/" }`. Se bloquean hosts públicos, puertos no estándar, redirecciones fuera de `.onion`, tipos binarios y respuestas mayores de 512 KB.
 - Groq recibe fecha y hora formateadas con zona America/Santiago. Las respuestas se limitan y sanitizan para voz.
 
 ## Centinela33 — supervisión y recuperación operativa
@@ -72,6 +72,7 @@ Centinela no modifica código, secretos, ramas Git ni producción por su cuenta.
 ### Panel y API
 - Panel móvil: `/centinela` (autorefresco cada 30 segundos).
 - Estado: `GET /api/centinela/status`.
+- Disponibilidad de proveedores (solo indicadores booleanos): `GET /api/health/providers`.
 - Historial: `GET /api/centinela/events?limit=60`.
 - Prueba de entrega de alertas: `POST /api/centinela/alerts/test`.
 - Preparar diagnóstico para ChatGPT: `GET /api/centinela/assistant/brief`.

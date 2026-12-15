@@ -9,6 +9,7 @@
   const overlay=$("startOverlay"), voiceSelect=$("voiceSelect"), modeToggle=$("modeToggle");
   let socket=null, audioUnlocked=false, voices=[], tiktokStatus="simulation", backendStatus="connecting";
   let controlToken=sessionStorage.getItem("archivo33-control-token")||"";
+  let controlToken=sessionStorage.getItem("archivo33-control-token")||"";
   let localMode=false, liveMode=false, lastLocalCase=-1, currentUtterance=null, wakeLock=null, eventKind="system";
   const LOCAL_CASES=[
     "Expediente local 001. Tunguska dejó registros de una explosión aérea en 1908. La hipótesis principal apunta a un objeto cósmico.",
@@ -167,6 +168,46 @@
   function sendSimulation(type,text){
     if(localMode||!socket?.connected){localResponse(type,text);return;}
     socket.emit("simulate_event",{type,text});
+  }
+  async function askBackend(question){
+    const query=String(question||"").trim();
+    if(!query){log("Escribe una pregunta antes de enviarla.");return;}
+    if(localMode){log("MODO LOCAL: consulta online no ejecutada.");return;}
+    if(!controlToken){
+      controlToken=String(window.prompt("Introduce CONTROL_TOKEN para autorizar la consulta:")||"").trim();
+      if(!controlToken){log("Consulta no enviada: falta autorización del operador.");return;}
+      sessionStorage.setItem("archivo33-control-token",controlToken);
+    }
+    const button=$("sendTest"),previous=button.textContent,controller=new AbortController();
+    button.disabled=true;button.textContent="CONSULTANDO…";setLiveStatus("CONSULTA DIRECTA33");
+    const timeout=window.setTimeout(()=>controller.abort(),25000);
+    const headers={"authorization":"Bearer "+controlToken};
+    try{
+      const authCheck=await fetch(backendUrl+"/api/centinela/status",{headers,cache:"no-store",signal:controller.signal});
+      if(!authCheck.ok){
+        controlToken="";sessionStorage.removeItem("archivo33-control-token");
+        throw new Error("CONTROL_TOKEN rechazado por Centinela33");
+      }
+      const response=await fetch(backendUrl+"/api/responder",{
+        method:"POST",cache:"no-store",signal:controller.signal,
+        headers:{...headers,"content-type":"application/json"},
+        body:JSON.stringify({query})
+      });
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(payload.code||payload.message||"HTTP "+response.status);
+      const answer=String(payload.response||"").trim();
+      if(!answer)throw new Error("El backend devolvió una respuesta vacía.");
+      $("captionLabel").textContent="DIRECTO33 · RESPUESTA";
+      $("subtitle").textContent=answer;
+      log("CONSULTA MANUAL: "+answer,"response");
+      logSources(payload.sources);renderSources(payload.sources,payload.research);
+      if(audioUnlocked)speak(answer,false,"chat");
+    }catch(error){
+      log("CONSULTA NO COMPLETADA: "+(error.name==="AbortError"?"tiempo de espera agotado":error.message));
+      $("searchStatus").textContent="CONSULTA NO COMPLETADA";
+    }finally{
+      window.clearTimeout(timeout);button.disabled=false;button.textContent=previous;
+    }
   }
   async function askBackend(question){
     const query=String(question||"").trim();
