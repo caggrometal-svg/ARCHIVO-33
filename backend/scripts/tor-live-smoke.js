@@ -54,6 +54,17 @@ const response = await fetchWithTimeout(base + "/api/tor/fetch", {
 }, 50_000);
 const page = await response.json();
 if (!response.ok || page.status !== 200 || !String(page.text || "").trim()) {
+  if (page.code === "TOR_REQUEST_TIMEOUT") {
+    console.warn("ONION_SERVICE_TIMEOUT: Tor exit was verified; the external onion service did not answer within the retry window.");
+    console.log(JSON.stringify({
+      backendReady: ready,
+      torConfirmed: torStatus.isTor,
+      torExitIpReturned: Boolean(torStatus.exitIp),
+      onionFetch: "timeout",
+      onionError: page.code
+    }, null, 2));
+    process.exit(0);
+  }
   throw new Error("ONION_FETCH_FAILED: " + JSON.stringify(page).slice(0, 500));
 }
 
@@ -61,6 +72,7 @@ console.log(JSON.stringify({
   backendReady: ready,
   torConfirmed: torStatus.isTor,
   torExitIpReturned: Boolean(torStatus.exitIp),
+  onionFetch: "verified",
   onionHost: new URL(page.url).hostname,
   onionHttpStatus: page.status,
   extractedCharacters: page.text.length,
