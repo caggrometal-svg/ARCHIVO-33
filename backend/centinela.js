@@ -60,13 +60,6 @@ export class Centinela {
     const chronological = [...history].reverse();
     for (const event of chronological) {
       const detail = event.detail || {};
-      if (event.type === "health_transition" && !this.checks[event.component]) {
-        this.checks[event.component] = {
-          status: detail.to || "unknown",
-          checkedAt: event.at,
-          detail
-        };
-      }
       if (event.type === "provider_result" || event.type === "provider_failure") {
         const name = safeText(detail.provider || "Other", 60);
         const current = this.providers.get(name) || {
@@ -93,6 +86,15 @@ export class Centinela {
           current.nextRetryAt = null;
         }
         this.providers.set(name, current);
+      }
+    }
+    for (const event of history) {
+      if (event.type === "health_transition" && !this.checks[event.component]) {
+        this.checks[event.component] = {
+          status: event.detail?.to || "unknown",
+          checkedAt: event.at,
+          detail: event.detail || {}
+        };
       }
     }
     if (typeof this.store.summary === "function") {
