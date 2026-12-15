@@ -104,7 +104,11 @@ test("Centinela replays buffered events after persistence recovers", async () =>
 
 test("Centinela restores checks, providers, incidents and rolling counters after restart", async () => {
   const history = [
-    { id: 5, at: "2026-12-15T00:05:00.000Z", level: "info", component: "database", type: "health_transition", detail: { from: "unknown", to: "ok" } },
+    { id: 8, at: "2026-12-15T00:08:00.000Z", level: "info", component: "tor", type: "health_transition", detail: { from: "down", to: "ok" } },
+    { id: 7, at: "2026-12-15T00:08:00.000Z", level: "info", component: "tor", type: "health_recovered", detail: { from: "down", to: "ok" } },
+    { id: 6, at: "2026-12-15T00:07:00.000Z", level: "critical", component: "tor", type: "health_down", detail: { incidentId: "tor-incident", message: "TOR_TIMEOUT" } },
+    { id: 5, at: "2026-12-15T00:06:00.000Z", level: "critical", component: "tor", type: "health_transition", detail: { from: "ok", to: "down" } },
+    { id: 4, at: "2026-12-15T00:05:00.000Z", level: "info", component: "database", type: "health_transition", detail: { from: "unknown", to: "ok" } },
     { id: 4, at: "2026-12-15T00:04:00.000Z", level: "info", component: "directo33", type: "request_completed", detail: { durationMs: 140, queryType: "chat", sourceCount: 2, torStatus: "verified" } },
     { id: 3, at: "2026-12-15T00:03:00.000Z", level: "info", component: "search", type: "provider_result", detail: { provider: "Bing", resultCount: 4 } },
     { id: 2, at: "2026-12-15T00:02:00.000Z", level: "warning", component: "search", type: "provider_error", detail: { incidentId: "incident-1", message: "Mojeek HTTP 403" } },
@@ -126,6 +130,8 @@ test("Centinela restores checks, providers, incidents and rolling counters after
   assert.equal(status.totals.requests, 1);
   assert.equal(status.tor.verified, 1);
   assert.equal(status.checks.database.status, "ok");
+  assert.equal(status.checks.tor.status, "ok");
+  assert.equal(status.incidents.find(incident => incident.id === "tor-incident").resolvedAt, "2026-12-15T00:08:00.000Z");
   assert.equal(status.providers.find(provider => provider.name === "Bing").results, 4);
   assert.equal(status.providers.find(provider => provider.name === "Mojeek").failures, 1);
   assert.equal(status.incidents[0].id, "incident-1");
