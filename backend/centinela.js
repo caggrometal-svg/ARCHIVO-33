@@ -48,7 +48,7 @@ export class Centinela {
 
   async hydrateFromStore() {
     if (!this.store?.ready) return;
-    const history = await this.store.recentEvents(200);
+    const history = await this.store.recentEvents(1000);
     this.events = history.slice(0, MAX_EVENTS).map(event => ({
       at: new Date(event.at).toISOString(),
       level: event.level,
@@ -59,19 +59,6 @@ export class Centinela {
     const chronological = [...history].reverse();
     for (const event of chronological) {
       const detail = event.detail || {};
-      if (event.type === "request_completed" || event.type === "request_failed") {
-        this.total += 1;
-        if (event.type === "request_failed") this.failed += 1;
-        else {
-          this.succeeded += 1;
-          const sourceCount = Math.max(0, Number(detail.sourceCount) || 0);
-          if (sourceCount) this.withSources += 1;
-          else if (detail.queryType === "chat") this.withoutSources += 1;
-          if (Object.hasOwn(this.tor, detail.torStatus)) this.tor[detail.torStatus] += 1;
-        }
-        this.lastRequestAt = event.at;
-        this.lastDurationMs = Math.max(0, Number(detail.durationMs) || 0);
-      }
       if (event.type === "health_transition" && !this.checks[event.component]) {
         this.checks[event.component] = {
           status: detail.to || "unknown",
@@ -103,6 +90,21 @@ export class Centinela {
         }
         this.providers.set(name, current);
       }
+    }
+    if (typeof this.store.summary === "function") {
+      const summary = await this.store.summary(30);
+      this.total = Number(summary.requests) || 0;
+      this.succeeded = Number(summary.succeeded) || 0;
+      this.failed = Number(summary.failed) || 0;
+      this.withSources = Number(summary.with_sources) || 0;
+      this.withoutSources = Number(summary.without_sources) || 0;
+      this.tor = {
+        verified: Number(summary.tor_verified) || 0,
+        unavailable: Number(summary.tor_unavailable) || 0,
+        blocked: Number(summary.tor_blocked) || 0
+      };
+      this.lastRequestAt = summary.last_request_at ? new Date(summary.last_request_at).toISOString() : null;
+      this.lastDurationMs = summary.last_duration_ms === null ? null : Math.max(0, Number(summary.last_duration_ms) || 0);
     }
     this.incidents = history
       .filter(event => event.detail?.incidentId)
@@ -271,7 +273,7 @@ export class Centinela {
       : states.includes("degraded") || this.failed > 0 || this.persistence.status === "degraded" ? "degraded"
       : "healthy";
     return {
-      state, startedAt: this.startedAt,
+      state, startedAt: this.startedAt, metricsWindowDays: 30,
       totals: { requests: this.total, succeeded: this.succeeded, failed: this.failed, withSources: this.withSources, withoutSources: this.withoutSources },
       lastRequestAt: this.lastRequestAt, lastDurationMs: this.lastDurationMs,
       providers: [...this.providers.entries()].map(([name, stats]) => ({
