@@ -17,7 +17,12 @@ export async function sendCentinelaAlert(incident) {
   recent.set(fingerprint, now);
   for (const [key, at] of recent) if (now - at > 10 * 60_000) recent.delete(key);
 
+  const detail = String(incident.detail || "").slice(0, 300);
+  const message = "[Centinela33] " + String(incident.level || "warning").toUpperCase() +
+    " · " + String(incident.component || "system") + " · " + String(incident.type || "incident") + " · " + detail;
   const payload = {
+    text: message,
+    content: message,
     source: "Centinela33",
     service: "ARCHIVO 33",
     incident: {
@@ -26,7 +31,7 @@ export async function sendCentinelaAlert(incident) {
       level: incident.level,
       component: incident.component,
       type: incident.type,
-      detail: incident.detail
+      detail
     },
     policy: "No query text, usernames, URLs, credentials or tokens are transmitted."
   };
