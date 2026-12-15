@@ -13,7 +13,8 @@ Para habilitar Tor en Render, cambia el servicio backend a runtime **Docker**, R
 - Root Directory: `backend`
 - Build: `npm install`
 - Start: `npm start`
-- Health Check: `/health`
+- Liveness: `/health`
+- Readiness: `/ready` (requires Centinela PostgreSQL persistence)
 
 Variables en Render:
 - `GROQ_API_KEY`: clave privada opcional; sin ella se usan expedientes locales.
@@ -68,7 +69,7 @@ Centinela supervisa el backend ARCHIVO 33, la persistencia PostgreSQL, búsqueda
 Centinela no modifica código, secretos, ramas Git ni producción por su cuenta. Las correcciones automáticas se limitan a reconectar, reintentar y aislar temporalmente proveedores fallidos. Las acciones de mayor impacto requieren intervención del operador.
 
 ### Panel y API
-- Panel móvil: `/centinela`.
+- Panel móvil: `/centinela` (autorefresco cada 30 segundos).
 - Estado: `GET /api/centinela/status`.
 - Historial: `GET /api/centinela/events?limit=60`.
 - Preparar diagnóstico para ChatGPT: `GET /api/centinela/assistant/brief`.
