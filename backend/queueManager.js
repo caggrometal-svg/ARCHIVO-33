@@ -7,6 +7,27 @@ export class QueueManager {
     this.busy = false;
     this.audioClientId = null;
     this.audioWaiter = null;
+    this.currentStartedAt = null;
+    this.lastCompletedAt = null;
+    this.lastErrorAt = null;
+    this.lastErrorCode = null;
+    this.completedCount = 0;
+    this.failedCount = 0;
+  }
+
+  snapshot() {
+    return {
+      pending: this.items.length,
+      busy: this.busy,
+      audioClientConnected: Boolean(this.audioClientId),
+      currentStartedAt: this.currentStartedAt ? new Date(this.currentStartedAt).toISOString() : null,
+      processingDurationMs: this.currentStartedAt ? Date.now() - this.currentStartedAt : 0,
+      lastCompletedAt: this.lastCompletedAt,
+      lastErrorAt: this.lastErrorAt,
+      lastErrorCode: this.lastErrorCode,
+      completed: this.completedCount,
+      failed: this.failedCount
+    };
   }
 
   priority(type) {
@@ -85,10 +106,13 @@ export class QueueManager {
     this.busy = true;
 
     const item = this.items.shift();
+    this.currentStartedAt = Date.now();
     this.emitQueueSize();
 
     try {
       const result = item.preparedResponse ?? await item.respond();
+      this.completedCount += 1;
+      this.lastCompletedAt = new Date().toISOString();
       const response = typeof result === "string" ? result : String(result?.text || "Expediente abierto.");
       const sources = Array.isArray(result?.sources) ? result.sources : [];
 
@@ -123,10 +147,14 @@ export class QueueManager {
       });
       await confirmation;
     } catch (error) {
+      this.failedCount += 1;
+      this.lastErrorAt = new Date().toISOString();
+      this.lastErrorCode = String(error?.code || error?.name || "QUEUE_PROCESSING_ERROR").slice(0, 60);
       console.error("[queue] Error procesando evento:", error?.message || error);
       this.io.emit("system_message", "Evento registrado. La respuesta automática no estuvo disponible.");
     } finally {
       this.busy = false;
+      this.currentStartedAt = null;
       this.emitQueueSize();
       if (this.items.length) queueMicrotask(() => void this.process());
     }
