@@ -1,11 +1,16 @@
 # ARCHIVO 33 — EXPEDIENTE C33 LIVE
 
-Panel móvil vertical para operar respuestas de TikTok LIVE desde Android. Frontend estático en Vercel, backend Node.js + Express + Socket.IO en Render, Groq opcional y voz Web Speech del navegador.
+Panel móvil vertical para operar respuestas de TikTok LIVE desde Android. Frontend estático y backend Node.js + Express + Socket.IO alojados en Render, Groq opcional y voz Web Speech del navegador.
 
 ## Arquitectura y despliegue
 
-**Backend Render:** `https://archivo-33-1.onrender.com`
+**Frontend Render Static Site:** `https://archivo-33-frontend.onrender.com`
+- Repository: `caggrometal-svg/ARCHIVO-33`
+- Branch: `main`
+- Publish Directory: `frontend`
+- Build: no requiere compilación.
 
+**Backend Render:** `https://archivo-33-1.onrender.com`
 - Repository: `caggrometal-svg/ARCHIVO-33`
 - Branch: `main`
 - Root Directory: `backend`
@@ -13,22 +18,13 @@ Panel móvil vertical para operar respuestas de TikTok LIVE desde Android. Front
 - Start: `npm start`
 - Health Check: `/health`
 
-Variables en Render:
+Variables en el backend Render:
 - `GROQ_API_KEY`: clave privada opcional; sin ella se usan expedientes locales.
 - `TIKTOK_USERNAME`: usuario sin @; vacío mantiene simulación.
-- `FRONTEND_ORIGINS`: por ejemplo `https://archivo-33.vercel.app`.
+- `FRONTEND_ORIGINS`: `https://archivo-33-frontend.onrender.com`.
 - `PORT`: Render lo asigna automáticamente.
 
-**Frontend Vercel:**
-- Repository: `caggrometal-svg/ARCHIVO-33`
-- Branch: `main`
-- Root Directory: `frontend`
-- Framework: Other
-- Build Command: vacío
-- Output Directory: `.`
-- Backend por defecto: `https://archivo-33-1.onrender.com`, definido en `frontend/index.html`.
-
-El panel Vercel y sus ajustes de proyecto son externos al repositorio; confirma allí Root Directory y dominio. No guardes `GROQ_API_KEY` en Vercel ni en el frontend.
+El frontend utiliza `https://archivo-33-1.onrender.com` como backend predeterminado. No guardar secretos en el frontend.
 
 ## Funciones
 
@@ -58,7 +54,7 @@ node --check ../frontend/app.js
 
 ## Salir al aire desde Android
 
-1. Abre la URL pública de Vercel en Chrome Android, en vertical.
+1. Abre `https://archivo-33-frontend.onrender.com` en Chrome Android, en vertical.
 2. En Modo Control, toca ACTIVAR AUDIO y luego PROBAR AUDIO. Acepta el audio y verifica el volumen multimedia.
 3. Selecciona una voz española instalada. Se prefiere es-CL si Android la ofrece; no se bloquea la reproducción si no existe.
 4. Espera a que el estado indique backend conectado. Render Free puede tardar en despertar tras inactividad.
@@ -70,4 +66,4 @@ node --check ../frontend/app.js
 
 ## Límites y validación en vivo
 
-`GET /health` conserva HTTP 200 y `{"status":"ok"}`. Las pruebas automatizadas no demuestran conectividad externa de Render, disponibilidad de Groq, recepción real de eventos TikTok, compatibilidad TTS de cada Android ni publicación de Vercel. La voz sale del navegador del teléfono, no del servidor ni de la cámara. La investigación Wikipedia aporta contexto de enciclopedia, no verificación periodística independiente.
+`GET /health` conserva HTTP 200 y `{"status":"ok"}`. Las pruebas automatizadas no demuestran conectividad externa de Render, disponibilidad de Groq, recepción real de eventos TikTok, compatibilidad TTS de cada Android ni publicación del frontend. La voz sale del navegador del teléfono, no del servidor ni de la cámara. La investigación Wikipedia aporta contexto de enciclopedia, no verificación periodística independiente.
