@@ -19,7 +19,12 @@ import { parseCentinelaTargets, probeCentinelaTarget } from "./centinelaTargets.
 
 const app = express();
 let lastInboundAt = Date.now();
-app.use((_req, _res, next) => { lastInboundAt = Date.now(); next(); });
+app.use((req, _res, next) => {
+  const remote = String(req.socket?.remoteAddress || "");
+  const internal = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(remote);
+  if (!internal && req.path !== "/health" && req.path !== "/ready") lastInboundAt = Date.now();
+  next();
+});
 app.set("trust proxy", 1);
 const server = http.createServer(app);
 const allowedOrigins = (process.env.FRONTEND_ORIGINS || "")
