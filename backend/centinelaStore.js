@@ -3,18 +3,19 @@ import pg from "pg";
 const { Pool } = pg;
 
 export class CentinelaStore {
-  constructor(connectionString = process.env.CENTINELA_DATABASE_URL) {
+  constructor(connectionString = process.env.CENTINELA_DATABASE_URL, { PoolClass = Pool } = {}) {
     if (!connectionString) throw new Error("CENTINELA_DATABASE_URL_REQUIRED");
     const connectionUrl = new URL(connectionString);
     connectionUrl.searchParams.set("sslmode", "verify-full");
     connectionUrl.searchParams.set("application_name", "centinela33");
     this.connectionString = connectionUrl.toString();
+    this.PoolClass = PoolClass;
     this.pool = this.createPool();
     this.ready = false;
   }
 
   createPool() {
-    return new Pool({
+    return new this.PoolClass({
       connectionString: this.connectionString,
       max: 3,
       connectionTimeoutMillis: 5000,
