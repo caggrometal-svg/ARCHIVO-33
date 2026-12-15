@@ -6,9 +6,6 @@ on:
     paths:
       - "backend/**"
       - ".github/workflows/tor-live-smoke.yml"
-  push:
-    branches:
-      - feat/centinela-render-clean-151226
   workflow_dispatch:
 
 concurrency:
@@ -43,7 +40,7 @@ jobs:
 
 
   render-staging-live:
-    if: always() && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
+    if: github.event_name == 'workflow_dispatch'
     needs: docker-tor-live
     runs-on: ubuntu-latest
     timeout-minutes: 10
