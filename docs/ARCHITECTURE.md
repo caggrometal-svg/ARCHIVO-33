@@ -1,0 +1,80 @@
+# ARCHIVO 33 — Architecture baseline
+
+**Updated:** 2026-12-15  
+**Canonical repository:** `caggrometal-svg/ARCHIVO-33`  
+**Production platform:** Render  
+**Default branch:** `main`
+
+## 1. Product boundaries
+
+ARCHIVO 33 contains two cooperating roles:
+
+- **Directo33 (D33):** receives audience events and questions, obtains a response, and presents it in the operator interface. The browser owns speech playback.
+- **Centinela33 (C33):** observes service health, provider quality, queue state, persistence, and incidents. It reports and recommends bounded recovery; it must not silently change production code or restart remote services.
+
+These roles may share a backend process, but their responsibilities, credentials, routes, and telemetry must remain logically separated.
+
+## 2. Current code in `main`
+
+| Component | Location | Current responsibility |
+|---|---|---|
+| Operator UI | `frontend/` | Mobile-first control/LIVE interface, Socket.IO client, browser speech |
+| HTTP and Socket.IO server | `backend/server.js` | API, event intake, queue, TikTok connector |
+| Response engine | `backend/aiEngine.js` | Local dossier and optional AI response |
+| Queue | `backend/queueManager.js` | Event ordering and audio acknowledgement |
+| Public research | `backend/webResearch.js` | Lightweight public-source lookup |
+| Automated checks | `.github/workflows/` | Backend tests and JavaScript syntax validation |
+
+The current `main` branch does **not** yet contain the full Centinela33 implementation described in PR #34. Do not describe C33 persistence, alert delivery, autonomous monitoring, or the supervisor dashboard as production capabilities until that implementation is reviewed, merged, deployed, and verified.
+
+## 3. Centinela33 integration status
+
+PR #34 contains the proposed C33 modules and tests, including:
+
+- `backend/centinela.js`, `centinelaStore.js`, `centinelaTargets.js`
+- `centinelaAlerts.js`, `centinelaDashboard.js`, `centinelaShare.js`
+- protected supervisor routes, health checks, persistence, and incident handling
+
+The PR remains a draft and is not mergeable against the current `main`. Its GitHub Actions runs succeeded, but that alone is not approval for production. Its Tor staging service is currently suspended. Rebase/reconciliation and a live staging validation are required before production rollout.
+
+A separate Render service named `c33-backend` points to repository `caggrometal-svg/C-33`. That repository could not be inspected through the current GitHub access path. Treat this service as an unresolved legacy/integration boundary; do not delete, suspend, or merge it into the new design until its code and consumers are reviewed.
+
+## 4. Render service map
+
+| Render service | Role | Branch currently configured | State observed |
+|---|---|---|---|
+| `archivo-33-frontend` | Production static UI | `chore/remove-vercel-migrate-render-static` | Live; branch ref synchronized to current `main` commit |
+| `ARCHIVO-33-1` | Primary production API | `main` | Free plan; latest deploy succeeded |
+| `ARCHIVO-33` | Secondary API | `main` | Free plan; auto-deploy enabled |
+| `archivo-33-staging` | Backend staging | `fix/live-readiness-diagnostics-131226` | Free plan; live |
+| `archivo-33-staging-ui` | UI staging | `staging/directo33-integration-141226` | Active |
+| `archivo-33-tor-staging` | Isolated Tor/C33 validation | `feat/archive33-internet-tor` | Suspended |
+| `c33-backend` | Separate C-33 service | `main` | Not suspended; recent recorded deploy attempts failed |
+
+The production UI and API URLs are:
+
+- UI: https://archivo-33-frontend.onrender.com
+- Primary API: https://archivo-33-1.onrender.com
+- Secondary API: https://archivo-33.onrender.com
+
+The production UI's Render service still watches a branch alias rather than the literal `main` branch. Its branch ref currently points to the same commit as `main`; Render service settings must be changed to `main` when an authorized service-settings editor is available.
+
+## 5. Deployment and safety rules
+
+1. `main` is the only production release source.
+2. Feature work uses short-lived branches and pull requests.
+3. Deploy a candidate to staging and validate HTTP health, readiness, CORS, Socket.IO, response flow, and browser audio before production.
+4. Do not merge a draft PR or a PR with unresolved conflicts.
+5. TikTok LIVE must remain disabled until an explicit opt-in guard is present in the deployed code and the operator authorizes a live test.
+6. Keep provider keys, control tokens, database URLs, and webhook secrets in Render environment variables only. Never commit their values.
+7. Do not add uptime pings or keep-alive jobs that consume free instance hours.
+8. Do not create paid Render resources, paid databases, or paid external API dependencies.
+
+## 6. Verified GitHub baseline
+
+At this revision, the current `main` commit's two GitHub Actions workflows completed successfully:
+
+- `ARCHIVO 33 CI`
+- `Backend tests`
+
+These checks establish automated test/syntax success only. They do not establish TikTok LIVE connectivity, third-party provider availability, Android speech compatibility, or full production D33↔C33 operation.
