@@ -10,6 +10,10 @@ import { AIEngine } from "./aiEngine.js";
 import { torStatus, fetchOnionPage, validateOnionUrl } from "./torResearch.js";
 import { createRateLimiter, createConcurrencyLimiter } from "./torRateLimit.js";
 import { Centinela } from "./centinela.js";
+import { CentinelaStore } from "./centinelaStore.js";
+import { sendCentinelaAlert } from "./centinelaAlerts.js";
+import { centinelaDashboard } from "./centinelaDashboard.js";
+import { researchPublicSources } from "./webResearch.js";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -42,8 +46,12 @@ const io = new Server(server, {
   cors: { origin: allowedOrigins.length ? allowedOrigins : "*", methods: ["GET", "POST"] }
 });
 const queue = new QueueManager(io);
-const centinela = new Centinela();
-const ai = new AIEngine({ onProviderObservation: observation => centinela.recordProvider(observation) });
+const centinelaStore = process.env.CENTINELA_DATABASE_URL ? new CentinelaStore() : null;
+const centinela = new Centinela({ store: centinelaStore, onAlert: sendCentinelaAlert });
+const ai = new AIEngine({
+  onProviderObservation: observation => centinela.recordProvider(observation),
+  shouldSkipProvider: provider => centinela.shouldSkipProvider(provider)
+});
 
 async function monitoredAnswer(args) {
   const startedAt = Date.now();
@@ -76,10 +84,40 @@ const USER_WINDOW_MS = 12_000;
 const MAX_USER_MESSAGES = 5;
 
 app.get("/", (_req, res) => res.json({ name: "ARCHIVO 33", status: "ok", mode: tiktokState }));
-app.get("/health", (_req, res) => res.status(200).json({ status: "ok", service: "ARCHIVO 33", groqConfigured: Boolean(process.env.GROQ_API_KEY) }));
+app.get("/health", (_req, res) => res.status(200).json({
+  status: "ok", service: "ARCHIVO 33", groqConfigured: Boolean(process.env.GROQ_API_KEY),
+  supervisor: "Centinela33", persistence: centinela.snapshot().persistence.status
+}));
+app.get("/ready", (_req, res) => {
+  const databaseReady = Boolean(centinelaStore?.ready);
+  const status = databaseReady ? 200 : 503;
+  return res.status(status).json({
+    ready: databaseReady,
+    service: "ARCHIVO 33",
+    checks: { database: databaseReady ? "ok" : centinelaStore ? "connecting_or_degraded" : "not_configured" }
+  });
+});
+app.get("/centinela", (_req, res) => res.type("html").send(centinelaDashboard));
 app.get("/api/centinela/status", (req, res) => {
   if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
-  return res.status(200).json({ status: "ok", supervisor: "Centinela33", ...centinela.snapshot() });
+  return res.status(200).json({ status: "ok", supervisor: "Centinela33", ...centinela.snapshot(), queue: queue.snapshot() });
+});
+app.get("/api/centinela/events", async (req, res) => {
+  if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
+  const events = await centinela.recentEvents(req.query.limit);
+  return res.status(200).json({ status: "ok", events });
+});
+app.get("/api/centinela/assistant/brief", async (req, res) => {
+  if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
+  return res.status(200).json({
+    status: "ok",
+    generatedAt: new Date().toISOString(),
+    service: "ARCHIVO 33",
+    supervisor: centinela.snapshot(),
+    queue: queue.snapshot(),
+    events: await centinela.recentEvents(40),
+    safeActions: ["Revisar el componente con estado down o degraded", "Comprobar los últimos eventos persistidos", "No modificar producción sin autorización del operador"]
+  });
 });
 
 app.post("/api/responder", async (req, res) => {
@@ -375,7 +413,117 @@ io.on("connection", socket => {
 });
 
 const port = Number(process.env.PORT || 3000);
+let healthCycleRunning = false;
+let lastTorProbeAt = 0;
+let lastSearchProbeAt = 0;
+let lastGroqProbeAt = 0;
+let lastPruneAt = 0;
+
+async function runCentinelaHealthCycle() {
+  if (healthCycleRunning) return;
+  healthCycleRunning = true;
+  try {
+    const selfStarted = Date.now();
+    try {
+      const response = await fetch("http://127.0.0.1:" + port + "/health", { signal: AbortSignal.timeout(4000) });
+      centinela.recordCheck("archivo33_http", response.ok ? "ok" : "down", { code: "HTTP_" + response.status, durationMs: Date.now() - selfStarted });
+    } catch (error) {
+      centinela.recordCheck("archivo33_http", "down", { message: String(error?.name || "HTTP_SELF_CHECK_FAILED") });
+    }
+
+    if (centinelaStore) {
+      try {
+        await centinelaStore.ping();
+        centinela.recordCheck("database", "ok", { engine: "PostgreSQL" });
+      } catch {
+        try {
+          await centinelaStore.reconnect();
+          centinela.addIncident("database", "automatic_recovery", "Conexión PostgreSQL restablecida mediante reconexión segura", "warning");
+          centinela.recordCheck("database", "ok", { engine: "PostgreSQL", recovered: true });
+        } catch (error) {
+          centinela.recordCheck("database", "down", { message: String(error?.code || "DATABASE_UNAVAILABLE") });
+        }
+      }
+    } else {
+      centinela.recordCheck("database", "not_configured", { message: "Falta CENTINELA_DATABASE_URL" });
+    }
+
+    if (Date.now() - lastGroqProbeAt >= 5 * 60_000) {
+      lastGroqProbeAt = Date.now();
+      const groq = await ai.probeGroq();
+      centinela.recordCheck("groq", groq.status, groq.code ? { message: groq.code } : { configured: groq.status !== "not_configured" });
+    }
+
+    if (process.env.TOR_SOCKS_URL && Date.now() - lastTorProbeAt >= 5 * 60_000) {
+      lastTorProbeAt = Date.now();
+      try {
+        const tor = await torStatus();
+        centinela.recordCheck("tor", tor.isTor ? "ok" : "degraded", { isTor: tor.isTor });
+      } catch (error) {
+        centinela.recordCheck("tor", "down", { message: String(error?.message || "TOR_UNAVAILABLE").slice(0, 80) });
+      }
+    } else if (!process.env.TOR_SOCKS_URL) {
+      centinela.recordCheck("tor", "not_configured", { message: "Tor no está configurado en este servicio" });
+    }
+
+    if (Date.now() - lastSearchProbeAt >= 5 * 60_000) {
+      lastSearchProbeAt = Date.now();
+      const observations = [];
+      const sources = await researchPublicSources(
+        "ARCHIVO 33 verificación de conectividad y fuentes públicas",
+        7000,
+        observation => { observations.push(observation); centinela.recordProvider(observation); },
+        provider => centinela.shouldSkipProvider(provider)
+      );
+      const successful = observations.filter(item => item.outcome === "ok").length;
+      const failed = observations.filter(item => item.outcome === "error").length;
+      centinela.recordCheck("search", sources.length && failed === 0 ? "ok" : sources.length ? "degraded" : "down", {
+        sources: sources.length, providersOk: successful, providersFailed: failed
+      });
+    }
+
+    const queueState = queue.snapshot();
+    centinela.recordCheck("queue", queueState.processingDurationMs > 30_000 ? "degraded" : "ok", {
+      pending: queueState.pending, busy: queueState.busy, audioClientConnected: queueState.audioClientConnected,
+      processingDurationMs: queueState.processingDurationMs
+    });
+
+    const liveEnabled = process.env.ENABLE_TIKTOK_LIVE === "true";
+    centinela.recordCheck("tiktok", !liveEnabled ? "disabled" : tiktokState === "connected" ? "ok" : tiktokState === "connecting" ? "degraded" : "down", {
+      mode: tiktokState, liveEnabled
+    });
+    centinela.recordCheck("socket_io", "ok", { connectedClients: io.engine.clientsCount });
+
+    if (centinelaStore?.ready && Date.now() - lastPruneAt >= 24 * 60 * 60_000) {
+      lastPruneAt = Date.now();
+      await centinela.prune();
+    }
+  } catch (error) {
+    centinela.addIncident("centinela", "health_cycle_error", String(error?.code || error?.name || "HEALTH_CYCLE_ERROR"), "critical");
+  } finally {
+    healthCycleRunning = false;
+  }
+}
+
 server.listen(port, "0.0.0.0", () => {
   console.log("[server] ARCHIVO 33 escuchando en puerto " + port);
-  void connectTikTok();
+  void (async () => {
+    await centinela.initialize();
+    await runCentinelaHealthCycle();
+    void connectTikTok();
+  })();
 });
+const healthTimer = setInterval(() => void runCentinelaHealthCycle(), 60_000);
+healthTimer.unref?.();
+
+async function shutdown(signal) {
+  console.log("[server] Cerrando por " + signal);
+  clearInterval(healthTimer);
+  server.close(async () => {
+    try { await centinelaStore?.close(); } catch {}
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 10_000).unref?.();
+}
+process.once("SIGTERM", () => void shutdown("SIGTERM"));
+process.once("SIGINT", () => void shutdown("SIGINT"));
