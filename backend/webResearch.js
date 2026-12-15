@@ -315,7 +315,7 @@ export async function researchPublicSources(question, timeoutMs = 9000, onProvid
   try {
     const providers = [
       { name: "DuckDuckGo", task: signal => searchDuckDuckGo(question, signal) },
-      { name: "Mojeek", task: () => searchMojeek(question, controller.signal) },
+      { name: "Mojeek", task: signal => searchMojeek(question, signal) },
       ...RSS_ENDPOINTS.map(provider => ({
         name: provider.name,
         task: signal => searchRss(provider, question, signal)
