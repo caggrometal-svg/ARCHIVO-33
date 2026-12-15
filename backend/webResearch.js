@@ -3,8 +3,8 @@ const WIKIPEDIA_ENDPOINTS = [
   ["wikipedia-en", "https://en.wikipedia.org/w/api.php"]
 ];
 
-const CURRENT_INTENT = /\\b(hoy|actual|actualidad|últim[oa]s?|noticia|noticias|ahora|reciente|fecha|cuándo|cuanto|cuánt[oa]s?|cifra|precio|cotización|presidente|elección|resultado|verifica|confirm[ao]|202[5-9]|20[3-9][0-9])\\b/i;
-const SMALL_TALK = /^(hola|buenas|buenos días|buenas tardes|buenas noches|gracias|muchas gracias|jaja+|jeje+|xd+|ok|vale|sí|no|adiós|chao)[.!?\\s]*$/i;
+const CURRENT_INTENT = /\b(hoy|actual|actualidad|últim[oa]s?|noticia|noticias|ahora|reciente|fecha|cuándo|cuanto|cuánt[oa]s?|cifra|precio|cotización|presidente|elección|resultado|verifica|confirm[ao]|202[5-9]|20[3-9][0-9])\b/i;
+const SMALL_TALK = /^(hola|buenas|buenos días|buenas tardes|buenas noches|gracias|muchas gracias|jaja+|jeje+|xd+|ok|vale|sí|no|adiós|chao)[.!?\s]*$/i;
 
 export function needsWebResearch(question = "") {
   const query = String(question).trim();
@@ -12,7 +12,7 @@ export function needsWebResearch(question = "") {
 }
 
 function clean(value, max = 700) {
-  return String(value ?? "").replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim().slice(0, max);
+  return String(value ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 }
 
 async function searchWikipedia(provider, endpoint, query, signal) {
