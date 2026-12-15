@@ -15,8 +15,11 @@ import { sendCentinelaAlert } from "./centinelaAlerts.js";
 import { centinelaDashboard } from "./centinelaDashboard.js";
 import { createCentinelaShareToken, verifyCentinelaShareToken } from "./centinelaShare.js";
 import { researchPublicSources } from "./webResearch.js";
+import { parseCentinelaTargets, probeCentinelaTarget } from "./centinelaTargets.js";
 
 const app = express();
+let lastInboundAt = Date.now();
+app.use((_req, _res, next) => { lastInboundAt = Date.now(); next(); });
 app.set("trust proxy", 1);
 const server = http.createServer(app);
 const allowedOrigins = (process.env.FRONTEND_ORIGINS || "")
@@ -491,6 +494,8 @@ let torProbeFailures = 0;
 let lastSearchProbeAt = 0;
 let lastGroqProbeAt = 0;
 let lastPruneAt = 0;
+let lastTargetProbeAt = 0;
+const targetFailureCounts = new Map();
 
 async function runCentinelaHealthCycle() {
   if (healthCycleRunning) return;
@@ -585,6 +590,40 @@ async function runCentinelaHealthCycle() {
         sources: sources.length, providersOk: successful, providersFailed: failed,
         providersSkipped: skipped, providersAttempted: attempted
       });
+    }
+
+    const targetConfig = parseCentinelaTargets();
+    if (targetConfig.error) {
+      centinela.recordCheck("external_targets", "degraded", { message: targetConfig.error });
+    } else if (!targetConfig.targets.length) {
+      centinela.recordCheck("external_targets", "not_configured", { message: "CENTINELA_TARGETS vacío" });
+    } else {
+      const operatorActive = Date.now() - lastInboundAt < 120_000;
+      const targetInterval = operatorActive ? 60_000 : 30 * 60_000;
+      if (Date.now() - lastTargetProbeAt >= targetInterval) {
+        lastTargetProbeAt = Date.now();
+        const results = await Promise.all(targetConfig.targets.map(async target => {
+          const probe = await probeCentinelaTarget(target);
+          const failures = probe.status === "ok" ? 0 : (targetFailureCounts.get(target.name) || 0) + 1;
+          if (probe.status === "ok") targetFailureCounts.delete(target.name);
+          else targetFailureCounts.set(target.name, failures);
+          const state = probe.status === "ok" ? "ok" : failures >= 3 ? "down" : "degraded";
+          centinela.recordCheck("target_" + target.name, state, {
+            httpStatus: probe.httpStatus,
+            latencyMs: probe.latencyMs,
+            consecutiveFailures: failures,
+            message: probe.message || (probe.status === "ok" ? "HTTP health verified" : "Target health not confirmed")
+          });
+          return { name: target.name, status: state };
+        }));
+        const allHealthy = results.every(result => result.status === "ok");
+        centinela.recordCheck("external_targets", allHealthy ? "ok" : "degraded", {
+          checked: results.length,
+          healthy: results.filter(result => result.status === "ok").length,
+          degraded: results.filter(result => result.status !== "ok").length,
+          operatorActive
+        });
+      }
     }
 
     const queueState = queue.snapshot();
