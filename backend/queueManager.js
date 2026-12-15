@@ -88,7 +88,10 @@ export class QueueManager {
     this.emitQueueSize();
 
     try {
-      const response = item.preparedResponse ?? await item.respond();
+      const result = item.preparedResponse ?? await item.respond();
+      const response = typeof result === "string" ? result : result?.response;
+      const sources = Array.isArray(result?.sources) ? result.sources.slice(0, 5) : [];
+      const research = result?.research || { attempted: false, sourceCount: 0, providers: [] };
 
       // Si llegó un evento de mayor prioridad durante la generación,
       // se conserva la respuesta y se reordena antes de anunciarla o reproducirla.
@@ -115,7 +118,9 @@ export class QueueManager {
       this.io.to(clientId).emit("play_response", {
         text: String(response || "Expediente abierto. No hay una conclusión verificada."),
         type: item.type,
-        username: item.username || "Anónimo"
+        username: item.username || "Anónimo",
+        sources,
+        research
       });
       await confirmation;
     } catch (error) {
