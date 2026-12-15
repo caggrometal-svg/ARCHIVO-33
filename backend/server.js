@@ -462,6 +462,16 @@ async function runCentinelaHealthCycle() {
       centinela.recordCheck("database", "not_configured", { message: "Falta CENTINELA_DATABASE_URL" });
     }
 
+    if (centinelaStore?.ready) {
+      try { await centinela.flushPending(); } catch {}
+      const persistence = centinela.snapshot().persistence;
+      centinela.recordCheck("database_persistence", persistence.status === "ok" ? "ok" : "degraded", {
+        pendingEvents: persistence.pending || 0, droppedEvents: persistence.dropped || 0
+      });
+    } else {
+      centinela.recordCheck("database_persistence", "down", { message: "Persistencia no disponible" });
+    }
+
     if (Date.now() - lastGroqProbeAt >= 5 * 60_000) {
       lastGroqProbeAt = Date.now();
       const groq = await ai.probeGroq();
