@@ -54,6 +54,15 @@ const ai = new AIEngine({
   shouldSkipProvider: provider => centinela.shouldSkipProvider(provider)
 });
 
+function refreshSearchHealth() {
+  const providers = centinela.snapshot().providers;
+  if (!providers.length) return;
+  const successful = providers.filter(provider => provider.lastStatus === "ok").length;
+  const degraded = providers.filter(provider => ["error", "cooldown"].includes(provider.lastStatus)).length;
+  const state = successful > 0 ? (degraded > 0 ? "degraded" : "ok") : degraded > 0 ? "down" : "unknown";
+  centinela.recordCheck("search", state, { providersOk: successful, providersDegraded: degraded });
+}
+
 async function monitoredAnswer(args) {
   const startedAt = Date.now();
   try {
@@ -65,6 +74,7 @@ async function monitoredAnswer(args) {
       sources: result.sources || [],
       torStatus: result.tor?.status || "not_requested"
     });
+    refreshSearchHealth();
     return result;
   } catch (error) {
     centinela.record({
@@ -73,6 +83,7 @@ async function monitoredAnswer(args) {
       queryType: args.type || "chat",
       errorCode: String(error?.code || error?.name || "ANSWER_ERROR").slice(0, 60)
     });
+    refreshSearchHealth();
     throw error;
   }
 }
@@ -611,6 +622,8 @@ server.listen(port, "0.0.0.0", () => {
   console.log("[server] ARCHIVO 33 escuchando en puerto " + port);
   void (async () => {
     await centinela.initialize();
+    lastSearchProbeAt = Date.now();
+    refreshSearchHealth();
     await runCentinelaHealthCycle();
     void connectTikTok();
   })();
