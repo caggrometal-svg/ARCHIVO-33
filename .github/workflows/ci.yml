@@ -42,5 +42,6 @@ jobs:
           node --check backend/scripts/live-search-smoke.js
           node --check backend/scripts/tor-live-smoke.js
           node --check backend/scripts/render-staging-smoke.js
+          node --check .github/scripts/render-production-smoke.js
           sh -n backend/scripts/start-with-tor.sh
           node --check frontend/app.js
