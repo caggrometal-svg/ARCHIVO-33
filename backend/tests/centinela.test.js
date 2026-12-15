@@ -14,10 +14,14 @@ test("Centinela tracks source providers, outcomes and Tor state without storing 
     ],
     torStatus: "verified"
   });
+  monitor.recordProvider({ provider: "Bing", outcome: "ok", resultCount: 5 });
+  monitor.recordProvider({ provider: "Mojeek", outcome: "error", errorCode: "HTTP 403" });
   const status = monitor.snapshot();
   assert.equal(status.totals.requests, 1);
   assert.equal(status.totals.withSources, 1);
-  assert.equal(status.providers.find(item => item.name === "Bing").results, 1);
+  assert.equal(status.providers.find(item => item.name === "Bing").results, 5);
+  assert.equal(status.providers.find(item => item.name === "Mojeek").failures, 1);
+  assert.equal(status.incidents.some(item => item.type === "provider_error"), true);
   assert.equal(status.tor.verified, 1);
   assert.equal(JSON.stringify(status).includes("https://example.org"), false);
 });
