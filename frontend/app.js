@@ -38,12 +38,67 @@
   function localResponse(query,type="chat"){const actualQuery=String(query||"").trim()||(localRecords[0]?.titulo||"Tunguska");const response=formatLocalAnswer(actualQuery);setGenerationState("listening");setLiveStatus("CONSULTA LOCAL",type);$("captionLabel").textContent="BÚSQUEDA EN EXPEDIENTES";$("subtitle").textContent=response;log("MODO LOCAL · "+actualQuery+" · "+response,"response");speak(response,false);return response;}
   function connect(){if(!controlToken){controlToken=window.prompt("Clave de operador ARCHIVO 33. Se conserva solo durante esta sesión del navegador.")||"";if(controlToken)sessionStorage.setItem("archivo33-control-token",controlToken);}if(!controlToken){automaticLocalMode=true;refreshLocalMode();setConnectionState("local");log("Autenticación de operador pendiente. Introduce la clave para conectar con el backend.");return;}if(typeof window.io!=="function"){automaticLocalMode=true;refreshLocalMode();setConnectionState("local");log("Socket.IO no disponible. Modo local activado.");return;}setConnectionState("connecting");socket=window.io(backendUrl,{auth:{token:controlToken},reconnection:true,reconnectionAttempts:Infinity,reconnectionDelay:1200,reconnectionDelayMax:7000,timeout:7000});socket.on("connect",()=>{void refreshSentinelMini();automaticLocalMode=false;refreshLocalMode();setConnectionState(manualLocalMode?"local":"online");setGenerationState("listening");if(audioUnlocked)socket.emit("audio_ready");log("Backend autenticado y conectado.");});socket.on("disconnect",reason=>{automaticLocalMode=true;refreshLocalMode();setConnectionState("local");setGenerationState("listening");log("Backend desconectado: "+reason+". Expedientes locales disponibles.");});socket.on("connect_error",error=>{if(error?.message==="UNAUTHORIZED"){sessionStorage.removeItem("archivo33-control-token");controlToken="";automaticLocalMode=true;refreshLocalMode();setConnectionState("local");log("ACCESO DENEGADO · La clave de operador fue rechazada. Vuelve a autenticarte.");}else{setConnectionState("connecting");automaticLocalMode=true;refreshLocalMode();log("Reconexión en curso; Modo Local sigue disponible.");}});socket.io.on("reconnect_attempt",()=>setConnectionState("connecting"));socket.on("connection_status",data=>{tiktokStatus=data?.status||"disabled";setLiveStatus(tiktokStatus==="connected"?"TIKTOK LIVE CONECTADO":"BACKEND DISPONIBLE · TIKTOK NO CONECTADO");$("systemState").textContent=(localMode?"MODO LOCAL":"ONLINE")+(tiktokStatus==="connected"?" · TIKTOK OK":" · TIKTOK "+String(tiktokStatus).toUpperCase());});socket.on("chat_received",data=>{const username=String(data?.username||"ESPECTADOR").replace(/^@/,"").slice(0,32);const message=String(data?.text||"").replace(/\s+/g," ").trim().slice(0,100);if(data?.source==="tiktok_live"){receivedChatCount+=1;$("liveChatSignal").textContent="COMENTARIO REAL #"+receivedChatCount+" · @"+username+" · "+message;setLiveStatus("COMENTARIO REAL RECIBIDO","chat");log("TIKTOK CHAT REAL · @"+username+" · "+message);}else{$("liveChatSignal").textContent="SIMULACIÓN · @"+username+" · "+message;setLiveStatus("MENSAJE DE PRUEBA","simulation");log("SIMULACIÓN DE CHAT · @"+username+" · "+message);}});socket.on("queue_update",data=>{$("queueCount").textContent=String(Number(data?.length||0));if(data?.generating)setGenerationState("generating");else if(data?.processing)setGenerationState("analyzing");else setGenerationState("listening");});socket.on("analysis_started",data=>{setGenerationState("analyzing");if(data?.username)$("captionLabel").textContent=String(data.username).toUpperCase();});socket.on("generation_started",()=>setGenerationState("generating"));socket.on("generation_complete",()=>setGenerationState("listening"));socket.on("incoming_event",data=>{setGenerationState("listening");setLiveStatus(String(data?.type||"chat").toUpperCase(),data?.type||"chat");$("captionLabel").textContent=String(data?.username||"ESPECTADOR").toUpperCase();log((data?.type||"CHAT").toUpperCase()+" · "+(data?.username||"Anónimo")+" · "+(data?.text||""));});socket.on("filtered_event",data=>log("CHAT FILTRADO: "+(data?.reason||"spam")));socket.on("queue_rejected",data=>log("MENSAJE DESCARTADO: "+(data?.reason||"cola llena")));socket.on("queue_discarded",data=>log("MENSAJES ANTIGUOS DESCARTADOS: "+(data?.count||0)));socket.on("play_response",data=>{if(localMode){finishServerAudio();return;}$("subtitle").textContent=data?.text||"";$("captionLabel").textContent="EXPEDIENTE C33";log("DIRECTO33: "+(data?.text||""),"response");speak(data?.text||"",true);});socket.on("system_message",message=>log(message));socket.on("simulation_disabled",()=>log("Simulación deshabilitada en este entorno."));socket.on("response_waiting_for_audio",()=>setVoiceState("ready"));}
   function sendSimulation(type,text){if(localMode||!socket?.connected){localResponse(text,type);return;}socket.emit("simulate_event",{type,text});}
+  async function askBackend(query){
+    const question=String(query||"").trim();
+    if(!question){log("Escribe una pregunta antes de enviarla.");return;}
+    if(localMode||!controlToken){
+      const message="CONSULTA ONLINE NO EJECUTADA · El panel está en MODO LOCAL o no tiene autenticación. Esta prueba no consultó Internet ni el motor del backend.";
+      $("subtitle").textContent=message;
+      log(message,"event");
+      return;
+    }
+    const button=$("sendTest");
+    button.disabled=true;
+    button.textContent="CONSULTANDO MOTOR...";
+    setGenerationState("analyzing");
+    setLiveStatus("CONSULTA DIRECTA AL MOTOR","chat");
+    log("CONSULTA ONLINE ENVIADA · "+question);
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),25000);
+    try{
+      const response=await fetch(backendUrl+"/api/responder",{
+        method:"POST",
+        headers:{"Content-Type":"application/json","Authorization":"Bearer "+controlToken},
+        body:JSON.stringify({query:question}),
+        signal:controller.signal,
+        cache:"no-store"
+      });
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok){
+        if(response.status===401){
+          sessionStorage.removeItem("archivo33-control-token");
+          controlToken="";
+          automaticLocalMode=true;
+          refreshLocalMode();
+        }
+        throw new Error(payload.message||("HTTP "+response.status));
+      }
+      if(payload.status!=="ok"||typeof payload.response!=="string"||!payload.response.trim())throw new Error("El backend no entregó una respuesta válida.");
+      const answer=payload.response.trim();
+      $("subtitle").textContent=answer;
+      $("captionLabel").textContent="DIRECTO33 · "+String(payload.provider||"backend").toUpperCase();
+      log("DIRECTO33 · "+answer,"response");
+      log("Proveedor de respuesta: "+String(payload.provider||"no informado")+". Estado Groq: "+String(payload.groqStatus||"no informado")+".");
+      setLiveStatus("RESPUESTA DEL MOTOR RECIBIDA","response");
+      if(audioUnlocked)speak(answer,false);
+    }catch(error){
+      const message=error?.name==="AbortError"?"Tiempo de espera agotado: el motor no respondió en 25 segundos.":"FALLO DE CONSULTA ONLINE · "+String(error?.message||"Error de conexión");
+      $("subtitle").textContent=message;
+      log(message,"event");
+      setLiveStatus("ERROR DE CONSULTA","error");
+    }finally{
+      clearTimeout(timeout);
+      button.disabled=false;
+      button.textContent="ENVIAR PREGUNTA";
+      setGenerationState("listening");
+    }
+  }
   $("modeSwitch").addEventListener("click",()=>{liveMode=!liveMode;updateMode();});
   modeToggle.addEventListener("click",()=>{manualLocalMode=!manualLocalMode;refreshLocalMode();log(manualLocalMode?"Modo Local manual activado.":"Modo Online solicitado.");});
   $("localCase").addEventListener("click",()=>localResponse($("testText").value||localRecords[0]?.titulo||"Tunguska","expediente"));
   $("localSearch").addEventListener("click",()=>localResponse($("testText").value,"consulta"));
   document.querySelectorAll("[data-type]").forEach(button=>button.addEventListener("click",()=>sendSimulation(button.dataset.type,$("testText").value||"¿Qué evidencia existe en los expedientes?")));
-  $("sendTest").addEventListener("click",()=>sendSimulation("chat",$("testText").value||"¿Qué evidencia existe en los expedientes?"));
+  $("sendTest").addEventListener("click",()=>void askBackend($("testText").value));
   $("audioTest").addEventListener("click",()=>speak("Sistema de voz de Expediente C33 operativo.",false));
   if("speechSynthesis"in window){loadVoices();window.speechSynthesis.onvoiceschanged=loadVoices;}else $("voiceStatus").textContent="Este navegador no ofrece síntesis de voz.";
   if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
