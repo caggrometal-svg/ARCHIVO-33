@@ -6,6 +6,7 @@ import { Server } from "socket.io";
 import { TikTokLiveConnection, WebcastEvent } from "tiktok-live-connector";
 import { QueueManager } from "./queueManager.js";
 import { AIEngine } from "./aiEngine.js";
+import { getTikTokLiveConfig } from "./tiktokGate.js";
 
 const app = express();
 const server = http.createServer(app);
@@ -153,8 +154,8 @@ function handleTikTokUnavailable(reason = "conexión no disponible", generation 
     });
   }
 
-  const username = (process.env.TIKTOK_USERNAME || "").replace(/^@/, "").trim();
-  if (username && !reconnectTimer) {
+  const liveConfig = getTikTokLiveConfig();
+  if (liveConfig.shouldConnect && !reconnectTimer) {
     const delay = reconnectDelayMs;
     reconnectDelayMs = Math.min(reconnectDelayMs * 2, 300000);
     reconnectTimer = setTimeout(() => {
@@ -168,7 +169,14 @@ function handleTikTokUnavailable(reason = "conexión no disponible", generation 
 }
 
 async function connectTikTok() {
-  const username = (process.env.TIKTOK_USERNAME || "").replace(/^@/, "").trim();
+  const liveConfig = getTikTokLiveConfig();
+  if (!liveConfig.enabled) {
+    tiktokState = "simulation";
+    emitStatus();
+    console.log("[tiktok] Integración LIVE desactivada; modo simulación activo.");
+    return;
+  }
+  const username = liveConfig.username;
   if (!username) {
     tiktokState = "simulation";
     emitStatus();
