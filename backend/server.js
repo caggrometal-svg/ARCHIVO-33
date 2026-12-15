@@ -61,7 +61,8 @@ const centinelaStore = process.env.CENTINELA_DATABASE_URL ? new CentinelaStore()
 const centinela = new Centinela({ store: centinelaStore, onAlert: sendCentinelaAlert });
 const ai = new AIEngine({
   onProviderObservation: observation => centinela.recordProvider(observation),
-  shouldSkipProvider: provider => centinela.shouldSkipProvider(provider)
+  shouldSkipProvider: provider => centinela.shouldSkipProvider(provider),
+  onGroqAuthFailure: code => centinela.recordCheck("groq", "degraded", { message: code })
 });
 
 function refreshSearchHealth() {
