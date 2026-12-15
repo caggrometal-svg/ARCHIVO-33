@@ -339,7 +339,8 @@ export async function researchPublicSources(question, timeoutMs = 9000, onProvid
       const providerController = new AbortController();
       const abortWithParent = () => providerController.abort();
       controller.signal.addEventListener("abort", abortWithParent, { once: true });
-      const providerTimer = setTimeout(() => providerController.abort(), Math.max(100, Math.min(5000, timeoutMs)));
+      const providerTimeoutMs = Math.max(100, Math.min(Number(process.env.SEARCH_PROVIDER_TIMEOUT_MS || 5000), 10000));
+      const providerTimer = setTimeout(() => providerController.abort(), providerTimeoutMs);
       try {
         return await provider.task(providerController.signal);
       } finally {
