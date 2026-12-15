@@ -96,7 +96,7 @@ export class QueueManager {
       // Si llegó un evento de mayor prioridad durante la generación,
       // se conserva la respuesta y se reordena antes de anunciarla o reproducirla.
       if (this.items.some(pending => pending.priority > item.priority)) {
-        item.preparedResponse = response;
+        item.preparedResponse = result;
         this.items.push(item);
         this.sortQueue();
         return;
