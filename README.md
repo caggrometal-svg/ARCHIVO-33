@@ -46,11 +46,40 @@ El panel Vercel y sus ajustes de proyecto son externos al repositorio; confirma 
 - Navegación Tor aislada para direcciones onion v3: `GET /api/tor/status` y `POST /api/tor/fetch` con `{ "url": "http://<56-caracteres>.onion/" }`. Se bloquean hosts públicos, puertos no estándar, redirecciones fuera de `.onion`, tipos binarios y respuestas mayores de 512 KB.
 - Groq recibe fecha y hora formateadas con zona America/Santiago. Las respuestas se limitan y sanitizan para voz.
 
-## Centinela33 — supervisión interna
+## Centinela33 — supervisión y recuperación operativa
 
-Directo33 envía cada resultado al módulo `backend/centinela.js`. Centinela registra contadores de solicitudes, duración, presencia/ausencia de fuentes, proveedores que efectivamente entregaron resultados, estado Tor e incidentes recientes acotados. No conserva el texto de las consultas, nombres de usuario, URLs ni credenciales.
+Centinela supervisa el backend ARCHIVO 33, la persistencia PostgreSQL, búsqueda multiproveedor, Tor, Groq, TikTok LIVE, Socket.IO y la cola de respuestas. Ejecuta un ciclo local cada 60 segundos; las comprobaciones de Tor, Groq y proveedores externos se limitan a una ventana de cinco minutos para evitar tráfico excesivo.
 
-El estado se consulta en `GET /api/centinela/status` con `Authorization: Bearer <CONTROL_TOKEN>`. Sin un token de control válido, el endpoint responde HTTP 403. Los proveedores que no aparecen en el registro no se declaran caídos: solo se cuentan resultados observados. La telemetría es en memoria y se reinicia al reiniciar el proceso; no es todavía un monitor persistente ni un panel de alertas externo.
+### Persistencia
+- Configura `CENTINELA_DATABASE_URL` con una conexión PostgreSQL privada.
+- La tabla `centinela_events` se crea automáticamente con índices por fecha y componente.
+- Los eventos no contienen texto de consultas, nombres de usuario, URLs ni credenciales.
+- Se conservan 30 días y se depuran diariamente.
+- La base de datos de observabilidad debe ser independiente de IAC33.
+
+### Recuperación automática segura
+- PostgreSQL: reconexión controlada cuando falla el ping.
+- Búsqueda: cooldown de 60 segundos después de tres fallos consecutivos; los proveedores restantes siguen trabajando.
+- Groq: prueba de autenticación no facturable con `GET /models`; ante fallo, Directo33 mantiene su fallback local.
+- Tor: validación periódica y reintento en la siguiente ventana si no responde.
+- TikTok: conserva la reconexión exponencial existente cuando LIVE está autorizado.
+- Cola: registra duración, acumulación y errores; no descarta ni reinicia eventos arbitrariamente.
+
+Centinela no modifica código, secretos, ramas Git ni producción por su cuenta. Las correcciones automáticas se limitan a reconectar, reintentar y aislar temporalmente proveedores fallidos. Las acciones de mayor impacto requieren intervención del operador.
+
+### Panel y API
+- Panel móvil: `/centinela`.
+- Estado: `GET /api/centinela/status`.
+- Historial: `GET /api/centinela/events?limit=60`.
+- Preparar diagnóstico para ChatGPT: `GET /api/centinela/assistant/brief`.
+- Registrar análisis devuelto por ChatGPT: `POST /api/centinela/assistant/advice`.
+- Todos los endpoints de operación requieren `Authorization: Bearer <CONTROL_TOKEN>`.
+
+### Alertas y asistencia ChatGPT
+Configura opcionalmente `CENTINELA_ALERT_WEBHOOK_URL` (HTTPS) y `CENTINELA_ALERT_SECRET` (mínimo 32 caracteres) para enviar avisos firmados HMAC y deduplicados a un receptor externo. El dashboard también muestra los incidentes persistidos.
+
+El contrato para una GPT Action está en `docs/centinela-chatgpt-action.yaml`; instrucciones en `docs/centinela-chatgpt-bridge.md`. Permite consultar el estado y devolver recomendaciones autenticadas. No puede introducir mensajes espontáneos en la conversación ChatGPT actual ni mantenerla escuchando en segundo plano: esa conexión requiere configurar la acción en una GPT compatible.
+
 
 ## Prueba automatizada
 
