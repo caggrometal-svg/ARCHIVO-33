@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { QueueManager } from "../queueManager.js";
 import { sanitizeSpeech, AIEngine } from "../aiEngine.js";
 import { needsWebResearch, researchPublicSources } from "../webResearch.js";
-import { validateOnionUrl, extractOnionUrl } from "../torResearch.js";
+import { validateOnionUrl, extractOnionUrl, validateTorSocksUrl } from "../torResearch.js";
 import { createRateLimiter, createConcurrencyLimiter } from "../torRateLimit.js";
 
 function createIO() {
@@ -180,7 +180,7 @@ test("Directo33 can summarize an explicitly supplied onion page",async()=>{
     url,status:200,contentType:"text/plain",text:"Documento público de prueba. Contiene evidencia archivada para el expediente."
   })});
   try{
-    const result=await engine.answerDetailed({text:"Resume http://"+host+"/archivo"});
+    const result=await engine.answerDetailed({text:"Resume http://"+host+"/archivo",allowTorResearch:true});
     assert.equal(result.tor.status,"verified");
     assert.equal(result.sources[0].source,"Tor v3 onion");
     assert.match(result.text,/Documento público|Hallazgo web/i);
@@ -201,6 +201,32 @@ test("Directo33 does not invent content when an onion fetch fails",async()=>{
     assert.equal(result.tor.status,"unavailable");
     assert.equal(result.sources.length,0);
     assert.match(result.text,/No pude acceder/);
+  }finally{
+    globalThis.fetch=originalFetch;
+    if(previous!==undefined)process.env.GROQ_API_KEY=previous;
+  }
+});
+
+
+test("Tor SOCKS proxy requires socks5h remote DNS",()=>{
+  assert.equal(validateTorSocksUrl("socks5h://127.0.0.1:9050"),"socks5h://127.0.0.1:9050");
+  assert.throws(()=>validateTorSocksUrl("socks5://127.0.0.1:9050"),/TOR_SOCKS5H_REQUIRED/);
+  assert.throws(()=>validateTorSocksUrl("http://127.0.0.1:9050"),/TOR_SOCKS5H_REQUIRED/);
+  assert.throws(()=>validateTorSocksUrl("socks5h://:9050"),/TOR_SOCKS_URL_INVALID|TOR_SOCKS5H_REQUIRED/);
+});
+
+test("TikTok chat cannot trigger onion fetch without operator authorization",async()=>{
+  const previous=process.env.GROQ_API_KEY, originalFetch=globalThis.fetch;
+  delete process.env.GROQ_API_KEY;
+  globalThis.fetch=async()=>{throw new Error("offline");};
+  let calls=0;
+  const host="d".repeat(56)+".onion";
+  const engine=new AIEngine({onionFetcher:async()=>{calls+=1;return {url:"http://"+host,status:200,text:"contenido"};}});
+  try{
+    const result=await engine.answerDetailed({text:"Resume http://"+host+"/archivo"});
+    assert.equal(calls,0);
+    assert.equal(result.tor.status,"blocked");
+    assert.match(result.text,/requiere autorización/);
   }finally{
     globalThis.fetch=originalFetch;
     if(previous!==undefined)process.env.GROQ_API_KEY=previous;

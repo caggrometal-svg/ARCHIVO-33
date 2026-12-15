@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import http from "node:http";
+import { timingSafeEqual } from "node:crypto";
 import { Server } from "socket.io";
 import { TikTokLiveConnection, WebcastEvent } from "tiktok-live-connector";
 import { QueueManager } from "./queueManager.js";
@@ -14,6 +15,19 @@ app.set("trust proxy", 1);
 const server = http.createServer(app);
 const allowedOrigins = (process.env.FRONTEND_ORIGINS || "")
   .split(",").map(value => value.trim()).filter(Boolean);
+
+const controlToken = String(process.env.CONTROL_TOKEN || "");
+function hasControlAccess(req) {
+  const header = String(req.headers.authorization || "");
+  const supplied = header.startsWith("Bearer ") ? header.slice(7) : "";
+  const expected = Buffer.from(controlToken, "utf8");
+  const actual = Buffer.from(supplied, "utf8");
+  return expected.length >= 32 && actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+function requireTorFetchAccess(req, res, next) {
+  if (process.env.TOR_PUBLIC_FETCH_ENABLED === "true" || hasControlAccess(req)) return next();
+  return res.status(403).json({ status: "error", code: "TOR_ACCESS_DISABLED" });
+}
 
 app.use(cors({
   origin(origin, callback) {
@@ -44,7 +58,10 @@ app.post("/api/responder", async (req, res) => {
   if (!query) return res.status(400).json({ status: "error", message: "Falta el campo query." });
   if (query.length > 1200) return res.status(413).json({ status: "error", message: "La consulta supera 1200 caracteres." });
   try {
-    const result = await ai.answerDetailed({ text: query, type: "chat", username: "Consulta API" });
+    const result = await ai.answerDetailed({
+      text: query, type: "chat", username: "Consulta API",
+      allowTorResearch: hasControlAccess(req)
+    });
     return res.status(200).json({ status: "ok", response: result.text, sources: result.sources, tor: result.tor, mode: "local-first", groqConfigured: Boolean(process.env.GROQ_API_KEY) });
   } catch (error) {
     console.error("[api/responder]", error?.message || error);
@@ -69,7 +86,7 @@ app.get("/api/tor/status", torStatusRateLimit, async (_req, res) => {
   }
 });
 
-app.post("/api/tor/fetch", torFetchRateLimit, torFetchConcurrency, async (req, res) => {
+app.post("/api/tor/fetch", torFetchRateLimit, requireTorFetchAccess, torFetchConcurrency, async (req, res) => {
   const target = String(req.body?.url || "").trim();
   if (!target || target.length > 2048) {
     return res.status(400).json({ status: "error", message: "Se requiere una URL .onion v3 válida." });

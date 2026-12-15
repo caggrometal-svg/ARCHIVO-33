@@ -24,8 +24,20 @@ export function extractOnionUrl(text = "") {
   try { return validateOnionUrl(normalized).href; } catch { return null; }
 }
 
+export function validateTorSocksUrl(value = process.env.TOR_SOCKS_URL || DEFAULT_PROXY) {
+  let proxy;
+  try { proxy = new URL(String(value)); } catch { throw new Error("TOR_SOCKS_URL_INVALID"); }
+  if (proxy.protocol !== "socks5h:" || !proxy.hostname || !proxy.port || proxy.username ||
+      proxy.password || proxy.search || proxy.hash || (proxy.pathname && proxy.pathname !== "/")) {
+    throw new Error("TOR_SOCKS5H_REQUIRED");
+  }
+  const port = Number(proxy.port);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("TOR_SOCKS_URL_INVALID");
+  return proxy.href;
+}
+
 function requestThroughTor(url, timeoutMs = 20000) {
-  const proxy = process.env.TOR_SOCKS_URL || DEFAULT_PROXY;
+  const proxy = validateTorSocksUrl();
   const agent = new SocksProxyAgent(proxy);
   const transport = url.protocol === "https:" ? https : http;
   return new Promise((resolve, reject) => {

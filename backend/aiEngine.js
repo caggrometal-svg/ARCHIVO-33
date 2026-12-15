@@ -61,19 +61,25 @@ export class AIEngine {
       const body=await response.json(); return sanitizeSpeech(body.choices?.[0]?.message?.content||"")||null;
     } catch { this.groqBlockedUntil=Date.now()+15000; return null; } finally { clearTimeout(timer); }
   }
-  async answerDetailed({text="",type="chat",username="Anónimo"}={}) {
+  async answerDetailed({text="",type="chat",username="Anónimo",allowTorResearch=false}={}) {
     const query=String(text).trim().slice(0,1200);
     if(type==="follow")return {text:"Expediente 33: nuevo seguidor registrado. Bienvenido.",sources:[]};
     if(type==="gift")return {text:"Expediente 33: regalo recibido y registrado. Gracias por apoyar la investigación.",sources:[]};
     if(!query)return {text:"Escribe una consulta para abrir el expediente.",sources:[]};
     const comparison=compararExpedientes(query), found=comparison.length?comparison:buscarExpedientes(query,3);
-    const onionUrl=extractOnionUrl(query);
+    const requestedOnionUrl=extractOnionUrl(query);
+    if(requestedOnionUrl&&!allowTorResearch){
+      const response="La consulta Tor requiere autorización del operador. No se accedió al servicio onion.";
+      this.remember({type,username,text:query,response,sourceCount:0,expedienteIds:found.map(x=>x.id),torStatus:"blocked"});
+      return {text:response,sources:[],tor:{attempted:true,status:"blocked"}};
+    }
+    const onionUrl=allowTorResearch?requestedOnionUrl:null;
     const webQuery=onionUrl?query.replace(/(?:https?:\/\/)?[a-z2-7]{56}\.onion(?:\/[^\s<>"']*)?/ig," ").trim():query;
     const [webSources,onionPage]=await Promise.all([
       researchPublicSources(webQuery,9000),
       onionUrl?this.onionFetcher(onionUrl).catch(()=>null):Promise.resolve(null)
     ]);
-    if(onionUrl&&!onionPage){
+    if(onionUrl&&(!onionPage||!String(onionPage.text||"").trim())){
       const response="No pude acceder al servicio onion indicado. No voy a inventar su contenido.";
       this.remember({type,username,text:query,response,sourceCount:0,expedienteIds:found.map(x=>x.id),torStatus:"unavailable"});
       return {text:response,sources:[],tor:{attempted:true,status:"unavailable"}};
