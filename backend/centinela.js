@@ -68,7 +68,7 @@ export class Centinela {
 
   snapshot() {
     return {
-      state: this.failed ? "degraded" : "observing",
+      state: this.failed ? "degraded" : [...this.providers.values()].some(provider => provider.lastStatus === "error") ? "partial" : "observing",
       startedAt: this.startedAt,
       totals: {
         requests: this.total,
