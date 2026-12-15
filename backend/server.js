@@ -119,6 +119,19 @@ app.get("/api/centinela/assistant/brief", async (req, res) => {
     safeActions: ["Revisar el componente con estado down o degraded", "Comprobar los últimos eventos persistidos", "No modificar producción sin autorización del operador"]
   });
 });
+app.post("/api/centinela/assistant/advice", (req, res) => {
+  if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
+  const assessment = String(req.body?.assessment || "").trim().slice(0, 1500);
+  const incidentId = String(req.body?.incidentId || "").slice(0, 80);
+  const actions = Array.isArray(req.body?.recommendedActions)
+    ? req.body.recommendedActions.slice(0, 6).map(item => String(item).trim().slice(0, 180)).filter(Boolean)
+    : [];
+  if (!assessment) return res.status(400).json({ status: "error", code: "ASSESSMENT_REQUIRED" });
+  const event = centinela.emit("info", "chatgpt", "assistant_advice_received", {
+    incidentId, assessment, recommendedActions: actions
+  });
+  return res.status(202).json({ status: "accepted", eventAt: event.at });
+});
 
 app.post("/api/responder", async (req, res) => {
   const query = String(req.body?.query ?? req.body?.text ?? "").trim();
