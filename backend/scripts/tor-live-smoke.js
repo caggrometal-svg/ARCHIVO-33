@@ -51,7 +51,7 @@ const response = await fetchWithTimeout(base + "/api/tor/fetch", {
   method: "POST",
   headers: { "content-type": "application/json", accept: "application/json" },
   body: JSON.stringify({ url: onionUrl })
-}, 50_000);
+}, 180_000);
 const page = await response.json();
 if (!response.ok || page.status !== 200 || !String(page.text || "").trim()) {
   if (page.code === "TOR_REQUEST_TIMEOUT") {
