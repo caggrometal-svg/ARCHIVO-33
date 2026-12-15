@@ -29,4 +29,18 @@ jobs:
           node --check backend/webResearch.js
           node --check backend/queueManager.js
           node --check backend/tiktokGate.js
+          node --check backend/corsPolicy.js
+          node --check backend/centinela.js
+          node --check backend/torResearch.js
+          node --check backend/torRateLimit.js
+          node --check backend/buscador_expedientes.js
+          node --check backend/centinelaStore.js
+          node --check backend/centinelaAlerts.js
+          node --check backend/centinelaDashboard.js
+          node --check backend/centinelaShare.js
+          node --check backend/centinelaTargets.js
+          node --check backend/scripts/live-search-smoke.js
+          node --check backend/scripts/tor-live-smoke.js
+          node --check backend/scripts/render-staging-smoke.js
+          sh -n backend/scripts/start-with-tor.sh
           node --check frontend/app.js
