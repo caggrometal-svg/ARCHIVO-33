@@ -72,6 +72,7 @@ Centinela no modifica código, secretos, ramas Git ni producción por su cuenta.
 - Panel móvil: `/centinela` (autorefresco cada 30 segundos).
 - Estado: `GET /api/centinela/status`.
 - Historial: `GET /api/centinela/events?limit=60`.
+- Prueba de entrega de alertas: `POST /api/centinela/alerts/test`.
 - Preparar diagnóstico para ChatGPT: `GET /api/centinela/assistant/brief`.
 - Generar enlace temporal de solo lectura (15 min) desde el panel para compartir el diagnóstico en la conversación ChatGPT actual: `POST /api/centinela/assistant/share`.
 - Registrar análisis devuelto por ChatGPT: `POST /api/centinela/assistant/advice`.
