@@ -57,3 +57,29 @@ paths:
           description: Missing assessment
         "403":
           description: Invalid control token
+
+  /api/centinela/assistant/share:
+    post:
+      operationId: createCentinelaShareLink
+      summary: Create a 15-minute read-only diagnostic link for the current ChatGPT conversation
+      responses:
+        "201":
+          description: Temporary diagnostic URL
+        "403":
+          description: Invalid control token
+  /api/centinela/assistant/share/{token}:
+    get:
+      operationId: readCentinelaSharedBrief
+      summary: Read a temporary diagnostic bundle using its signed token
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Sanitized operational state and events
+        "401":
+          description: Invalid or expired token
