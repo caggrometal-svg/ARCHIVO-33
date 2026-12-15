@@ -32,10 +32,8 @@ jobs:
           node --check backend/corsPolicy.js
           node --check backend/centinela.js
           node --check backend/torResearch.js
-          node --check backend/buscador_expedientes.js
-          node --check backend/torResearch.js
           node --check backend/torRateLimit.js
-          node --check backend/centinela.js
+          node --check backend/buscador_expedientes.js
           node --check backend/centinelaStore.js
           node --check backend/centinelaAlerts.js
           node --check backend/centinelaDashboard.js
