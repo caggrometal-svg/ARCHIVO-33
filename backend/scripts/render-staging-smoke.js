@@ -26,6 +26,11 @@ for (let attempt = 1; attempt <= 30; attempt += 1) {
 }
 if (!health) throw new Error("RENDER_HEALTH_FAILED: " + lastError);
 
+const ready = await fetchJson(base + "/ready");
+if (!ready.response.ok || ready.body.ready !== true || ready.body.checks?.database !== "ok") {
+  throw new Error("RENDER_READINESS_FAILED: " + JSON.stringify(ready.body).slice(0, 500));
+}
+
 let tor = null;
 for (let attempt = 1; attempt <= 24; attempt += 1) {
   try {
@@ -44,13 +49,24 @@ for (let attempt = 1; attempt <= 24; attempt += 1) {
 }
 if (!tor) throw new Error("RENDER_TOR_FAILED: " + lastError);
 
-const onion = await fetchJson(base + "/api/tor/fetch", {
+const protectedFetch = await fetchJson(base + "/api/tor/fetch", {
   method: "POST",
   headers: { "content-type": "application/json", accept: "application/json", origin: previewOrigin },
   body: JSON.stringify({ url: onionUrl })
 });
-if (!onion.response.ok || onion.body.status !== 200 || !String(onion.body.text || "").trim()) {
-  throw new Error("RENDER_ONION_FAILED: " + JSON.stringify(onion.body).slice(0, 500));
+if (protectedFetch.response.status !== 403 || protectedFetch.body.code !== "TOR_ACCESS_DISABLED") {
+  throw new Error("TOR_ACCESS_GATE_FAILED: " + JSON.stringify({
+    status: protectedFetch.response.status, body: protectedFetch.body
+  }).slice(0, 500));
+}
+
+const protectedStatus = await fetchJson(base + "/api/centinela/status", {
+  headers: { origin: previewOrigin }
+});
+if (protectedStatus.response.status !== 403 || protectedStatus.body.code !== "CONTROL_ACCESS_REQUIRED") {
+  throw new Error("CENTINELA_ACCESS_GATE_FAILED: " + JSON.stringify({
+    status: protectedStatus.response.status, body: protectedStatus.body
+  }).slice(0, 500));
 }
 
 const research = await fetchJson(base + "/api/responder", {
@@ -85,12 +101,14 @@ if (!socket.ok || !socketPayload.startsWith("0") || allowedOrigin !== previewOri
 
 console.log(JSON.stringify({
   renderHealth: health.status,
+  renderReady: ready.body.ready,
+  databaseReady: ready.body.checks.database,
   torConfirmed: tor.isTor,
   torExitIpReturned: Boolean(tor.exitIp),
-  onionHttpStatus: onion.body.status,
-  onionCharacters: onion.body.text.length,
+  torPublicFetchBlockedWithoutOperatorToken: protectedFetch.response.status === 403,
+  centinelaStatusProtected: protectedStatus.response.status === 403,
   liveWebSources: liveSources.length,
-  sourceProviders: [...new Set(liveSources.map(source => source.source))],
+  sourceProviders,
   socketIoHandshake: socket.ok,
   frontendOriginAllowed: allowedOrigin === previewOrigin,
   previewOrigin
