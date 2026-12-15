@@ -543,7 +543,7 @@ async function runCentinelaHealthCycle() {
       centinela.recordCheck("tor", "not_configured", { message: "Tor no está configurado en este servicio" });
     }
 
-    if (Date.now() - lastSearchProbeAt >= 5 * 60_000) {
+    if (Date.now() - lastSearchProbeAt >= 15 * 60_000) {
       lastSearchProbeAt = Date.now();
       const observations = [];
       const sources = await researchPublicSources(
