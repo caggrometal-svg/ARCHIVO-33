@@ -45,5 +45,5 @@ $("share").onclick=async()=>{
   $("shareLink").innerHTML='<a href="'+esc(result.shareUrl)+'" target="_blank" rel="noopener">'+esc(result.shareUrl)+'</a><br><small>Expira: '+esc(result.expiresAt)+'. Copia el enlace y pégalo en tu conversación con ChatGPT.</small>';
  }catch(error){$("shareLink").textContent="No se pudo crear el enlace: "+error.message;}
 };
-if(token)refresh();setInterval(()=>{if(token)refresh();},30000);
+let refreshTimer=null;function scheduleRefresh(){if(refreshTimer)clearInterval(refreshTimer);if(document.visibilityState==='visible')refreshTimer=setInterval(()=>{if(token)refresh();},60000);}document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&token)refresh();scheduleRefresh();});if(token)refresh();scheduleRefresh();
 </script></body></html>`;

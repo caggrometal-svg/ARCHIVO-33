@@ -50,7 +50,7 @@ Keep API keys and control tokens out of the frontend.
 
 ## Centinela33 — supervisión y recuperación operativa
 
-Centinela supervisa el backend ARCHIVO 33, los backends primario/secundario configurados en `CENTINELA_TARGETS`, la persistencia PostgreSQL, búsqueda multiproveedor, Tor, Groq, TikTok LIVE, Socket.IO y la cola de respuestas. Ejecuta un ciclo local cada 60 segundos; Tor y Groq se comprueban cada cinco minutos, la búsqueda pública cada quince minutos y los backends externos cada 60 segundos mientras el panel/operador está activo, o cada 30 minutos en modo inactivo. Los servicios externos se reintentan y escalan a incidente después de tres fallos; no se reinician remotamente.
+Centinela supervisa el backend ARCHIVO 33, los backends primario/secundario configurados en `CENTINELA_TARGETS`, la persistencia PostgreSQL, búsqueda multiproveedor, Tor, Groq, TikTok LIVE, Socket.IO y la cola de respuestas. Ejecuta un ciclo local cada 60 segundos; Tor y Groq se comprueban cada cinco minutos, la búsqueda pública cada quince minutos y los backends externos cada 5 minutos mientras el panel/operador está activo, o cada 60 minutos en modo inactivo. El panel se actualiza cada 60 segundos solo cuando la pestaña está visible. Los servicios externos se reintentan y escalan a incidente después de tres fallos; no se reinician remotamente.
 
 ### Persistencia
 - Producción usa la base PostgreSQL `archivo33_prod`; staging conserva la base `archivo33`. Ambas pertenecen al proyecto Neon gratuito y mantienen sus eventos separados. Configura `CENTINELA_DATABASE_URL` con la conexión privada correspondiente.

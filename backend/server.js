@@ -608,7 +608,7 @@ async function runCentinelaHealthCycle() {
       centinela.recordCheck("external_targets", "not_configured", { message: "CENTINELA_TARGETS vacío" });
     } else {
       const operatorActive = Date.now() - lastInboundAt < 120_000;
-      const targetInterval = operatorActive ? 60_000 : 30 * 60_000;
+      const targetInterval = operatorActive ? 5 * 60_000 : 60 * 60_000;
       if (Date.now() - lastTargetProbeAt >= targetInterval) {
         lastTargetProbeAt = Date.now();
         const results = await Promise.all(targetConfig.targets.map(async target => {
