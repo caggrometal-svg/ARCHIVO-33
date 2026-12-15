@@ -129,6 +129,7 @@ export class QueueManager {
       const result = item.preparedResponse ?? await item.respond();
       const response = typeof result === "string" ? result : String(result?.text || "Expediente abierto.");
       const sources = Array.isArray(result?.sources) ? result.sources : [];
+      const research = result?.research || { attempted: false, sourceCount: sources.length, providers: [...new Set(sources.map(source => source.provider || source.source).filter(Boolean))] };
 
       // Si llegó un evento de mayor prioridad durante la generación,
       // se conserva la respuesta y se reordena antes de anunciarla o reproducirla.
@@ -143,7 +144,8 @@ export class QueueManager {
         type: item.type,
         text: item.text,
         username: item.username || "Anónimo",
-        sources
+        sources,
+        research
       });
 
       const clientId = this.audioClientId;
@@ -159,7 +161,8 @@ export class QueueManager {
         text: String(response || "Expediente abierto. No hay una conclusión verificada."),
         type: item.type,
         username: item.username || "Anónimo",
-        sources
+        sources,
+        research
       });
       const acknowledged = await confirmation;
       if (acknowledged) {

@@ -15,7 +15,8 @@ import { CentinelaStore } from "./centinelaStore.js";
 import { sendCentinelaAlert } from "./centinelaAlerts.js";
 import { centinelaDashboard } from "./centinelaDashboard.js";
 import { createCentinelaShareToken, verifyCentinelaShareToken } from "./centinelaShare.js";
-import { researchPublicSources } from "./webResearch.js";
+import { getResearchProviderStatus, researchPublicSources } from "./webResearch.js";
+import { isAllowedOrigin } from "./corsPolicy.js";
 import { parseCentinelaTargets, probeCentinelaTarget } from "./centinelaTargets.js";
 
 const app = express();
@@ -46,14 +47,14 @@ function requireTorFetchAccess(req, res, next) {
 
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) return callback(null, true);
+    if (isAllowedOrigin(origin, allowedOrigins)) return callback(null, true);
     return callback(new Error("Origen no permitido por FRONTEND_ORIGINS"));
   }
 }));
 app.use(express.json({ limit: "32kb" }));
 
 const io = new Server(server, {
-  cors: { origin: allowedOrigins.length ? allowedOrigins : "*", methods: ["GET", "POST"] }
+  cors: { origin: allowedOrigins, methods: ["GET", "POST"] }
 });
 const queue = new QueueManager(io);
 const centinelaStore = process.env.CENTINELA_DATABASE_URL ? new CentinelaStore() : null;
@@ -105,6 +106,7 @@ const USER_WINDOW_MS = 12_000;
 const MAX_USER_MESSAGES = 5;
 
 app.get("/", (_req, res) => res.json({ name: "ARCHIVO 33", status: "ok", mode: tiktokState }));
+app.get("/api/health/providers", (_req, res) => res.status(200).json({ status: "ok", providers: getResearchProviderStatus() }));
 app.get("/health", (_req, res) => res.status(200).json({
   status: "ok", service: "ARCHIVO 33", groqConfigured: Boolean(process.env.GROQ_API_KEY),
   supervisor: "Centinela33", persistence: centinela.snapshot().persistence.status
@@ -210,7 +212,7 @@ app.post("/api/responder", async (req, res) => {
       text: query, type: "chat", username: "Consulta API",
       allowTorResearch: hasControlAccess(req)
     });
-    return res.status(200).json({ status: "ok", response: result.text, sources: result.sources, tor: result.tor, mode: "local-first", groqConfigured: Boolean(process.env.GROQ_API_KEY) });
+    return res.status(200).json({ status: "ok", response: result.text, sources: result.sources, research: result.research, tor: result.tor, mode: "local-first", groqConfigured: Boolean(process.env.GROQ_API_KEY) });
   } catch (error) {
     console.error("[api/responder]", error?.message || error);
     return res.status(500).json({ status: "error", message: "No fue posible procesar la consulta." });

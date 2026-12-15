@@ -1,5 +1,5 @@
 import { buscarExpedientes, compararExpedientes } from "./buscador_expedientes.js";
-import { researchPublicSources } from "./webResearch.js";
+import { needsWebResearch, researchPublicSources } from "./webResearch.js";
 import { extractOnionUrl, fetchOnionPage } from "./torResearch.js";
 const MAX_CHARS = 220;
 export function sanitizeSpeech(value = "") {
@@ -78,15 +78,15 @@ export class AIEngine {
   }
   async answerDetailed({text="",type="chat",username="Anónimo",allowTorResearch=false}={}) {
     const query=String(text).trim().slice(0,1200);
-    if(type==="follow")return {text:"Expediente 33: nuevo seguidor registrado. Bienvenido.",sources:[]};
-    if(type==="gift")return {text:"Expediente 33: regalo recibido y registrado. Gracias por apoyar la investigación.",sources:[]};
-    if(!query)return {text:"Escribe una consulta para abrir el expediente.",sources:[]};
+    if(type==="follow")return {text:"Expediente 33: nuevo seguidor registrado. Bienvenido.",sources:[],research:{attempted:false,sourceCount:0,providers:[]}};
+    if(type==="gift")return {text:"Expediente 33: regalo recibido y registrado. Gracias por apoyar la investigación.",sources:[],research:{attempted:false,sourceCount:0,providers:[]}};
+    if(!query)return {text:"Escribe una consulta para abrir el expediente.",sources:[],research:{attempted:false,sourceCount:0,providers:[]}};
     const comparison=compararExpedientes(query), found=comparison.length?comparison:buscarExpedientes(query,3);
     const requestedOnionUrl=extractOnionUrl(query);
     if(requestedOnionUrl&&!allowTorResearch){
       const response="La consulta Tor requiere autorización del operador. No se accedió al servicio onion.";
       this.remember({type,username,text:query,response,sourceCount:0,expedienteIds:found.map(x=>x.id),torStatus:"blocked"});
-      return {text:response,sources:[],tor:{attempted:true,status:"blocked"}};
+      return {text:response,sources:[],research:{attempted:false,sourceCount:0,providers:[]},tor:{attempted:true,status:"blocked"}};
     }
     const onionUrl=allowTorResearch?requestedOnionUrl:null;
     const webQuery=onionUrl?query.replace(/(?:https?:\/\/)?[a-z2-7]{56}\.onion(?:\/[^\s<>"']*)?/ig," ").trim():query;
@@ -97,7 +97,7 @@ export class AIEngine {
     if(onionUrl&&(!onionPage||!String(onionPage.text||"").trim())){
       const response="No pude acceder al servicio onion indicado. No voy a inventar su contenido.";
       this.remember({type,username,text:query,response,sourceCount:0,expedienteIds:found.map(x=>x.id),torStatus:"unavailable"});
-      return {text:response,sources:[],tor:{attempted:true,status:"unavailable"}};
+      return {text:response,sources:webSources,research:{attempted:needsWebResearch(webQuery),sourceCount:webSources.length,providers:[...new Set(webSources.map(source=>source.provider||String(source.source||"other").toLowerCase()))]},tor:{attempted:true,status:"unavailable"}};
     }
     const onionSource=onionPage?{
       title:"Servicio onion "+new URL(onionPage.url).hostname,
@@ -112,9 +112,10 @@ export class AIEngine {
     const selectedSources=selectDiverseSources(sources,6);
     const webFallback=selectedSources.length?"Hallazgo web: "+selectedSources.slice(0,2).map(source=>source.title+". "+source.extract+" Fuente: "+source.source).join(" ") : null;
     const response=generated||sanitizeSpeech(webFallback||localAnswer(query));
-    const references=selectedSources.map(({title,url,source,extract})=>({title,url,source,extract}));
+    const references=selectedSources.map(({title,url,source,extract,provider})=>({title,url,source,extract,provider:provider||String(source||"other").toLowerCase()}));
+    const research={attempted:needsWebResearch(webQuery),sourceCount:references.length,providers:[...new Set(references.map(source=>source.provider))]};
     this.remember({type,username,text:query,response,sourceCount:references.length,expedienteIds:found.map(x=>x.id),torStatus:onionPage?"verified":"not_requested"});
-    return {text:response,sources:references,tor:{attempted:Boolean(onionUrl),status:onionPage?"verified":"not_requested"}};
+    return {text:response,sources:references,research,tor:{attempted:Boolean(onionUrl),status:onionPage?"verified":"not_requested"}};
   }
   async answer(args={}) {
     const result=await this.answerDetailed(args);

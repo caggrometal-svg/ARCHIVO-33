@@ -127,14 +127,17 @@ test("queue forwards citations separately from the spoken response", async () =>
   const io = createIO();
   const queue = new QueueManager(io, { audioTimeoutMs: 100 });
   queue.setAudioClient("browser");
-  const sources = [{ title: "Fuente primaria", url: "https://example.org/source", source: "Bing", extract: "Extracto" }];
-  queue.enqueue({ type: "chat", text: "consulta", respond: async () => ({ text: "Respuesta hablada", sources }) });
+  const sources = [{ title: "Fuente primaria", url: "https://example.org/source", source: "Bing", extract: "Extracto", provider: "bing" }];
+  const research = { attempted: true, sourceCount: 1, providers: ["bing"] };
+  queue.enqueue({ type: "chat", text: "consulta", respond: async () => ({ text: "Respuesta hablada", sources, research }) });
   await waitFor(() => io.events.some(event => event.name === "play_response"));
   const incoming = io.events.find(event => event.name === "incoming_event");
   const playback = io.events.find(event => event.name === "play_response");
   assert.deepEqual(incoming.payload.sources, sources);
   assert.equal(playback.payload.text, "Respuesta hablada");
   assert.deepEqual(playback.payload.sources, sources);
+  assert.deepEqual(incoming.payload.research, research);
+  assert.deepEqual(playback.payload.research, research);
 });
 
 test("Tor concurrency limiter releases capacity after a response finishes", () => {

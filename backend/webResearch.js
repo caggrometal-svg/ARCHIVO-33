@@ -3,6 +3,7 @@ const WIKI_ENDPOINTS = [
   "https://en.wikipedia.org/w/api.php"
 ];
 const SEARCH_ENDPOINT = "https://html.duckduckgo.com/html/";
+const CURRENT_INTENT = /\b(hoy|actual|actualidad|últim[oa]s?|noticia|noticias|ahora|reciente|fecha|cuándo|cuanto|cuánt[oa]s?|cifra|precio|cotización|presidente|elección|resultado|verifica|confirm[ao]|202[5-9]|20[3-9][0-9])\b/i;
 const RSS_ENDPOINTS = [
   { name: "Bing", url: "https://www.bing.com/search", params: query => ({ q: query, format: "rss" }) },
   { name: "Google News", url: "https://news.google.com/rss/search", params: query => ({ q: query, hl: "es-419", gl: "CL", ceid: "CL:es-419" }) }
@@ -12,6 +13,14 @@ const CONVERSATIONAL = /^(hola|buenas|buenos días|buenas tardes|buenas noches|g
 export function needsWebResearch(question = "") {
   const query = String(question).trim();
   return query.length >= 5 && !CONVERSATIONAL.test(query);
+}
+
+export function getResearchProviderStatus(env = process.env) {
+  return {
+    duckduckgo: true, mojeek: true, bingRss: true, googleNewsRss: true,
+    wikipedia: true, wikidata: true, gdelt: true,
+    brave: Boolean(env.BRAVE_SEARCH_API_KEY), tavily: Boolean(env.TAVILY_API_KEY)
+  };
 }
 
 function decodeHtml(value = "") {
@@ -218,6 +227,87 @@ async function searchWikipedia(endpoint, query, signal) {
     }));
 }
 
+
+async function searchWikidata(query, signal) {
+  const url = new URL("https://www.wikidata.org/w/api.php");
+  url.search = new URLSearchParams({
+    action: "wbsearchentities", search: query.slice(0, 160), language: "es",
+    uselang: "es", type: "item", limit: "5", format: "json", origin: "*"
+  }).toString();
+  const response = await fetch(url, {
+    headers: { "user-agent": "Mozilla/5.0 (compatible; ARCHIVO33/1.0; +https://archivo-33-frontend.onrender.com)" },
+    signal
+  });
+  if (!response.ok) throw new Error("Wikidata HTTP " + response.status);
+  const payload = await response.json();
+  return (payload?.search || []).slice(0, 5).filter(item => item?.id && item?.label).map(item => ({
+    title: cleanText(item.label).slice(0, 180),
+    extract: cleanText(item.description || "Entidad registrada en Wikidata.").slice(0, 500),
+    url: "https://www.wikidata.org/wiki/" + encodeURIComponent(item.id),
+    source: "Wikidata"
+  }));
+}
+
+async function searchGdelt(query, signal) {
+  const url = new URL("https://api.gdeltproject.org/api/v2/doc/doc");
+  url.search = new URLSearchParams({
+    query: query.slice(0, 160), mode: "ArtList", format: "json",
+    maxrecords: "5", sort: "HybridRel"
+  }).toString();
+  const response = await fetch(url, {
+    headers: { "user-agent": "Mozilla/5.0 (compatible; ARCHIVO33/1.0; +https://archivo-33-frontend.onrender.com)" },
+    signal
+  });
+  if (!response.ok) throw new Error("GDELT HTTP " + response.status);
+  const payload = await response.json();
+  return (payload?.articles || []).slice(0, 5).filter(item => item?.url && item?.title).map(item => ({
+    title: cleanText(item.title).slice(0, 180),
+    extract: cleanText([item.seendate ? "Publicado/observado: " + item.seendate : "", item.domain || ""].filter(Boolean).join(" · ")).slice(0, 180),
+    url: item.url,
+    source: "GDELT"
+  }));
+}
+
+async function searchBrave(query, signal) {
+  const key = process.env.BRAVE_SEARCH_API_KEY;
+  if (!key) return [];
+  const url = new URL("https://api.search.brave.com/res/v1/web/search");
+  url.search = new URLSearchParams({ q: query.slice(0, 180), count: "5" }).toString();
+  const response = await fetch(url, {
+    headers: { "X-Subscription-Token": key, Accept: "application/json" },
+    signal
+  });
+  if (!response.ok) throw new Error("Brave HTTP " + response.status);
+  const payload = await response.json();
+  return (payload?.web?.results || []).slice(0, 5).filter(item => item?.url && item?.title).map(item => ({
+    title: cleanText(item.title).slice(0, 180),
+    extract: cleanText(item.description).slice(0, 700),
+    url: item.url,
+    source: "Brave"
+  }));
+}
+
+async function searchTavily(query, signal) {
+  const key = process.env.TAVILY_API_KEY;
+  if (!key) return [];
+  const response = await fetch("https://api.tavily.com/search", {
+    method: "POST", signal,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      api_key: key, query: query.slice(0, 180), search_depth: "basic",
+      max_results: 5, include_answer: false, include_raw_content: false
+    })
+  });
+  if (!response.ok) throw new Error("Tavily HTTP " + response.status);
+  const payload = await response.json();
+  return (payload?.results || []).slice(0, 5).filter(item => item?.url && item?.title).map(item => ({
+    title: cleanText(item.title).slice(0, 180),
+    extract: cleanText(item.content).slice(0, 700),
+    url: item.url,
+    source: "Tavily"
+  }));
+}
+
 export async function researchPublicSources(question, timeoutMs = 9000, onProviderResult = null, shouldSkipProvider = null) {
   if (!needsWebResearch(question)) return [];
   const controller = new AbortController();
@@ -231,7 +321,11 @@ export async function researchPublicSources(question, timeoutMs = 9000, onProvid
         task: () => searchRss(provider, question, controller.signal)
       })),
       { name: "Wikipedia ES", task: () => searchWikipedia(WIKI_ENDPOINTS[0], question, controller.signal) },
-      { name: "Wikipedia EN", task: () => searchWikipedia(WIKI_ENDPOINTS[1], question, controller.signal) }
+      { name: "Wikipedia EN", task: () => searchWikipedia(WIKI_ENDPOINTS[1], question, controller.signal) },
+      { name: "Wikidata", task: () => searchWikidata(question, controller.signal) },
+      ...(CURRENT_INTENT.test(question) ? [{ name: "GDELT", task: () => searchGdelt(question, controller.signal) }] : []),
+      ...(process.env.BRAVE_SEARCH_API_KEY ? [{ name: "Brave", task: () => searchBrave(question, controller.signal) }] : []),
+      ...(process.env.TAVILY_API_KEY ? [{ name: "Tavily", task: () => searchTavily(question, controller.signal) }] : [])
     ];
     const active = providers.filter(provider => {
       let skip = false;
@@ -263,7 +357,10 @@ export async function researchPublicSources(question, timeoutMs = 9000, onProvid
       if (!item.url || seen.has(item.url)) return false;
       seen.add(item.url);
       return true;
-    }).slice(0, 12);
+    }).map(item => ({
+      ...item,
+      provider: item.provider || String(item.source || "other").split(" · ")[0].toLowerCase().replace(/[^a-z0-9]+/g, "-")
+    })).slice(0, 12);
   } finally {
     clearTimeout(timer);
   }

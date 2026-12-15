@@ -22,20 +22,20 @@ These roles may share a backend process, but their responsibilities, credentials
 | HTTP and Socket.IO server | `backend/server.js` | API, event intake, queue, TikTok connector |
 | Response engine | `backend/aiEngine.js` | Local dossier and optional AI response |
 | Queue | `backend/queueManager.js` | Event ordering and audio acknowledgement |
-| Public research | `backend/webResearch.js` | Lightweight public-source lookup |
+| Public research | `backend/webResearch.js` | DuckDuckGo, Mojeek, Bing RSS, Google News RSS, Wikipedia, Wikidata, GDELT; optional Brave/Tavily |
 | Automated checks | `.github/workflows/` | Backend tests and JavaScript syntax validation |
 
-The current `main` branch does **not** yet contain the full Centinela33 implementation described in PR #34. Do not describe C33 persistence, alert delivery, autonomous monitoring, or the supervisor dashboard as production capabilities until that implementation is reviewed, merged, deployed, and verified.
+The C33 supervisor modules are part of the consolidated release branch. They become production capabilities only after the reviewed PR is merged, Render deploys the commit, the production database initializes, and `/ready` plus the protected dashboard are verified.
 
 ## 3. Centinela33 integration status
 
-PR #34 contains the proposed C33 modules and tests, including:
+The consolidated C33 release contains the supervisor modules and tests, including:
 
 - `backend/centinela.js`, `centinelaStore.js`, `centinelaTargets.js`
 - `centinelaAlerts.js`, `centinelaDashboard.js`, `centinelaShare.js`
 - protected supervisor routes, health checks, persistence, and incident handling
 
-The PR remains a draft and is not mergeable against the current `main`. Its GitHub Actions runs succeeded, but that alone is not approval for production. Its Tor staging service is currently suspended. Rebase/reconciliation and a live staging validation are required before production rollout.
+The earlier PR #34 remains a historical draft and must not be merged separately. The consolidated PR #39 carries the reviewed rebase. GitHub Actions success alone is not approval for production; live staging validation and a production readiness check remain required.
 
 A separate Render service named `c33-backend` points to repository `caggrometal-svg/C-33`. That repository could not be inspected through the current GitHub access path. Treat this service as an unresolved legacy/integration boundary; do not delete, suspend, or merge it into the new design until its code and consumers are reviewed.
 

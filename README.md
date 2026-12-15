@@ -44,7 +44,7 @@ Keep API keys and control tokens out of the frontend.
 - Eventos Socket.IO: `simulate_event`, `incoming_event`, `play_response`, `audio_finished`, `queue_update`, `connection_status`, `filtered_event`, `queue_rejected`, `system_message`.
 - Cola pendiente: gift > chat > follow. Una locución ya iniciada no se interrumpe.
 - Quince expedientes locales, memoria corta en RAM, filtros anti-repetición y contingencia local.
-- Las preguntas sustantivas consultan DuckDuckGo HTML, Bing RSS, Google News RSS y Wikipedia ES/EN en paralelo, con timeout global de 9 segundos y hasta 12 resultados deduplicados. Las respuestas incluyen hasta seis referencias con título, extracto, proveedor y URL; el panel las muestra como enlaces y el endpoint `/api/responder` las devuelve en `sources`. Groq recibe esos resultados como contexto, pero un fragmento de buscador no equivale por sí solo a verificación independiente.
+- Las preguntas sustantivas consultan DuckDuckGo HTML, Mojeek, Bing RSS, Google News RSS, Wikipedia ES/EN, Wikidata y GDELT (para actualidad) en paralelo; Brave y Tavily son opcionales y requieren sus propias claves. El timeout global es de 9 segundos y se devuelven hasta 12 resultados deduplicados. Las respuestas incluyen hasta seis referencias con título, extracto, proveedor, identificador de proveedor y URL; el panel las muestra como enlaces y el endpoint `/api/responder` devuelve `sources` y `research`. Groq recibe esos resultados como contexto, pero un fragmento de buscador no equivale por sí solo a verificación independiente.
 - Navegación Tor aislada para direcciones onion v3: `GET /api/tor/status` y `POST /api/tor/fetch` con `{ "url": "http://<56-caracteres>.onion/" }`. Se bloquean hosts públicos, puertos no estándar, redirecciones fuera de `.onion`, tipos binarios y respuestas mayores de 512 KB.
 - Groq recibe fecha y hora formateadas con zona America/Santiago. Las respuestas se limitan y sanitizan para voz.
 
@@ -53,7 +53,7 @@ Keep API keys and control tokens out of the frontend.
 Centinela supervisa el backend ARCHIVO 33, los backends primario/secundario configurados en `CENTINELA_TARGETS`, la persistencia PostgreSQL, búsqueda multiproveedor, Tor, Groq, TikTok LIVE, Socket.IO y la cola de respuestas. Ejecuta un ciclo local cada 60 segundos; Tor y Groq se comprueban cada cinco minutos, la búsqueda pública cada quince minutos y los backends externos cada 60 segundos mientras el panel/operador está activo, o cada 30 minutos en modo inactivo. Los servicios externos se reintentan y escalan a incidente después de tres fallos; no se reinician remotamente.
 
 ### Persistencia
-- Configura `CENTINELA_DATABASE_URL` con una conexión PostgreSQL privada.
+- Producción usa la base PostgreSQL `archivo33_prod`; staging conserva la base `archivo33`. Ambas pertenecen al proyecto Neon gratuito y mantienen sus eventos separados. Configura `CENTINELA_DATABASE_URL` con la conexión privada correspondiente.
 - La tabla `centinela_events` se crea automáticamente con índices por fecha y componente.
 - Los eventos no contienen texto de consultas, nombres de usuario, URLs ni credenciales.
 - Se conservan 30 días y se depuran diariamente.
@@ -82,7 +82,7 @@ Centinela no modifica código, secretos, ramas Git ni producción por su cuenta.
 ### Alertas y asistencia ChatGPT
 Configura opcionalmente `CENTINELA_ALERT_WEBHOOK_URL` (HTTPS) y `CENTINELA_ALERT_SECRET` (mínimo 32 caracteres) para enviar avisos firmados HMAC y deduplicados a un receptor externo. El dashboard también muestra los incidentes persistidos.
 
-El contrato para una GPT Action está en `docs/centinela-chatgpt-action.yaml`; instrucciones en `docs/centinela-chatgpt-bridge.md`. La GPT Action permite consultar el estado y devolver recomendaciones autenticadas. Para esta conversación ChatGPT, el panel genera un enlace temporal de 15 minutos que el operador pega aquí cuando necesita asistencia. No existe escucha o envío espontáneo a la conversación actual.
+El panel de operador está en `https://archivo-33-1.onrender.com/centinela` y requiere `CONTROL_TOKEN`. Las preguntas manuales del panel se envían al endpoint `POST /api/responder`, no a una simulación. El contrato para una GPT Action está en `docs/centinela-chatgpt-action.yaml`; instrucciones en `docs/centinela-chatgpt-bridge.md`. La GPT Action permite consultar el estado y devolver recomendaciones autenticadas. Para esta conversación ChatGPT, el panel genera un enlace temporal de 15 minutos que el operador pega aquí cuando necesita asistencia. No existe escucha o envío espontáneo a la conversación actual.
 
 
 ## Prueba automatizada
