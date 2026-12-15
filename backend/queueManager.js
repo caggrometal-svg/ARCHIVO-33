@@ -111,8 +111,6 @@ export class QueueManager {
 
     try {
       const result = item.preparedResponse ?? await item.respond();
-      this.completedCount += 1;
-      this.lastCompletedAt = new Date().toISOString();
       const response = typeof result === "string" ? result : String(result?.text || "Expediente abierto.");
       const sources = Array.isArray(result?.sources) ? result.sources : [];
 
@@ -134,6 +132,8 @@ export class QueueManager {
 
       const clientId = this.audioClientId;
       if (!clientId) {
+        this.completedCount += 1;
+        this.lastCompletedAt = new Date().toISOString();
         this.io.emit("system_message", "Respuesta lista; no hay navegador conectado para reproducir audio.");
         return;
       }
@@ -146,6 +146,8 @@ export class QueueManager {
         sources
       });
       await confirmation;
+      this.completedCount += 1;
+      this.lastCompletedAt = new Date().toISOString();
     } catch (error) {
       this.failedCount += 1;
       this.lastErrorAt = new Date().toISOString();
