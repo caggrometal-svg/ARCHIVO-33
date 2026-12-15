@@ -113,14 +113,23 @@ export class Centinela {
     this.incidents = history
       .filter(event => event.detail?.incidentId)
       .slice(0, MAX_INCIDENTS)
-      .map(event => ({
-        id: event.detail.incidentId,
-        at: event.at,
-        component: event.component,
-        type: event.type,
-        detail: safeText(event.detail.message || event.type, 160),
-        level: event.level
-      }));
+      .map(event => {
+        const incident = {
+          id: event.detail.incidentId,
+          at: event.at,
+          component: event.component,
+          type: event.type,
+          detail: safeText(event.detail.message || event.type, 160),
+          level: event.level
+        };
+        const recovery = history.find(item =>
+          item.at > event.at &&
+          ((item.type === "health_recovered" && item.component === event.component) ||
+           (item.type === "provider_recovered" && event.component === "search" && incident.detail.startsWith(String(item.detail?.provider || "") + ": ")))
+        );
+        if (recovery) incident.resolvedAt = recovery.at;
+        return incident;
+      });
   }
 
   emit(level, component, type, detail = {}) {
@@ -246,6 +255,16 @@ export class Centinela {
       current.lastStatus = "ok";
       current.lastErrorCode = null;
       current.nextRetryAt = null;
+      let resolvedCount = 0;
+      const resolvedAt = new Date().toISOString();
+      for (const incident of this.incidents) {
+        if (incident.component === "search" && incident.type === "provider_error" &&
+            incident.detail.startsWith(name + ": ") && !incident.resolvedAt) {
+          incident.resolvedAt = resolvedAt;
+          resolvedCount += 1;
+        }
+      }
+      if (resolvedCount) this.emit("info", "search", "provider_recovered", { provider: name, resolvedCount });
       this.emit("info", "search", "provider_result", { provider: name, resultCount: Math.max(0, Number(resultCount) || 0) });
     }
     this.providers.delete(name);
@@ -270,6 +289,12 @@ export class Centinela {
       this.emit(level, component, "health_transition", { from: previous || "unknown", to: nextStatus, ...detail });
       if (["down", "degraded"].includes(nextStatus)) {
         this.addIncident(component, "health_" + nextStatus, safeText(detail.message || nextStatus, 120), level);
+      } else if (nextStatus === "ok" && ["down", "degraded"].includes(previous)) {
+        const resolvedAt = new Date().toISOString();
+        for (const incident of this.incidents) {
+          if (incident.component === component && !incident.resolvedAt) incident.resolvedAt = resolvedAt;
+        }
+        this.emit("info", component, "health_recovered", { from: previous, to: "ok" });
       }
     }
   }
