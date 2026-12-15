@@ -9,6 +9,7 @@ import { QueueManager } from "./queueManager.js";
 import { AIEngine } from "./aiEngine.js";
 import { torStatus, fetchOnionPage, validateOnionUrl } from "./torResearch.js";
 import { createRateLimiter, createConcurrencyLimiter } from "./torRateLimit.js";
+import { Centinela } from "./centinela.js";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -42,6 +43,30 @@ const io = new Server(server, {
 });
 const queue = new QueueManager(io);
 const ai = new AIEngine();
+const centinela = new Centinela();
+
+async function monitoredAnswer(args) {
+  const startedAt = Date.now();
+  try {
+    const result = await ai.answerDetailed(args);
+    centinela.record({
+      outcome: "ok",
+      durationMs: Date.now() - startedAt,
+      queryType: args.type || "chat",
+      sources: result.sources || [],
+      torStatus: result.tor?.status || "not_requested"
+    });
+    return result;
+  } catch (error) {
+    centinela.record({
+      outcome: "error",
+      durationMs: Date.now() - startedAt,
+      queryType: args.type || "chat",
+      errorCode: String(error?.code || error?.name || "ANSWER_ERROR").slice(0, 60)
+    });
+    throw error;
+  }
+}
 
 // Filtro de chat en memoria: no persiste datos y se limpia por antigüedad.
 const recentMessages = new Map();
@@ -52,13 +77,17 @@ const MAX_USER_MESSAGES = 5;
 
 app.get("/", (_req, res) => res.json({ name: "ARCHIVO 33", status: "ok", mode: tiktokState }));
 app.get("/health", (_req, res) => res.status(200).json({ status: "ok", service: "ARCHIVO 33", groqConfigured: Boolean(process.env.GROQ_API_KEY) }));
+app.get("/api/centinela/status", (req, res) => {
+  if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
+  return res.status(200).json({ status: "ok", supervisor: "Centinela33", ...centinela.snapshot() });
+});
 
 app.post("/api/responder", async (req, res) => {
   const query = String(req.body?.query ?? req.body?.text ?? "").trim();
   if (!query) return res.status(400).json({ status: "error", message: "Falta el campo query." });
   if (query.length > 1200) return res.status(413).json({ status: "error", message: "La consulta supera 1200 caracteres." });
   try {
-    const result = await ai.answerDetailed({
+    const result = await monitoredAnswer({
       text: query, type: "chat", username: "Consulta API",
       allowTorResearch: hasControlAccess(req)
     });
@@ -184,7 +213,7 @@ function queueEvent(type, data = {}) {
       type,
       text,
       username,
-      respond: () => ai.answerDetailed({ text, type, username })
+      respond: () => monitoredAnswer({ text, type, username })
     });
   } catch (error) {
     console.warn("[events] Evento descartado:", error?.message || error);
