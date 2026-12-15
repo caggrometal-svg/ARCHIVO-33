@@ -463,9 +463,13 @@ async function runCentinelaHealthCycle() {
     }
 
     if (centinelaStore?.ready) {
-      try { await centinela.flushPending(); } catch {}
+      try {
+        await centinela.persistChain;
+        await centinela.flushPending();
+      } catch {}
       const persistence = centinela.snapshot().persistence;
-      centinela.recordCheck("database_persistence", persistence.status === "ok" ? "ok" : "degraded", {
+      const persistenceHealthy = persistence.status === "ok" && (persistence.pending || 0) === 0;
+      centinela.recordCheck("database_persistence", persistenceHealthy ? "ok" : "degraded", {
         pendingEvents: persistence.pending || 0, droppedEvents: persistence.dropped || 0
       });
     } else {
