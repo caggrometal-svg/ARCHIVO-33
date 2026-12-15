@@ -29,7 +29,7 @@
     logEl.prepend(p);while(logEl.children.length>20)logEl.lastElementChild.remove();
   }
   function logSources(sources=[]){
-    const valid=sources.filter(source=>source&&typeof source.url==="string"&&/^https?:\\/\\//i.test(source.url)).slice(0,3);
+    const valid=sources.filter(source=>source&&typeof source.url==="string"&&/^https?:\/\//i.test(source.url)).slice(0,3);
     if(!valid.length)return;
     const p=document.createElement("p");p.className="sources";
     const label=document.createElement("strong");label.textContent="FUENTES CONSULTADAS: ";p.append(label);
