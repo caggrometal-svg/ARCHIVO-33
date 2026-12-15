@@ -42,8 +42,8 @@ const io = new Server(server, {
   cors: { origin: allowedOrigins.length ? allowedOrigins : "*", methods: ["GET", "POST"] }
 });
 const queue = new QueueManager(io);
-const ai = new AIEngine();
 const centinela = new Centinela();
+const ai = new AIEngine({ onProviderObservation: observation => centinela.recordProvider(observation) });
 
 async function monitoredAnswer(args) {
   const startedAt = Date.now();
