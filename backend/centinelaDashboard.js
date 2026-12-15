@@ -11,7 +11,7 @@ export const centinelaDashboard = String.raw`<!doctype html>
 const $=id=>document.getElementById(id);let token=sessionStorage.getItem("centinela_token")||"";$("token").value=token;
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function cls(s){return s==="ok"||s==="healthy"?"good":s==="down"||s==="critical"?"bad":s==="degraded"||s==="partial"?"warn":"muted";}
-async function request(path){const r=await fetch(path,{headers:{Authorization:"Bearer "+token}});if(!r.ok)throw new Error("HTTP "+r.status);return r.json();}
+async function request(path){const r=await fetch(path,{cache:"no-store",headers:{Authorization:"Bearer "+token}});if(!r.ok)throw new Error("HTTP "+r.status);return r.json();}
 function card(label,value){return '<div class="metric"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>';}
 async function refresh(){if(!token){$("message").textContent="Falta token de control.";return;}$("message").textContent="Consultando backend y persistencia…";try{
 const [data,events]=await Promise.all([request("/api/centinela/status"),request("/api/centinela/events?limit=60")]);const s=data.supervisor||data;const q=data.queue||{};
@@ -29,7 +29,7 @@ $("share").onclick=async()=>{
  if(!token){$("shareLink").textContent="Conecta primero con el token de operador.";return;}
  $("shareLink").textContent="Generando enlace temporal…";
  try{
-  const response=await fetch("/api/centinela/assistant/share",{method:"POST",headers:{Authorization:"Bearer "+token}});
+  const response=await fetch("/api/centinela/assistant/share",{method:"POST",cache:"no-store",headers:{Authorization:"Bearer "+token}});
   const result=await response.json();
   if(!response.ok)throw new Error(result.code||"HTTP "+response.status);
   $("shareLink").innerHTML='<a href="'+esc(result.shareUrl)+'" target="_blank" rel="noopener">'+esc(result.shareUrl)+'</a><br><small>Expira: '+esc(result.expiresAt)+'. Copia el enlace y pégalo en tu conversación con ChatGPT.</small>';
