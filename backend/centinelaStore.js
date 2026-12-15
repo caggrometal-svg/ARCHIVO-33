@@ -5,7 +5,10 @@ const { Pool } = pg;
 export class CentinelaStore {
   constructor(connectionString = process.env.CENTINELA_DATABASE_URL) {
     if (!connectionString) throw new Error("CENTINELA_DATABASE_URL_REQUIRED");
-    this.connectionString = connectionString;
+    const connectionUrl = new URL(connectionString);
+    connectionUrl.searchParams.set("sslmode", "verify-full");
+    connectionUrl.searchParams.set("application_name", "centinela33");
+    this.connectionString = connectionUrl.toString();
     this.pool = this.createPool();
     this.ready = false;
   }
@@ -17,8 +20,7 @@ export class CentinelaStore {
       connectionTimeoutMillis: 5000,
       idleTimeoutMillis: 10000,
       statement_timeout: 5000,
-      query_timeout: 7000,
-      ssl: { rejectUnauthorized: true }
+      query_timeout: 7000
     });
   }
 
