@@ -79,3 +79,22 @@ test("Groq HTTP 401 falls back to the matching local dossier", async () => {
     if (oldKey === undefined) delete process.env.GROQ_API_KEY; else process.env.GROQ_API_KEY = oldKey;
   }
 });
+
+test("Groq health probe records one 401 and suppresses repeated probes for the same key", async () => {
+  const oldKey = process.env.GROQ_API_KEY;
+  const oldFetch = globalThis.fetch;
+  let requests = 0;
+  const failures = [];
+  try {
+    process.env.GROQ_API_KEY = "invalid-probe-key";
+    globalThis.fetch = async () => { requests += 1; return new Response("unauthorized", { status: 401 }); };
+    const engine = new AIEngine({ onGroqAuthFailure: code => failures.push(code) });
+    assert.deepEqual(await engine.probeGroq(), { status: "degraded", code: "GROQ_HTTP_401" });
+    assert.deepEqual(await engine.probeGroq(), { status: "degraded", code: "GROQ_HTTP_401" });
+    assert.equal(requests, 1);
+    assert.deepEqual(failures, ["GROQ_HTTP_401"]);
+  } finally {
+    globalThis.fetch = oldFetch;
+    if (oldKey === undefined) delete process.env.GROQ_API_KEY; else process.env.GROQ_API_KEY = oldKey;
+  }
+});
