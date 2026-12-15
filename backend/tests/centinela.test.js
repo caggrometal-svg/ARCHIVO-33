@@ -78,3 +78,26 @@ test("Centinela reports component transitions and only escalates degraded or dow
   assert.equal(snapshot.incidents[0].component, "database");
   assert.equal(snapshot.checks.tiktok.status, "disabled");
 });
+
+test("Centinela replays buffered events after persistence recovers", async () => {
+  const written = [];
+  let fail = true;
+  const store = {
+    ready: true,
+    async writeEvent(event) {
+      if (fail) throw new Error("DATABASE_TEMPORARY_FAILURE");
+      written.push(event);
+    },
+    async recentEvents() { return written; },
+    async prune() { return 0; }
+  };
+  const monitor = new Centinela({ store });
+  monitor.emit("warning", "database", "test_event", { code: "temporary" });
+  await monitor.persistChain;
+  assert.equal(monitor.pendingEvents.length, 1);
+  assert.equal(monitor.snapshot().persistence.status, "degraded");
+  fail = false;
+  await monitor.flushPending();
+  assert.equal(monitor.pendingEvents.length, 0);
+  assert.equal(written.length, 1);
+});
