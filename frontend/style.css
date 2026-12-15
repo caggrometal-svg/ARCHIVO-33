@@ -77,3 +77,5 @@ footer{text-align:center;color:#63818e;font-size:9px;letter-spacing:1.6px;paddin
 .app.live-mode .avatar-wrap{width:min(76vw,330px)}
 @media(max-height:650px){.app.live-mode .live-stage{min-height:calc(100svh - 85px)}.app.live-mode .avatar-wrap{width:min(52vw,230px)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+
+.log .sources{font-size:10px;line-height:1.6;color:var(--muted);overflow-wrap:anywhere}.log .sources a{color:var(--cyan);text-decoration:underline;text-underline-offset:2px}
