@@ -64,3 +64,32 @@ Never copy values into GitHub, documentation, logs, or chat. Production and stag
 - The Tor/C33 staging service is suspended; resume only for a controlled validation, then suspend again to preserve free instance hours.
 - The separate `c33-backend` service references repository `C-33`, which could not be inspected with the current GitHub access. Its last five recorded deploy attempts failed; metrics returned no data for the inspected 14–15 December window. Do not delete or suspend it until its role and consumers are verified.
 - The Render connector available in this session can inspect services and deploys but does not expose an update-service-settings operation. Therefore the production static site's branch name cannot be changed from this control surface; the branch ref has been aligned to the latest `main` commit as a safe interim measure.
+
+
+## Current verified blockers — 2026-12-15
+
+The following snapshot supersedes any earlier statement that the production services were healthy. External HTTP checks observed:
+
+- https://archivo-33-1.onrender.com/health → HTTP 503.
+- https://archivo-33-1.onrender.com/ready → HTTP 503.
+- https://archivo-33.onrender.com/health → HTTP 503.
+- https://archivo-33.onrender.com/ready → HTTP 503.
+- https://archivo-33-frontend.onrender.com/ served the UI, but the UI displayed CONECTANDO.
+
+The production GitHub smoke workflow also recorded NON_JSON_RESPONSE /ready: HTTP 404 on an earlier check. The differing 404 and 503 responses mean the cause is not yet established. Do not label either backend healthy based on an older deploy record or unit tests.
+
+### PostgreSQL evidence
+
+Render has no managed PostgreSQL instance listed in the inspected workspace. The application persistence is external to Render and uses Neon. Read-only inspection found centinela_events in both archivo33 and archivo33_prod databases under the Neon project labelled archivo33-observability; aggregate event counts were 350 and 60 respectively. The archivo33 database contained three completed D33 requests, all with sources, with recorded mean duration 364.7 ms and maximum 522 ms. The archivo33_prod database contained no recorded D33 request completion in the queried window. A separate Neon project labelled archivo33-observability-prod had no centinela_events table in its inspected archivo33 database. Do not migrate or delete either Neon project until the Render secret-to-database mapping is confirmed privately in Render.
+
+### Provider evidence
+
+The archivo33_prod event history recorded GROQ_HTTP_401 at 2026-12-15T07:19:41Z. The configured Groq credential was rejected by that probe. Update the credential privately in Render and then verify the provider status; never paste the secret into GitHub, logs, or chat. Search provider telemetry at the time of inspection recorded Bing, Google News, Wikipedia ES/EN, and Wikidata results; DuckDuckGo timed out and Mojeek returned 403. A GitHub Actions public-search smoke pass only establishes connectivity from the GitHub runner, not from Render.
+
+### GitHub and deployment controls
+
+- The main tree contains no Vercel-named files. The repository GitHub homepage metadata still points to the former Vercel URL and requires a repository-settings edit that is not available through the current connector.
+- main is not protected (protected: false). The available connection cannot create branch protection rules; configure required PR reviews/checks and block force-push/deletion in GitHub settings.
+- The duplicate backend test workflow is being separated in PR #42. Its CI and public-search smoke checks passed, but it has not been merged. Do not merge it until the production deploy risk is planned, because both production APIs auto-deploy from main.
+- No package-lock.json, npm-shrinkwrap.json, or yarn.lock is present in the inspected main tree. The primary and secondary services currently use different install commands. Generate and commit a lockfile and validate the matching install command on staging before changing production build settings.
+- No Render service deletion, environment-variable modification, manual deployment, or paid resource creation was performed during this inspection.
