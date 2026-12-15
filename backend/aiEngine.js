@@ -171,7 +171,7 @@ export class AIEngine {
     return result.ok ? result.content || null : null;
   }
 
-  async answerWithMetadata({ text = "", type = "chat", username = "Anónimo", sessionId = "" } = {}) {
+  async answerWithMetadata({ text = "", type = "chat", username = "Anónimo", sessionId = "", allowWebResearch = true } = {}) {
     const understood = understandChatMessage(text);
     const query = understood.normalized;
     const originalQuery = understood.original;
@@ -181,7 +181,7 @@ export class AIEngine {
     const found = comparison.length ? comparison : buscarExpedientes(query, 3);
     let context = found.length ? found.map(summarize).join("\n") : localAnswer(query);
     let webResults = [];
-    if (needsWebResearch(query)) {
+    if (allowWebResearch && needsWebResearch(query)) {
       try {
         webResults = await researchPublicSources(query);
         if (webResults.length) context += "\nFuentes web externas recuperadas; contrasta fechas y no extrapoles:\n" + webResults.slice(0, 8).map((x,i) => "["+(i+1)+"] "+x.title+". "+(x.extract||"Sin extracto.")+". Fuente: "+(x.source||"web")+". Fecha: "+(x.pubDate||"no informada")+". URL: "+x.url).join("\n");
