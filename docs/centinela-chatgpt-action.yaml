@@ -1,0 +1,85 @@
+openapi: 3.1.0
+info:
+  title: Centinela33 Operations Bridge
+  version: 1.0.0
+  description: Read-only operational diagnostics and authenticated incident-assistance exchange for ARCHIVO 33.
+servers:
+  - url: https://archivo-33-1.onrender.com
+security:
+  - ControlToken: []
+components:
+  securitySchemes:
+    ControlToken:
+      type: http
+      scheme: bearer
+      bearerFormat: CONTROL_TOKEN
+  schemas:
+    Advice:
+      type: object
+      required: [assessment]
+      properties:
+        incidentId:
+          type: string
+          maxLength: 80
+        assessment:
+          type: string
+          maxLength: 1500
+        recommendedActions:
+          type: array
+          maxItems: 6
+          items:
+            type: string
+            maxLength: 180
+paths:
+  /api/centinela/assistant/brief:
+    get:
+      operationId: getCentinelaBrief
+      summary: Read current ARCHIVO 33 health and recent incidents
+      responses:
+        "200":
+          description: Current supervisor state, queue state and persisted events
+        "403":
+          description: Invalid control token
+  /api/centinela/assistant/advice:
+    post:
+      operationId: submitCentinelaAdvice
+      summary: Send an analysis from ChatGPT to Centinela33
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Advice"
+      responses:
+        "202":
+          description: Advice stored as an operational event
+        "400":
+          description: Missing assessment
+        "403":
+          description: Invalid control token
+
+  /api/centinela/assistant/share:
+    post:
+      operationId: createCentinelaShareLink
+      summary: Create a 15-minute read-only diagnostic link for the current ChatGPT conversation
+      responses:
+        "201":
+          description: Temporary diagnostic URL
+        "403":
+          description: Invalid control token
+  /api/centinela/assistant/share/{token}:
+    get:
+      operationId: readCentinelaSharedBrief
+      summary: Read a temporary diagnostic bundle using its signed token
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Sanitized operational state and events
+        "401":
+          description: Invalid or expired token

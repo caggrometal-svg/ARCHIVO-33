@@ -13,7 +13,7 @@
 
 The primary and secondary APIs currently deploy automatically from `main`. Their build commands differ: primary uses `yarn`; secondary uses `npm install`. Normalize this only after confirming the lockfile and a staging build.
 
-The static UI currently watches `chore/remove-vercel-migrate-render-static`. That branch was synchronized to the current `main` commit and its Render deploy completed successfully. The Render service's configured branch name remains an alias and should be changed to `main` in service settings when that operation is available.
+The static UI still watches a legacy Render branch alias. Its current commit is behind `main`; after the consolidated PR merges, advance the alias to the new `main` commit or change the Render service branch to `main`. Do not delete the alias until the Render service setting has been changed.
 
 ## Staging
 
@@ -29,12 +29,12 @@ Do not promote a staging branch to production by changing its ref. Validate it f
 
 Only names were inspected; secret values were not read.
 
-- Primary API: `CONTROL_TOKEN`, `ENABLE_SIMULATION`, `FRONTEND_ORIGINS`, `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_TIMEOUT_MS`, `PUBLIC_LIVE_ENABLED`, `TIKTOK_USERNAME`.
-- Secondary API: `FRONTEND_ORIGINS`, `GROQ_API_KEY`.
+- Primary API: `CONTROL_TOKEN`, `CENTINELA_DATABASE_URL`, `CENTINELA_PUBLIC_BASE_URL`, `CENTINELA_TARGETS`, `ENABLE_TIKTOK_LIVE`, `TOR_PUBLIC_FETCH_ENABLED`, `ENABLE_SIMULATION`, `FRONTEND_ORIGINS`, `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_TIMEOUT_MS`, `PUBLIC_LIVE_ENABLED`, `TIKTOK_USERNAME`.
+- Secondary API: `CENTINELA_DATABASE_URL`, `CENTINELA_PUBLIC_BASE_URL`, `CENTINELA_TARGETS`, `ENABLE_TIKTOK_LIVE`, `TOR_PUBLIC_FETCH_ENABLED`, `FRONTEND_ORIGINS`, `GROQ_API_KEY`. It currently has no `CONTROL_TOKEN`; use the primary API for the protected operator dashboard.
 - Backend staging: `CONTROL_TOKEN`, `CONTROL_TOKEN_OPTIONAL`, `DEAD_AIR_COOLDOWN_MS`, `DEAD_AIR_INTERVAL_MS`, `ENABLE_SIMULATION`, `ENABLE_SIMULATION_ENDPOINT`, `FRONTEND_ORIGINS`, `LIVE_AUDIO_OUTPUT_VERIFIED`, `PUBLIC_LIVE_ENABLED`, `TIKTOK_USERNAME`.
 - Tor staging: `CENTINELA_ALERT_SECRET`, `CENTINELA_DATABASE_URL`, `CENTINELA_PUBLIC_BASE_URL`, `CENTINELA_TARGETS`, `CONTROL_TOKEN`, `ENABLE_TIKTOK_LIVE`, `FRONTEND_ORIGINS`, `TIKTOK_USERNAME`, `TOR_PUBLIC_FETCH_ENABLED`.
 
-Never copy values into GitHub, documentation, logs, or chat. Confirm that required keys exist by name before a deployment; verify values only inside Render.
+Never copy values into GitHub, documentation, logs, or chat. Production and staging use separate Neon databases (`archivo33_prod` and `archivo33`) within the existing free Neon project. Confirm required keys by name before a deployment; verify values only inside Render. Optional `BRAVE_SEARCH_API_KEY` and `TAVILY_API_KEY` remain unset unless explicitly provisioned. External alert delivery remains inactive until both `CENTINELA_ALERT_WEBHOOK_URL` and `CENTINELA_ALERT_SECRET` are configured. The backup API does not yet have the primary service's `CONTROL_TOKEN`, so its protected dashboard is not an operator failover surface.
 
 ## Free-tier operating rules
 
@@ -60,7 +60,7 @@ Never copy values into GitHub, documentation, logs, or chat. Confirm that requir
 
 ## Known operational blockers
 
-- The C33 implementation in PR #34 is not merged into `main`.
-- The Tor/C33 staging service is suspended.
+- The consolidated C33 implementation is in PR #39; do not merge the historical PR #34 separately.
+- The Tor/C33 staging service is suspended; resume only for a controlled validation, then suspend again to preserve free instance hours.
 - The separate `c33-backend` service references repository `C-33`, which could not be inspected with the current GitHub access. Its last five recorded deploy attempts failed; metrics returned no data for the inspected 14–15 December window. Do not delete or suspend it until its role and consumers are verified.
 - The Render connector available in this session can inspect services and deploys but does not expose an update-service-settings operation. Therefore the production static site's branch name cannot be changed from this control surface; the branch ref has been aligned to the latest `main` commit as a safe interim measure.
