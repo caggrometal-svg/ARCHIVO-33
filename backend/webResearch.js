@@ -35,6 +35,35 @@ async function searchWikipedia(provider, endpoint, query, signal) {
     }));
 }
 
+async function searchWikidata(query, signal) {
+  const url = new URL("https://www.wikidata.org/w/api.php");
+  url.search = new URLSearchParams({
+    action: "wbsearchentities", search: query.slice(0, 160), language: "es",
+    uselang: "es", type: "item", limit: "5", format: "json", origin: "*"
+  }).toString();
+  const response = await fetch(url, {
+    headers: { "user-agent": "ARCHIVO33/1.1 (public research helper)" }, signal
+  });
+  if (!response.ok) throw new Error("Wikidata HTTP " + response.status);
+  const payload = await response.json();
+  return (payload?.search || []).slice(0, 5).filter(item => item?.id && item?.label)
+    .map(item => ({
+      provider: "wikidata", title: clean(item.label, 180),
+      extract: clean(item.description || "Entidad registrada en Wikidata.", 500),
+      url: "https://www.wikidata.org/wiki/" + encodeURIComponent(item.id)
+    }));
+}
+
+export function getResearchProviderStatus() {
+  return {
+    wikipedia: true,
+    wikidata: true,
+    gdelt: true,
+    brave: Boolean(process.env.BRAVE_SEARCH_API_KEY),
+    tavily: Boolean(process.env.TAVILY_API_KEY)
+  };
+}
+
 async function searchGdelt(query, signal) {
   const url = new URL("https://api.gdeltproject.org/api/v2/doc/doc");
   url.search = new URLSearchParams({
@@ -96,6 +125,7 @@ export async function researchPublicSources(question, timeoutMs = 4500) {
   const tasks = [
     ...WIKIPEDIA_ENDPOINTS.map(([provider, endpoint]) =>
       searchWikipedia(provider, endpoint, query, controller.signal)),
+    searchWikidata(query, controller.signal),
     searchBrave(query, controller.signal),
     searchTavily(query, controller.signal)
   ];
