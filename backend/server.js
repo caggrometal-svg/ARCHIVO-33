@@ -451,6 +451,7 @@ async function runCentinelaHealthCycle() {
       } catch {
         try {
           await centinelaStore.reconnect();
+          await centinela.flushPending();
           centinela.addIncident("database", "automatic_recovery", "Conexión PostgreSQL restablecida mediante reconexión segura", "warning");
           centinela.recordCheck("database", "ok", { engine: "PostgreSQL", recovered: true });
         } catch (error) {
