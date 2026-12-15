@@ -242,7 +242,7 @@ export async function researchPublicSources(question, timeoutMs = 9000, onProvid
         console.warn("[web] " + provider + " failed: " + message.slice(0, 120));
         try {
           onProviderResult?.({ provider, outcome: "error", resultCount: 0,
-            errorCode: message.match(/HTTP \\d{3}/)?.[0] || (/abort|timeout/i.test(message) ? "TIMEOUT" : "PROVIDER_ERROR") });
+            errorCode: message.match(/HTTP \d{3}/)?.[0] || (/abort|timeout/i.test(message) ? "TIMEOUT" : "PROVIDER_ERROR") });
         } catch {}
         return;
       }
