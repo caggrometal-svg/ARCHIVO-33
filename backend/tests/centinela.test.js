@@ -144,3 +144,21 @@ test("Centinela applies longer cooldowns to provider rate limits than network ti
   assert.ok(rateLimitDelay > 14 * 60_000);
   assert.ok(timeoutDelay > 60_000 && timeoutDelay <= 2 * 60_000);
 });
+
+test("Centinela resolves incidents when a monitored component recovers", () => {
+  const monitor = new Centinela();
+  monitor.recordCheck("tor", "down", { message: "TOR_UNAVAILABLE" });
+  assert.equal(monitor.snapshot().incidents[0].resolvedAt, undefined);
+  monitor.recordCheck("tor", "ok", { isTor: true });
+  assert.ok(monitor.snapshot().incidents[0].resolvedAt);
+  assert.equal(monitor.snapshot().checks.tor.status, "ok");
+  assert.equal(monitor.snapshot().state, "healthy");
+});
+
+test("Centinela resolves a provider incident after that provider succeeds again", () => {
+  const monitor = new Centinela();
+  monitor.recordProvider({ provider: "Bing", outcome: "error", errorCode: "HTTP 503" });
+  assert.equal(monitor.snapshot().incidents[0].resolvedAt, undefined);
+  monitor.recordProvider({ provider: "Bing", outcome: "ok", resultCount: 3 });
+  assert.ok(monitor.snapshot().incidents[0].resolvedAt);
+});
