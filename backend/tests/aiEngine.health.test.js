@@ -57,3 +57,25 @@ test("Groq 401 is logged once, stops repeated requests, and a rotated key can re
     if (oldKey === undefined) delete process.env.GROQ_API_KEY; else process.env.GROQ_API_KEY = oldKey;
   }
 });
+
+test("Groq HTTP 401 falls back to the matching local dossier", async () => {
+  const oldKey = process.env.GROQ_API_KEY;
+  const oldFetch = globalThis.fetch;
+  try {
+    process.env.GROQ_API_KEY = "invalid-local-fallback-key";
+    globalThis.fetch = async input => {
+      const url = String(input);
+      if (url.includes("api.groq.com")) return new Response("unauthorized", { status: 401 });
+      if (url.includes("duckduckgo.com") || url.includes("mojeek.com")) return new Response("<html></html>", { status: 200 });
+      if (url.includes("bing.com") || url.includes("news.google.com")) return new Response("<rss><channel></channel></rss>", { status: 200 });
+      return new Response(JSON.stringify({ query: { pages: [] }, search: [] }), { status: 200 });
+    };
+    const result = await new AIEngine().answerDetailed({ text: "¿Qué sabemos de Göbekli Tepe?" });
+    assert.match(result.text, /Göbekli Tepe/i);
+    assert.match(result.text, /Evidencia:/i);
+    assert.equal(result.sources.length, 0);
+  } finally {
+    globalThis.fetch = oldFetch;
+    if (oldKey === undefined) delete process.env.GROQ_API_KEY; else process.env.GROQ_API_KEY = oldKey;
+  }
+});
