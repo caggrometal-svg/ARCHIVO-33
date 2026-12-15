@@ -458,6 +458,7 @@ io.on("connection", socket => {
 const port = Number(process.env.PORT || 3000);
 let healthCycleRunning = false;
 let lastTorProbeAt = 0;
+let torProbeFailures = 0;
 let lastSearchProbeAt = 0;
 let lastGroqProbeAt = 0;
 let lastPruneAt = 0;
@@ -512,13 +513,26 @@ async function runCentinelaHealthCycle() {
       centinela.recordCheck("groq", groq.status, groq.code ? { message: groq.code } : { configured: groq.status !== "not_configured" });
     }
 
-    if (process.env.TOR_SOCKS_URL && Date.now() - lastTorProbeAt >= 5 * 60_000) {
+    const torProbeInterval = torProbeFailures > 0 ? 60_000 : 5 * 60_000;
+    if (process.env.TOR_SOCKS_URL && Date.now() - lastTorProbeAt >= torProbeInterval) {
       lastTorProbeAt = Date.now();
       try {
         const tor = await torStatus();
-        centinela.recordCheck("tor", tor.isTor ? "ok" : "degraded", { isTor: tor.isTor });
+        if (tor.isTor) {
+          torProbeFailures = 0;
+          centinela.recordCheck("tor", "ok", { isTor: true });
+        } else {
+          torProbeFailures += 1;
+          centinela.recordCheck("tor", torProbeFailures >= 3 ? "down" : "degraded", {
+            isTor: false, consecutiveFailures: torProbeFailures, message: "TOR_EXIT_NOT_VERIFIED"
+          });
+        }
       } catch (error) {
-        centinela.recordCheck("tor", "down", { message: String(error?.message || "TOR_UNAVAILABLE").slice(0, 80) });
+        torProbeFailures += 1;
+        centinela.recordCheck("tor", torProbeFailures >= 3 ? "down" : "degraded", {
+          consecutiveFailures: torProbeFailures,
+          message: String(error?.message || "TOR_UNAVAILABLE").slice(0, 80)
+        });
       }
     } else if (!process.env.TOR_SOCKS_URL) {
       centinela.recordCheck("tor", "not_configured", { message: "Tor no está configurado en este servicio" });
