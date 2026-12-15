@@ -490,8 +490,10 @@ async function runCentinelaHealthCycle() {
       );
       const successful = observations.filter(item => item.outcome === "ok").length;
       const failed = observations.filter(item => item.outcome === "error").length;
-      centinela.recordCheck("search", sources.length && failed === 0 ? "ok" : sources.length ? "degraded" : "down", {
-        sources: sources.length, providersOk: successful, providersFailed: failed
+      const attempted = observations.filter(item => item.outcome !== "skipped").length;
+      const searchState = successful > 0 ? (failed > 0 ? "degraded" : "ok") : attempted > 0 ? "down" : "degraded";
+      centinela.recordCheck("search", searchState, {
+        sources: sources.length, providersOk: successful, providersFailed: failed, providersAttempted: attempted
       });
     }
 
@@ -505,6 +507,22 @@ async function runCentinelaHealthCycle() {
     centinela.recordCheck("tiktok", !liveEnabled ? "disabled" : tiktokState === "connected" ? "ok" : tiktokState === "connecting" ? "degraded" : "down", {
       mode: tiktokState, liveEnabled
     });
+    const origin = allowedOrigins[0];
+    if (origin) {
+      try {
+        const socketProbe = await fetch("http://127.0.0.1:" + port + "/socket.io/?EIO=4&transport=polling", {
+          headers: { Origin: origin }, signal: AbortSignal.timeout(4000)
+        });
+        const allowOrigin = socketProbe.headers.get("access-control-allow-origin");
+        centinela.recordCheck("frontend_cors", socketProbe.ok && allowOrigin === origin ? "ok" : "down", {
+          socketHttpStatus: socketProbe.status, corsOriginAllowed: allowOrigin === origin
+        });
+      } catch {
+        centinela.recordCheck("frontend_cors", "down", { message: "SOCKET_CORS_PROBE_FAILED" });
+      }
+    } else {
+      centinela.recordCheck("frontend_cors", "not_configured", { message: "FRONTEND_ORIGINS vacío" });
+    }
     centinela.recordCheck("socket_io", "ok", { connectedClients: io.engine.clientsCount });
 
     if (centinelaStore?.ready && Date.now() - lastPruneAt >= 24 * 60 * 60_000) {
