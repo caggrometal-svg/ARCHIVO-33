@@ -35,12 +35,36 @@ test("gift and follow answers use local cases without Groq",async()=>{
   try{const engine=new AIEngine();const gift=await engine.answer({type:"gift",text:"regalo"});const follow=await engine.answer({type:"follow",text:"nuevo seguidor"});assert.match(gift,/Expediente/);assert.match(follow,/Expediente/);assert.notEqual(gift,follow);}
   finally{if(previous!==undefined)process.env.GROQ_API_KEY=previous;}
 });
-test("web research is reserved for current-information questions",()=>{
-  assert.equal(needsWebResearch("Hola, ¿cómo estás?"),false);
+test("web research includes factual queries and excludes small talk",()=>{
+  assert.equal(needsWebResearch("Hola"),false);
+  assert.equal(needsWebResearch("¿Cómo estás?"),false);
+  assert.equal(needsWebResearch("¿Qué es el Arca de la Alianza?"),true);
   assert.equal(needsWebResearch("¿Cuáles son las noticias de hoy?"),true);
 });
 test("public research returns an empty result instead of throwing when lookup fails",async()=>{
   const original=globalThis.fetch;globalThis.fetch=async()=>{throw new Error("offline");};
   try{assert.deepEqual(await researchPublicSources("noticias actuales",80),[]);}
   finally{globalThis.fetch=original;}
+});
+test("Directo33 returns external source metadata and grounds fallback response",async()=>{
+  const originalFetch=globalThis.fetch, previousKey=process.env.GROQ_API_KEY;
+  delete process.env.GROQ_API_KEY;
+  globalThis.fetch=async input=>{
+    const url=String(input);
+    if(url.includes("wikipedia.org")) return {
+      ok:true,json:async()=>({query:{pages:{"1":{title:"Arca de la Alianza",extract:"El Arca de la Alianza es un objeto descrito en textos bíblicos como un cofre sagrado."}}}})
+    };
+    return {ok:true,json:async()=>({articles:[]})};
+  };
+  try {
+    const result=await new AIEngine().answerDetailed({text:"¿Qué es el Arca de la Alianza?"});
+    assert.equal(result.research.attempted,true);
+    assert.ok(result.sources.length>=1);
+    assert.ok(result.sources.every(source=>source.url.startsWith("https://")));
+    assert.match(result.response,/Arca de la Alianza|fuente consultada/i);
+    assert.ok(result.research.providers.includes("wikipedia-es"));
+  } finally {
+    globalThis.fetch=originalFetch;
+    if(previousKey!==undefined)process.env.GROQ_API_KEY=previousKey;
+  }
 });
