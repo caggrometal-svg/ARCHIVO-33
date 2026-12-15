@@ -218,25 +218,33 @@ async function searchWikipedia(endpoint, query, signal) {
     }));
 }
 
-export async function researchPublicSources(question, timeoutMs = 9000, onProviderResult = null) {
+export async function researchPublicSources(question, timeoutMs = 9000, onProviderResult = null, shouldSkipProvider = null) {
   if (!needsWebResearch(question)) return [];
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const providers = [
-      { name: "DuckDuckGo", task: searchDuckDuckGo(question, controller.signal) },
-      { name: "Mojeek", task: searchMojeek(question, controller.signal) },
+      { name: "DuckDuckGo", task: () => searchDuckDuckGo(question, controller.signal) },
+      { name: "Mojeek", task: () => searchMojeek(question, controller.signal) },
       ...RSS_ENDPOINTS.map(provider => ({
         name: provider.name,
-        task: searchRss(provider, question, controller.signal)
+        task: () => searchRss(provider, question, controller.signal)
       })),
-      { name: "Wikipedia ES", task: searchWikipedia(WIKI_ENDPOINTS[0], question, controller.signal) },
-      { name: "Wikipedia EN", task: searchWikipedia(WIKI_ENDPOINTS[1], question, controller.signal) }
+      { name: "Wikipedia ES", task: () => searchWikipedia(WIKI_ENDPOINTS[0], question, controller.signal) },
+      { name: "Wikipedia EN", task: () => searchWikipedia(WIKI_ENDPOINTS[1], question, controller.signal) }
     ];
-    const settled = await Promise.allSettled(providers.map(provider => provider.task));
+    const active = providers.filter(provider => {
+      let skip = false;
+      try { skip = Boolean(shouldSkipProvider?.(provider.name)); } catch {}
+      if (skip) {
+        try { onProviderResult?.({ provider: provider.name, outcome: "skipped", resultCount: 0 }); } catch {}
+      }
+      return !skip;
+    });
+    const settled = await Promise.allSettled(active.map(provider => provider.task()));
     const merged = [];
     settled.forEach((result, index) => {
-      const provider = providers[index].name;
+      const provider = active[index].name;
       if (result.status === "rejected") {
         const message = String(result.reason?.message || result.reason);
         console.warn("[web] " + provider + " failed: " + message.slice(0, 120));
