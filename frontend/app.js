@@ -28,6 +28,18 @@
     if(kind==="response")p.classList.add("response");if(logEl.querySelector(".muted"))logEl.replaceChildren();
     logEl.prepend(p);while(logEl.children.length>20)logEl.lastElementChild.remove();
   }
+  function logSources(sources=[]){
+    const valid=sources.filter(source=>source&&typeof source.url==="string"&&/^https?:\\/\\//i.test(source.url)).slice(0,3);
+    if(!valid.length)return;
+    const p=document.createElement("p");p.className="sources";
+    const label=document.createElement("strong");label.textContent="FUENTES CONSULTADAS: ";p.append(label);
+    valid.forEach((source,index)=>{
+      if(index)p.append(document.createTextNode(" · "));
+      const link=document.createElement("a");link.href=source.url;link.target="_blank";link.rel="noopener noreferrer";
+      link.textContent=String(source.title||source.provider||"Fuente externa").slice(0,90);p.append(link);
+    });
+    logEl.prepend(p);while(logEl.children.length>20)logEl.lastElementChild.remove();
+  }
   function updateMode(){
     $("app").classList.toggle("live-mode",liveMode);
     $("liveState").textContent=liveMode?"MODO LIVE":"MODO CONTROL";
@@ -109,7 +121,7 @@
     socket.on("play_response",data=>{
       if(localMode){socket.emit("audio_finished");return;}
       $("subtitle").textContent=data.text||"";$("captionLabel").textContent="EXPEDIENTE C33";
-      log("ARCHIVO C33: "+data.text,"response");speak(data.text,true,data.type);
+      log("ARCHIVO C33: "+data.text,"response");logSources(data.sources||[]);speak(data.text,true,data.type);
     });
     socket.on("system_message",message=>log(message));
   }
