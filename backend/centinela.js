@@ -34,18 +34,31 @@ export class Centinela {
       if (queryType === "chat") this.addIncident("no_sources", "La consulta terminó sin fuentes públicas.");
     }
 
-    for (const source of validSources) {
-      const provider = String(source?.source || "Other").split(" · ")[0].slice(0, 60);
-      const current = this.providers.get(provider) || { results: 0, lastSeenAt: null };
-      current.results += 1;
-      current.lastSeenAt = this.lastRequestAt;
-      this.providers.set(provider, current);
-    }
-    while (this.providers.size > MAX_PROVIDERS) this.providers.delete(this.providers.keys().next().value);
-
     if (Object.hasOwn(this.tor, torStatus)) this.tor[torStatus] += 1;
     if (torStatus === "unavailable") this.addIncident("tor_unavailable", "No se pudo recuperar el contenido onion.");
     if (torStatus === "blocked") this.addIncident("tor_blocked", "Acceso onion bloqueado por autorización.");
+  }
+
+  recordProvider({ provider = "Other", outcome = "ok", resultCount = 0, errorCode = "" } = {}) {
+    const name = String(provider).slice(0, 60);
+    const current = this.providers.get(name) || {
+      requests: 0, successes: 0, failures: 0, results: 0, lastStatus: null, lastSeenAt: null, lastErrorCode: null
+    };
+    current.requests += 1;
+    current.lastStatus = outcome === "error" ? "error" : "ok";
+    current.lastSeenAt = new Date().toISOString();
+    if (outcome === "error") {
+      current.failures += 1;
+      current.lastErrorCode = String(errorCode || "PROVIDER_ERROR").slice(0, 60);
+      this.addIncident("provider_error", name + ": " + current.lastErrorCode);
+    } else {
+      current.successes += 1;
+      current.results += Math.max(0, Number(resultCount) || 0);
+      current.lastErrorCode = null;
+    }
+    this.providers.delete(name);
+    this.providers.set(name, current);
+    while (this.providers.size > MAX_PROVIDERS) this.providers.delete(this.providers.keys().next().value);
   }
 
   addIncident(type, detail) {
