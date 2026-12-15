@@ -26,6 +26,8 @@ export class Centinela {
     this.lastRequestAt = null;
     this.lastDurationMs = null;
     this.persistChain = Promise.resolve();
+    this.pendingEvents = [];
+    this.persistenceDropped = 0;
   }
 
   async initialize() {
@@ -53,14 +55,40 @@ export class Centinela {
     this.events.unshift(event);
     this.events = this.events.slice(0, MAX_EVENTS);
     if (this.store) {
-      this.persistChain = this.persistChain.then(async () => {
-        await this.store.writeEvent(event);
-        this.persistence = { status: "ok", lastError: null, lastWriteAt: new Date().toISOString() };
-      }).catch(error => {
+      this.pendingEvents.push(event);
+      if (this.pendingEvents.length > 1000) {
+        this.pendingEvents.shift();
+        this.persistenceDropped += 1;
+      }
+      this.persistChain = this.persistChain.then(() => this.flushPending()).catch(error => {
         this.persistence = { status: "degraded", lastError: safeText(error?.code || error?.message || "DATABASE_WRITE_FAILED"), lastWriteAt: this.persistence.lastWriteAt };
       });
     }
     return event;
+  }
+
+  async flushPending() {
+    if (!this.store?.ready || !this.pendingEvents.length) return 0;
+    let written = 0;
+    try {
+      while (this.pendingEvents.length) {
+        const event = this.pendingEvents[0];
+        await this.store.writeEvent(event);
+        this.pendingEvents.shift();
+        written += 1;
+      }
+      this.persistence = { status: "ok", lastError: null, lastWriteAt: new Date().toISOString(), pending: 0, dropped: this.persistenceDropped };
+      return written;
+    } catch (error) {
+      this.persistence = {
+        status: "degraded",
+        lastError: safeText(error?.code || error?.message || "DATABASE_WRITE_FAILED"),
+        lastWriteAt: this.persistence.lastWriteAt,
+        pending: this.pendingEvents.length,
+        dropped: this.persistenceDropped
+      };
+      throw error;
+    }
   }
 
   addIncident(component, type, detail, level = "warning") {
@@ -167,7 +195,7 @@ export class Centinela {
         name, ...stats, nextRetryAt: stats.nextRetryAt ? new Date(stats.nextRetryAt).toISOString() : null
       })),
       tor: { ...this.tor }, checks: { ...this.checks },
-      persistence: { ...this.persistence }, incidents: this.incidents.map(item => ({ ...item })),
+      persistence: { ...this.persistence, pending: this.pendingEvents.length, dropped: this.persistenceDropped }, incidents: this.incidents.map(item => ({ ...item })),
       recentEvents: this.events.slice(0, 20)
     };
   }
