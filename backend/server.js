@@ -6,6 +6,7 @@ import { Server } from "socket.io";
 import { TikTokLiveConnection, WebcastEvent } from "tiktok-live-connector";
 import { QueueManager } from "./queueManager.js";
 import { AIEngine } from "./aiEngine.js";
+import { getResearchProviderStatus } from "./webResearch.js";
 
 const app = express();
 const server = http.createServer(app);
@@ -50,7 +51,11 @@ app.get("/ready", (_req, res) => {
     service: "ARCHIVO 33",
     checks,
     uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000),
-    integrations: { groqConfigured: Boolean(process.env.GROQ_API_KEY), tiktokLiveEnabled: process.env.ENABLE_TIKTOK_LIVE === "true" }
+    integrations: {
+      groqConfigured: Boolean(process.env.GROQ_API_KEY),
+      tiktokLiveEnabled: process.env.ENABLE_TIKTOK_LIVE === "true",
+      researchProviders: getResearchProviderStatus()
+    }
   });
 });
 
