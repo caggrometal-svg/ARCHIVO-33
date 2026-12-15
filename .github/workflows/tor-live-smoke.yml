@@ -43,7 +43,6 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     needs: docker-tor-live
     runs-on: ubuntu-latest
-    timeout-minutes: 10
     timeout-minutes: 15
     steps:
       - name: Checkout
