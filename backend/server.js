@@ -25,6 +25,8 @@ const io = new Server(server, {
 });
 const queue = new QueueManager(io);
 const ai = new AIEngine();
+const startedAt = Date.now();
+let serverStarted = false;
 
 // Filtro de chat en memoria: no persiste datos y se limpia por antigüedad.
 const recentMessages = new Map();
@@ -34,7 +36,23 @@ const USER_WINDOW_MS = 12_000;
 const MAX_USER_MESSAGES = 5;
 
 app.get("/", (_req, res) => res.json({ name: "ARCHIVO 33", status: "ok", mode: tiktokState }));
-app.get("/health", (_req, res) => res.status(200).json({ status: "ok", service: "ARCHIVO 33", groqConfigured: Boolean(process.env.GROQ_API_KEY) }));
+app.get("/health", (_req, res) => res.status(200).json({ status: "ok", service: "ARCHIVO 33", uptimeSeconds: Math.floor(process.uptime()) }));
+app.get("/ready", (_req, res) => {
+  const checks = {
+    server: serverStarted,
+    queue: Boolean(queue),
+    aiEngine: Boolean(ai),
+    socketServer: Boolean(io)
+  };
+  const ready = Object.values(checks).every(Boolean);
+  return res.status(ready ? 200 : 503).json({
+    status: ready ? "ready" : "not_ready",
+    service: "ARCHIVO 33",
+    checks,
+    uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000),
+    integrations: { groqConfigured: Boolean(process.env.GROQ_API_KEY), tiktokLiveEnabled: process.env.ENABLE_TIKTOK_LIVE === "true" }
+  });
+});
 
 app.post("/api/responder", async (req, res) => {
   const query = String(req.body?.query ?? req.body?.text ?? "").trim();
@@ -168,6 +186,13 @@ function handleTikTokUnavailable(reason = "conexión no disponible", generation 
 }
 
 async function connectTikTok() {
+  // TikTok LIVE permanece apagado salvo opt-in explícito en el entorno.
+  if (process.env.ENABLE_TIKTOK_LIVE !== "true") {
+    tiktokState = "simulation";
+    emitStatus();
+    console.log("[tiktok] Integración desactivada; se mantiene el modo simulación.");
+    return;
+  }
   const username = (process.env.TIKTOK_USERNAME || "").replace(/^@/, "").trim();
   if (!username) {
     tiktokState = "simulation";
@@ -262,6 +287,7 @@ io.on("connection", socket => {
 
 const port = Number(process.env.PORT || 3000);
 server.listen(port, "0.0.0.0", () => {
+  serverStarted = true;
   console.log("[server] ARCHIVO 33 escuchando en puerto " + port);
   void connectTikTok();
 });
