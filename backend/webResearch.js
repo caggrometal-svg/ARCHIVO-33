@@ -218,7 +218,7 @@ async function searchWikipedia(endpoint, query, signal) {
     }));
 }
 
-export async function researchPublicSources(question, timeoutMs = 9000) {
+export async function researchPublicSources(question, timeoutMs = 9000, onProviderResult = null) {
   if (!needsWebResearch(question)) return [];
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -238,10 +238,16 @@ export async function researchPublicSources(question, timeoutMs = 9000) {
     settled.forEach((result, index) => {
       const provider = providers[index].name;
       if (result.status === "rejected") {
-        console.warn("[web] " + provider + " failed: " + String(result.reason?.message || result.reason).slice(0, 120));
+        const message = String(result.reason?.message || result.reason);
+        console.warn("[web] " + provider + " failed: " + message.slice(0, 120));
+        try {
+          onProviderResult?.({ provider, outcome: "error", resultCount: 0,
+            errorCode: message.match(/HTTP \\d{3}/)?.[0] || (/abort|timeout/i.test(message) ? "TIMEOUT" : "PROVIDER_ERROR") });
+        } catch {}
         return;
       }
       console.log("[web] " + provider + ": " + result.value.length + " result(s).");
+      try { onProviderResult?.({ provider, outcome: "ok", resultCount: result.value.length }); } catch {}
       merged.push(...result.value);
     });
     const seen = new Set();
