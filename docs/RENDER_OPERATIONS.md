@@ -93,3 +93,19 @@ The archivo33_prod event history recorded GROQ_HTTP_401 at 2026-12-15T07:19:41Z.
 - The duplicate backend test workflow is being separated in PR #42. Its CI and public-search smoke checks passed, but it has not been merged. Do not merge it until the production deploy risk is planned, because both production APIs auto-deploy from main.
 - No package-lock.json, npm-shrinkwrap.json, or yarn.lock is present in the inspected main tree. The primary and secondary services currently use different install commands. Generate and commit a lockfile and validate the matching install command on staging before changing production build settings.
 - No Render service deletion, environment-variable modification, manual deployment, or paid resource creation was performed during this inspection.
+
+
+## Render service settings rechecked — 2026-12-15
+
+The current Render service API snapshot confirms the following settings:
+
+- `ARCHIVO-33-1` (`srv-dcdnk8ou01pc73b3apq0`): Free web service, `main`, root `backend/`, build `yarn`, start `node server.js`, auto-deploy on commit, no Render health-check path configured, not suspended.
+- `ARCHIVO-33` (`srv-dcdnfl3ncjis73d5hh3g`): Free web service, `main`, root `backend/`, build `npm install`, start `node server.js`, auto-deploy on commit, no Render health-check path configured, not suspended.
+- `archivo-33-frontend` (`srv-dcgdhc4ipgvc73f8q1ig`): Free static site, branch `chore/remove-vercel-migrate-render-static`, publish path `frontend`, auto-deploy on commit, not suspended.
+- `archivo-33-staging` (`srv-dcf59sdg1s2s739geci0`): Free web service on `fix/live-readiness-diagnostics-131226`, build `cd backend && yarn`, start `cd backend && node server.js`, not suspended.
+- `archivo-33-tor-staging` (`srv-dcfijpdg1s2s73anecog`): Free Docker web service on `feat/archive33-internet-tor`, Docker context `backend`, Dockerfile `backend/Dockerfile`, not suspended at the latest service inspection.
+- `archivo-33-staging-ui` (`srv-dcftd7bncjis73eo2ucg`) and `archivo-33-preview` (`srv-dcfilkc0916s73b62ee0`) are Free static sites and were not suspended in the latest service inspection.
+
+Both production APIs currently have an empty Render `healthCheckPath`; this is a service-setting issue separate from the application's `/health` route. Do not change it until the endpoints return stable, verified JSON responses. Render metrics for the inspected window returned no usable usage series, so current consumed free hours cannot be quantified from this connection.
+
+This current service snapshot supersedes older statements in this document that describe the Tor staging service as suspended. The C-33 service remains separately unresolved and is not included in the service IDs above.
