@@ -49,7 +49,7 @@ El panel Vercel y sus ajustes de proyecto son externos al repositorio; confirma 
 
 ## Centinela33 — supervisión y recuperación operativa
 
-Centinela supervisa el backend ARCHIVO 33, la persistencia PostgreSQL, búsqueda multiproveedor, Tor, Groq, TikTok LIVE, Socket.IO y la cola de respuestas. Ejecuta un ciclo local cada 60 segundos; Tor y Groq se comprueban cada cinco minutos, mientras la búsqueda pública se sondea cada quince minutos y aplica cooldowns de 15 minutos para HTTP 403/429 para evitar rate limits y tráfico excesivo.
+Centinela supervisa el backend ARCHIVO 33, los backends primario/secundario configurados en `CENTINELA_TARGETS`, la persistencia PostgreSQL, búsqueda multiproveedor, Tor, Groq, TikTok LIVE, Socket.IO y la cola de respuestas. Ejecuta un ciclo local cada 60 segundos; Tor y Groq se comprueban cada cinco minutos, la búsqueda pública cada quince minutos y los backends externos cada 60 segundos mientras el panel/operador está activo, o cada 30 minutos en modo inactivo. Los servicios externos se reintentan y escalan a incidente después de tres fallos; no se reinician remotamente.
 
 ### Persistencia
 - Configura `CENTINELA_DATABASE_URL` con una conexión PostgreSQL privada.
