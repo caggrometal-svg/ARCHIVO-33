@@ -101,3 +101,33 @@ test("Centinela replays buffered events after persistence recovers", async () =>
   assert.equal(monitor.pendingEvents.length, 0);
   assert.equal(written.length, 1);
 });
+
+test("Centinela restores checks, providers, incidents and rolling counters after restart", async () => {
+  const history = [
+    { id: 5, at: "2026-12-15T00:05:00.000Z", level: "info", component: "database", type: "health_transition", detail: { from: "unknown", to: "ok" } },
+    { id: 4, at: "2026-12-15T00:04:00.000Z", level: "info", component: "directo33", type: "request_completed", detail: { durationMs: 140, queryType: "chat", sourceCount: 2, torStatus: "verified" } },
+    { id: 3, at: "2026-12-15T00:03:00.000Z", level: "info", component: "search", type: "provider_result", detail: { provider: "Bing", resultCount: 4 } },
+    { id: 2, at: "2026-12-15T00:02:00.000Z", level: "warning", component: "search", type: "provider_error", detail: { incidentId: "incident-1", message: "Mojeek HTTP 403" } },
+    { id: 1, at: "2026-12-15T00:01:00.000Z", level: "warning", component: "search", type: "provider_failure", detail: { provider: "Mojeek", errorCode: "HTTP 403" } }
+  ];
+  const store = {
+    ready: true,
+    async initialize() {},
+    async recentEvents() { return history; },
+    async summary() {
+      return { requests: "1", succeeded: "1", failed: "0", with_sources: "1", without_sources: "0", tor_verified: "1", tor_unavailable: "0", tor_blocked: "0", last_request_at: "2026-12-15T00:04:00.000Z", last_duration_ms: "140" };
+    },
+    async writeEvent() {},
+    async prune() { return 0; }
+  };
+  const monitor = new Centinela({ store });
+  assert.equal(await monitor.initialize(), true);
+  const status = monitor.snapshot();
+  assert.equal(status.totals.requests, 1);
+  assert.equal(status.tor.verified, 1);
+  assert.equal(status.checks.database.status, "ok");
+  assert.equal(status.providers.find(provider => provider.name === "Bing").results, 4);
+  assert.equal(status.providers.find(provider => provider.name === "Mojeek").failures, 1);
+  assert.equal(status.incidents[0].id, "incident-1");
+  assert.equal(status.metricsWindowDays, 30);
+});
