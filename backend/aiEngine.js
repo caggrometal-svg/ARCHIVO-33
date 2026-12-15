@@ -40,10 +40,10 @@ function selectDiverseSources(sources, limit = 6) {
 }
 
 export class AIEngine {
-  constructor({historyLimit=12,onionFetcher=fetchOnionPage}={}) {
+  constructor({historyLimit=12,onionFetcher=fetchOnionPage,onProviderObservation=null}={}) {
     this.model=process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
     this.historyLimit=historyLimit; this.history=[]; this.groqBlockedUntil=0;
-    this.onionFetcher=onionFetcher;
+    this.onionFetcher=onionFetcher; this.onProviderObservation=onProviderObservation;
   }
   remember(entry) { this.history.push({...entry,at:Date.now()}); if(this.history.length>this.historyLimit)this.history.shift(); }
   async askGroq(query,context) {
@@ -76,7 +76,7 @@ export class AIEngine {
     const onionUrl=allowTorResearch?requestedOnionUrl:null;
     const webQuery=onionUrl?query.replace(/(?:https?:\/\/)?[a-z2-7]{56}\.onion(?:\/[^\s<>"']*)?/ig," ").trim():query;
     const [webSources,onionPage]=await Promise.all([
-      researchPublicSources(webQuery,9000),
+      researchPublicSources(webQuery,9000,observation=>this.onProviderObservation?.(observation)),
       onionUrl?this.onionFetcher(onionUrl).catch(()=>null):Promise.resolve(null)
     ]);
     if(onionUrl&&(!onionPage||!String(onionPage.text||"").trim())){
