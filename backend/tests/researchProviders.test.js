@@ -73,3 +73,32 @@ test("AIEngine returns grounded sources and provider metadata", async () => {
     if (groq !== undefined) process.env.GROQ_API_KEY = groq;
   }
 });
+
+test("a timed-out search provider does not block results from healthy providers", async () => {
+  const originalFetch = globalThis.fetch;
+  const oldTimeout = process.env.SEARCH_PROVIDER_TIMEOUT_MS;
+  process.env.SEARCH_PROVIDER_TIMEOUT_MS = "100";
+  globalThis.fetch = async (input, options = {}) => {
+    const url = new URL(String(input));
+    if (url.hostname === "html.duckduckgo.com" || url.hostname === "www.mojeek.com") {
+      return new Promise((resolve, reject) => {
+        options.signal?.addEventListener("abort", () => reject(new Error("provider timeout")), { once: true });
+      });
+    }
+    if (url.hostname === "www.bing.com") {
+      return new Response("<rss><channel><item><title>Bing sano</title><link>https://example.org/bing-healthy</link><description>Resultado independiente.</description></item></channel></rss>", { status: 200 });
+    }
+    if (url.hostname === "news.google.com") return new Response("<rss><channel></channel></rss>", { status: 200 });
+    if (url.hostname === "es.wikipedia.org" || url.hostname === "en.wikipedia.org") return new Response(JSON.stringify({ query: { pages: [] } }), { status: 200 });
+    if (url.hostname === "www.wikidata.org") return new Response(JSON.stringify({ search: [] }), { status: 200 });
+    return new Response(JSON.stringify({}), { status: 200 });
+  };
+  try {
+    const results = await researchPublicSources("investigación de una cuestión pública", 9000);
+    assert.ok(results.some(item => item.url === "https://example.org/bing-healthy"));
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (oldTimeout === undefined) delete process.env.SEARCH_PROVIDER_TIMEOUT_MS;
+    else process.env.SEARCH_PROVIDER_TIMEOUT_MS = oldTimeout;
+  }
+});
