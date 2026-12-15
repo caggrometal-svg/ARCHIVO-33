@@ -35,7 +35,8 @@ export class Centinela {
     if (!this.store) return false;
     try {
       await this.store.initialize();
-      this.persistence = { status: "ok", lastError: null, lastWriteAt: null };
+      await this.hydrateFromStore();
+      this.persistence = { status: "ok", lastError: null, lastWriteAt: null, pending: this.pendingEvents.length, dropped: this.persistenceDropped };
       this.emit("info", "database", "persistence_ready", {});
       return true;
     } catch (error) {
@@ -43,6 +44,77 @@ export class Centinela {
       this.addIncident("database", "persistence_unavailable", this.persistence.lastError, "critical");
       return false;
     }
+  }
+
+  async hydrateFromStore() {
+    if (!this.store?.ready) return;
+    const history = await this.store.recentEvents(200);
+    this.events = history.slice(0, MAX_EVENTS).map(event => ({
+      at: new Date(event.at).toISOString(),
+      level: event.level,
+      component: event.component,
+      type: event.type,
+      detail: event.detail || {}
+    }));
+    const chronological = [...history].reverse();
+    for (const event of chronological) {
+      const detail = event.detail || {};
+      if (event.type === "request_completed" || event.type === "request_failed") {
+        this.total += 1;
+        if (event.type === "request_failed") this.failed += 1;
+        else {
+          this.succeeded += 1;
+          const sourceCount = Math.max(0, Number(detail.sourceCount) || 0);
+          if (sourceCount) this.withSources += 1;
+          else if (detail.queryType === "chat") this.withoutSources += 1;
+          if (Object.hasOwn(this.tor, detail.torStatus)) this.tor[detail.torStatus] += 1;
+        }
+        this.lastRequestAt = event.at;
+        this.lastDurationMs = Math.max(0, Number(detail.durationMs) || 0);
+      }
+      if (event.type === "health_transition" && !this.checks[event.component]) {
+        this.checks[event.component] = {
+          status: detail.to || "unknown",
+          checkedAt: event.at,
+          detail
+        };
+      }
+      if (event.type === "provider_result" || event.type === "provider_failure") {
+        const name = safeText(detail.provider || "Other", 60);
+        const current = this.providers.get(name) || {
+          requests: 0, successes: 0, failures: 0, results: 0, consecutiveFailures: 0,
+          lastStatus: null, lastSeenAt: null, lastErrorCode: null, nextRetryAt: null
+        };
+        current.requests += 1;
+        current.lastSeenAt = event.at;
+        if (event.type === "provider_failure") {
+          current.failures += 1;
+          current.consecutiveFailures += 1;
+          current.lastStatus = "error";
+          current.lastErrorCode = safeText(detail.errorCode || "PROVIDER_ERROR", 60);
+          if (current.consecutiveFailures >= 3) current.nextRetryAt = Date.now() + PROVIDER_COOLDOWN_MS;
+        } else {
+          current.successes += 1;
+          current.results += Math.max(0, Number(detail.resultCount) || 0);
+          current.consecutiveFailures = 0;
+          current.lastStatus = "ok";
+          current.lastErrorCode = null;
+          current.nextRetryAt = null;
+        }
+        this.providers.set(name, current);
+      }
+    }
+    this.incidents = history
+      .filter(event => event.detail?.incidentId)
+      .slice(0, MAX_INCIDENTS)
+      .map(event => ({
+        id: event.detail.incidentId,
+        at: event.at,
+        component: event.component,
+        type: event.type,
+        detail: safeText(event.detail.message || event.type, 160),
+        level: event.level
+      }));
   }
 
   emit(level, component, type, detail = {}) {
@@ -117,6 +189,9 @@ export class Centinela {
     this.lastDurationMs = Math.max(0, Number(durationMs) || 0);
     if (outcome === "error") {
       this.failed += 1;
+      this.emit("warning", "directo33", "request_failed", {
+        durationMs: this.lastDurationMs, queryType, errorCode: safeText(errorCode || "ANSWER_ERROR", 60)
+      });
       this.addIncident("directo33", "answer_error", errorCode || "ANSWER_ERROR", "critical");
       return;
     }
@@ -131,7 +206,7 @@ export class Centinela {
     if (torStatus === "unavailable") this.addIncident("tor", "tor_unavailable", "No se pudo recuperar el contenido onion", "critical");
     if (torStatus === "blocked") this.addIncident("tor", "tor_blocked", "Acceso onion bloqueado por autorización", "warning");
     this.emit("info", "directo33", "request_completed", {
-      durationMs: this.lastDurationMs, sourceCount: validSources.length, torStatus: safeText(torStatus, 30)
+      durationMs: this.lastDurationMs, queryType, sourceCount: validSources.length, torStatus: safeText(torStatus, 30)
     });
   }
 
@@ -149,9 +224,12 @@ export class Centinela {
       current.lastStatus = "error";
       current.lastErrorCode = safeText(errorCode || "PROVIDER_ERROR", 60);
       if (current.consecutiveFailures >= 3) current.nextRetryAt = Date.now() + PROVIDER_COOLDOWN_MS;
+      this.emit("warning", "search", "provider_failure", { provider: name, errorCode: current.lastErrorCode });
       this.addIncident("search", "provider_error", name + ": " + current.lastErrorCode, "warning");
     } else if (outcome === "skipped") {
       current.lastStatus = "cooldown";
+      this.emit("info", "search", "provider_cooldown", { provider: name });
+
     } else {
       current.successes += 1;
       current.results += Math.max(0, Number(resultCount) || 0);
@@ -159,6 +237,7 @@ export class Centinela {
       current.lastStatus = "ok";
       current.lastErrorCode = null;
       current.nextRetryAt = null;
+      this.emit("info", "search", "provider_result", { provider: name, resultCount: Math.max(0, Number(resultCount) || 0) });
     }
     this.providers.delete(name);
     this.providers.set(name, current);
