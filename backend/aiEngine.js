@@ -114,7 +114,7 @@ export class AIEngine {
     const generated=await this.askGroq(query,context);
     const selectedSources=selectDiverseSources(sources,6);
     const webFallback=selectedSources.length?"Hallazgo web: "+selectedSources.slice(0,2).map(source=>source.title+". "+source.extract+" Fuente: "+source.source).join(" ") : null;
-    const rejectedKey=String(process.env.GROQ_API_KEY||"").trim().replace(/^Bearer\\s+/i,"");
+    const rejectedKey=String(process.env.GROQ_API_KEY||"").trim().replace(/^Bearer\s+/i,"");
     const response=generated||sanitizeSpeech(rejectedKey&&rejectedKey===this.groqRejectedKey?localAnswer(query):(webFallback||localAnswer(query)));
     const references=selectedSources.map(({title,url,source,extract,provider})=>({title,url,source,extract,provider:provider||String(source||"other").toLowerCase()}));
     const research={attempted:needsWebResearch(webQuery),sourceCount:references.length,providers:[...new Set(references.map(source=>source.provider))]};
