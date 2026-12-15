@@ -25,6 +25,7 @@ export function compararExpedientes(query, limit = 4) {
   return [...left, ...right].slice(0,limit);
 }
 export function obtenerBaseExpedientes() { return { version: base.version, total: base.expedientes.length }; }
+export function obtenerExpedientes() { return base.expedientes.map(item => ({ ...item, palabras_clave: [...(item.palabras_clave || [])] })); }
 export async function fetchExternalContext(query, { enabled = false, timeoutMs = 1800, provider } = {}) {
   if (!enabled || typeof provider !== "function") return null;
   const controller = new AbortController(), timer = setTimeout(() => controller.abort(), Math.max(100, Math.min(timeoutMs,5000)));

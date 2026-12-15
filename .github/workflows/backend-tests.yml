@@ -23,3 +23,16 @@ jobs:
       - name: Run tests
         run: npm test
         working-directory: backend
+      - name: Check backend syntax
+        run: |
+          node --check server.js
+          node --check aiEngine.js
+          node --check queueManager.js
+          node --check tiktokRuntime.js
+          node --check chatUnderstanding.js
+          node --check incidentRepository.js
+          node --check readiness.js
+          node --check buscador_expedientes.js
+          node --check ../frontend/app.js
+          node --check ../frontend/sw.js
+        working-directory: backend
