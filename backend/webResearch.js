@@ -4,7 +4,7 @@ const WIKIPEDIA_ENDPOINTS = [
 ];
 
 const CURRENT_INTENT = /\b(hoy|actual|actualidad|últim[oa]s?|noticia|noticias|ahora|reciente|fecha|cuándo|cuanto|cuánt[oa]s?|cifra|precio|cotización|presidente|elección|resultado|verifica|confirm[ao]|202[5-9]|20[3-9][0-9])\b/i;
-const SMALL_TALK = /^(hola|buenas|buenos días|buenas tardes|buenas noches|gracias|muchas gracias|jaja+|jeje+|xd+|ok|vale|sí|no|adiós|chao)[.!?\s]*$/i;
+const SMALL_TALK = /^¿?(hola|buenas|buenos días|buenas tardes|buenas noches|cómo estás|como estas|qué tal|que tal|gracias|muchas gracias|jaja+|jeje+|xd+|ok|vale|sí|no|adiós|chao)[.!?\s¿]*$/i;
 
 export function needsWebResearch(question = "") {
   const query = String(question).trim();
