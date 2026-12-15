@@ -68,3 +68,20 @@ test("Directo33 returns external source metadata and grounds fallback response",
     if(previousKey!==undefined)process.env.GROQ_API_KEY=previousKey;
   }
 });
+
+test("queue forwards answer sources to the live browser",async()=>{
+  const io=createIO(),queue=new QueueManager(io,{audioTimeoutMs:500});
+  queue.setAudioClient("live-browser");
+  queue.enqueue({type:"chat",text:"pregunta",respond:async()=>({
+    response:"Respuesta contrastada.",
+    sources:[{title:"Fuente primaria",url:"https://example.org/source",provider:"test"}],
+    research:{attempted:true,sourceCount:1,providers:["test"]}
+  })});
+  await waitFor(()=>io.events.some(event=>event.name==="play_response"));
+  const event=io.events.find(item=>item.name==="play_response");
+  assert.equal(event.payload.text,"Respuesta contrastada.");
+  assert.equal(event.payload.sources[0].url,"https://example.org/source");
+  assert.equal(event.payload.research.sourceCount,1);
+  queue.acknowledgeAudio("live-browser");
+  await waitFor(()=>queue.busy===false);
+});
