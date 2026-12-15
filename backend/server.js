@@ -13,6 +13,7 @@ import { Centinela } from "./centinela.js";
 import { CentinelaStore } from "./centinelaStore.js";
 import { sendCentinelaAlert } from "./centinelaAlerts.js";
 import { centinelaDashboard } from "./centinelaDashboard.js";
+import { createCentinelaShareToken, verifyCentinelaShareToken } from "./centinelaShare.js";
 import { researchPublicSources } from "./webResearch.js";
 
 const app = express();
@@ -117,6 +118,35 @@ app.get("/api/centinela/assistant/brief", async (req, res) => {
     queue: queue.snapshot(),
     events: await centinela.recentEvents(40),
     safeActions: ["Revisar el componente con estado down o degraded", "Comprobar los últimos eventos persistidos", "No modificar producción sin autorización del operador"]
+  });
+});
+app.post("/api/centinela/assistant/share", (req, res) => {
+  if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
+  try {
+    const { token, expiresAt } = createCentinelaShareToken(900);
+    const baseUrl = String(process.env.CENTINELA_PUBLIC_BASE_URL || "https://archivo-33-tor-staging.onrender.com").replace(/\/$/, "");
+    return res.status(201).json({
+      status: "ok",
+      expiresAt,
+      shareUrl: baseUrl + "/api/centinela/assistant/share/" + token,
+      note: "Enlace temporal de solo lectura; no contiene consultas, usuarios ni secretos."
+    });
+  } catch {
+    return res.status(503).json({ status: "error", code: "SHARE_LINK_NOT_CONFIGURED" });
+  }
+});
+app.get("/api/centinela/assistant/share/:token", async (req, res) => {
+  if (!verifyCentinelaShareToken(req.params.token)) {
+    return res.status(401).json({ status: "error", code: "SHARE_LINK_INVALID_OR_EXPIRED" });
+  }
+  return res.status(200).json({
+    status: "ok",
+    generatedAt: new Date().toISOString(),
+    service: "ARCHIVO 33",
+    supervisor: centinela.snapshot(),
+    queue: queue.snapshot(),
+    events: await centinela.recentEvents(40),
+    access: "temporary_read_only"
   });
 });
 app.post("/api/centinela/assistant/advice", (req, res) => {
