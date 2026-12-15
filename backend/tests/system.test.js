@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { QueueManager } from "../queueManager.js";
 import { sanitizeSpeech, AIEngine } from "../aiEngine.js";
 import { needsWebResearch, researchPublicSources } from "../webResearch.js";
-import { validateOnionUrl } from "../torResearch.js";
+import { validateOnionUrl, extractOnionUrl } from "../torResearch.js";
 import { createRateLimiter, createConcurrencyLimiter } from "../torRateLimit.js";
 
 function createIO() {
@@ -161,4 +161,48 @@ test("Tor concurrency limiter releases capacity after a response finishes", () =
   limit({}, third, () => { passed += 1; });
   assert.equal(passed, 2);
   assert.equal(third.statusCode, 200);
+});
+
+
+test("Tor URL extraction accepts only v3 onion addresses",()=>{
+  const host="a".repeat(56)+".onion";
+  assert.equal(extractOnionUrl("Revisa http://"+host+"/documento"),"http://"+host+"/documento");
+  assert.equal(extractOnionUrl("https://example.com"),null);
+  assert.equal(extractOnionUrl("http://shortname.onion"),null);
+});
+
+test("Directo33 can summarize an explicitly supplied onion page",async()=>{
+  const previous=process.env.GROQ_API_KEY, originalFetch=globalThis.fetch;
+  delete process.env.GROQ_API_KEY;
+  globalThis.fetch=async()=>{throw new Error("public web offline in test");};
+  const host="b".repeat(56)+".onion";
+  const engine=new AIEngine({onionFetcher:async url=>({
+    url,status:200,contentType:"text/plain",text:"Documento público de prueba. Contiene evidencia archivada para el expediente."
+  })});
+  try{
+    const result=await engine.answerDetailed({text:"Resume http://"+host+"/archivo"});
+    assert.equal(result.tor.status,"verified");
+    assert.equal(result.sources[0].source,"Tor v3 onion");
+    assert.match(result.text,/Documento público|Hallazgo web/i);
+  }finally{
+    globalThis.fetch=originalFetch;
+    if(previous!==undefined)process.env.GROQ_API_KEY=previous;
+  }
+});
+
+test("Directo33 does not invent content when an onion fetch fails",async()=>{
+  const previous=process.env.GROQ_API_KEY, originalFetch=globalThis.fetch;
+  delete process.env.GROQ_API_KEY;
+  globalThis.fetch=async()=>{throw new Error("offline");};
+  const host="c".repeat(56)+".onion";
+  const engine=new AIEngine({onionFetcher:async()=>{throw new Error("TOR_REQUEST_TIMEOUT");}});
+  try{
+    const result=await engine.answerDetailed({text:"Resume http://"+host+"/archivo"});
+    assert.equal(result.tor.status,"unavailable");
+    assert.equal(result.sources.length,0);
+    assert.match(result.text,/No pude acceder/);
+  }finally{
+    globalThis.fetch=originalFetch;
+    if(previous!==undefined)process.env.GROQ_API_KEY=previous;
+  }
 });

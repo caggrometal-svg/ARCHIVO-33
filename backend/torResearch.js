@@ -16,6 +16,14 @@ export function validateOnionUrl(value) {
   return url;
 }
 
+export function extractOnionUrl(text = "") {
+  const match = String(text).match(/(?:https?:\/\/)?[a-z2-7]{56}\.onion(?:\/[^\s<>"']*)?/i);
+  if (!match) return null;
+  const candidate = match[0].replace(/[),.;!?]+$/g, "");
+  const normalized = /^https?:\/\//i.test(candidate) ? candidate : "http://" + candidate;
+  try { return validateOnionUrl(normalized).href; } catch { return null; }
+}
+
 function requestThroughTor(url, timeoutMs = 20000) {
   const proxy = process.env.TOR_SOCKS_URL || DEFAULT_PROXY;
   const agent = new SocksProxyAgent(proxy);
@@ -93,7 +101,7 @@ export async function torStatus() {
   const response = await requestThroughTor(url, 12000);
   if (response.status !== 200) throw new Error("TOR_CHECK_HTTP_" + response.status);
   const data = JSON.parse(response.body);
-  return { configured: true, isTor: data.IsTor === true, exitIp: data.IP || null };
+  return { configured: true, isTor: data.IsTor === true };
 }
 
 export async function fetchOnionPage(value) {

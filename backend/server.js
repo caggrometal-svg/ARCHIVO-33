@@ -45,7 +45,7 @@ app.post("/api/responder", async (req, res) => {
   if (query.length > 1200) return res.status(413).json({ status: "error", message: "La consulta supera 1200 caracteres." });
   try {
     const result = await ai.answerDetailed({ text: query, type: "chat", username: "Consulta API" });
-    return res.status(200).json({ status: "ok", response: result.text, sources: result.sources, mode: "local-first", groqConfigured: Boolean(process.env.GROQ_API_KEY) });
+    return res.status(200).json({ status: "ok", response: result.text, sources: result.sources, tor: result.tor, mode: "local-first", groqConfigured: Boolean(process.env.GROQ_API_KEY) });
   } catch (error) {
     console.error("[api/responder]", error?.message || error);
     return res.status(500).json({ status: "error", message: "No fue posible procesar la consulta." });
@@ -227,6 +227,12 @@ function describeTikTokError(error) {
 }
 
 async function connectTikTok() {
+  if (process.env.ENABLE_TIKTOK_LIVE !== "true") {
+    tiktokState = "simulation";
+    emitStatus();
+    console.log("[tiktok] Integración desactivada; modo simulación activo.");
+    return;
+  }
   const username = (process.env.TIKTOK_USERNAME || "").replace(/^@/, "").trim();
   if (!username) {
     tiktokState = "simulation";
