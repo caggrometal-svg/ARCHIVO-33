@@ -1,0 +1,66 @@
+# ARCHIVO 33 — Render operations
+
+**Updated:** 2026-12-15  
+**Policy:** free-tier only; no paid upgrades, paid add-ons, or keep-alive traffic.
+
+## Production
+
+| Role | Service | URL | Source |
+|---|---|---|---|
+| Static UI | `archivo-33-frontend` | https://archivo-33-frontend.onrender.com | ARCHIVO-33 repository |
+| Primary API | `ARCHIVO-33-1` | https://archivo-33-1.onrender.com | `main`, root `backend/` |
+| Secondary API | `ARCHIVO-33` | https://archivo-33.onrender.com | `main`, root `backend/` |
+
+The primary and secondary APIs currently deploy automatically from `main`. Their build commands differ: primary uses `yarn`; secondary uses `npm install`. Normalize this only after confirming the lockfile and a staging build.
+
+The static UI currently watches `chore/remove-vercel-migrate-render-static`. That branch was synchronized to the current `main` commit and its Render deploy completed successfully. The Render service's configured branch name remains an alias and should be changed to `main` in service settings when that operation is available.
+
+## Staging
+
+| Service | Current branch | State |
+|---|---|---|
+| `archivo-33-staging` | `fix/live-readiness-diagnostics-131226` | Live |
+| `archivo-33-staging-ui` | `staging/directo33-integration-141226` | Active |
+| `archivo-33-tor-staging` | `feat/archive33-internet-tor` | Suspended |
+
+Do not promote a staging branch to production by changing its ref. Validate it first, then merge the reviewed PR to `main`.
+
+## Environment-variable inventory
+
+Only names were inspected; secret values were not read.
+
+- Primary API: `CONTROL_TOKEN`, `ENABLE_SIMULATION`, `FRONTEND_ORIGINS`, `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_TIMEOUT_MS`, `PUBLIC_LIVE_ENABLED`, `TIKTOK_USERNAME`.
+- Secondary API: `FRONTEND_ORIGINS`, `GROQ_API_KEY`.
+- Backend staging: `CONTROL_TOKEN`, `CONTROL_TOKEN_OPTIONAL`, `DEAD_AIR_COOLDOWN_MS`, `DEAD_AIR_INTERVAL_MS`, `ENABLE_SIMULATION`, `ENABLE_SIMULATION_ENDPOINT`, `FRONTEND_ORIGINS`, `LIVE_AUDIO_OUTPUT_VERIFIED`, `PUBLIC_LIVE_ENABLED`, `TIKTOK_USERNAME`.
+- Tor staging: `CENTINELA_ALERT_SECRET`, `CENTINELA_DATABASE_URL`, `CENTINELA_PUBLIC_BASE_URL`, `CENTINELA_TARGETS`, `CONTROL_TOKEN`, `ENABLE_TIKTOK_LIVE`, `FRONTEND_ORIGINS`, `TIKTOK_USERNAME`, `TOR_PUBLIC_FETCH_ENABLED`.
+
+Never copy values into GitHub, documentation, logs, or chat. Confirm that required keys exist by name before a deployment; verify values only inside Render.
+
+## Free-tier operating rules
+
+- All ARCHIVO 33 services inspected here use the Free plan.
+- Free web services may sleep after inactivity. A wake-up delay is expected and is not, by itself, an application failure.
+- Do not add periodic pings to keep services awake.
+- Avoid unnecessary redeploys. Auto-deploy services deploy from Git pushes; do not also trigger a manual deploy for the same commit.
+- Do not create replacement services to work around a configuration limitation.
+- Preserve primary/secondary roles until failover behavior is measured. Do not suspend or delete either production API as a cost-saving shortcut.
+
+## Release checklist
+
+1. Confirm the PR is based on current `main` and has no merge conflicts.
+2. Confirm GitHub Actions pass.
+3. Deploy to the intended staging service only.
+4. Verify `/health` and `/ready` separately; liveness is not readiness.
+5. Verify browser CORS and Socket.IO from the deployed UI origin.
+6. Send one controlled question and confirm the API response, source metadata, queue delivery, and browser audio.
+7. Check Render deploy events and application logs for errors.
+8. Promote through a reviewed PR; allow Render auto-deploy to run once.
+9. Verify the production deploy commit and health again.
+10. Record any unavailable provider as degraded; never fabricate successful connectivity.
+
+## Known operational blockers
+
+- The C33 implementation in PR #34 is not merged into `main`.
+- The Tor/C33 staging service is suspended.
+- The separate `c33-backend` service references repository `C-33`, which could not be inspected with the current GitHub access. Its last five recorded deploy attempts failed; metrics returned no data for the inspected 14–15 December window. Do not delete or suspend it until its role and consumers are verified.
+- The Render connector available in this session can inspect services and deploys but does not expose an update-service-settings operation. Therefore the production static site's branch name cannot be changed from this control surface; the branch ref has been aligned to the latest `main` commit as a safe interim measure.
