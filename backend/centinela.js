@@ -1,7 +1,8 @@
 const MAX_INCIDENTS = 60;
 const MAX_PROVIDERS = 12;
 const MAX_EVENTS = 120;
-const PROVIDER_COOLDOWN_MS = 60_000;
+const PROVIDER_TIMEOUT_COOLDOWN_MS = 2 * 60_000;
+const PROVIDER_RATE_LIMIT_COOLDOWN_MS = 15 * 60_000;
 
 function safeText(value, max = 120) {
   return String(value ?? "").replace(/[\r\n\t]/g, " ").slice(0, max);
@@ -79,7 +80,10 @@ export class Centinela {
           current.consecutiveFailures += 1;
           current.lastStatus = "error";
           current.lastErrorCode = safeText(detail.errorCode || "PROVIDER_ERROR", 60);
-          if (current.consecutiveFailures >= 3) current.nextRetryAt = Date.now() + PROVIDER_COOLDOWN_MS;
+          if (current.consecutiveFailures >= 3) {
+            const cooldown = /HTTP (403|429)/.test(current.lastErrorCode) ? PROVIDER_RATE_LIMIT_COOLDOWN_MS : PROVIDER_TIMEOUT_COOLDOWN_MS;
+            current.nextRetryAt = Date.now() + cooldown;
+          }
         } else {
           current.successes += 1;
           current.results += Math.max(0, Number(detail.resultCount) || 0);
@@ -225,7 +229,10 @@ export class Centinela {
       current.consecutiveFailures += 1;
       current.lastStatus = "error";
       current.lastErrorCode = safeText(errorCode || "PROVIDER_ERROR", 60);
-      if (current.consecutiveFailures >= 3) current.nextRetryAt = Date.now() + PROVIDER_COOLDOWN_MS;
+      if (current.consecutiveFailures >= 3) {
+        const cooldown = /HTTP (403|429)/.test(current.lastErrorCode) ? PROVIDER_RATE_LIMIT_COOLDOWN_MS : PROVIDER_TIMEOUT_COOLDOWN_MS;
+        current.nextRetryAt = Date.now() + cooldown;
+      }
       this.emit("warning", "search", "provider_failure", { provider: name, errorCode: current.lastErrorCode });
       this.addIncident("search", "provider_error", name + ": " + current.lastErrorCode, "warning");
     } else if (outcome === "skipped") {
