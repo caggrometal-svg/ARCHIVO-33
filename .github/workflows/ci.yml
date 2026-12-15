@@ -30,6 +30,9 @@ jobs:
           node --check backend/queueManager.js
           node --check backend/tiktokGate.js
           node --check backend/corsPolicy.js
+          node --check backend/centinela.js
+          node --check backend/torResearch.js
+          node --check backend/buscador_expedientes.js
           node --check backend/torResearch.js
           node --check backend/torRateLimit.js
           node --check backend/centinela.js
