@@ -194,7 +194,7 @@ export class AIEngine {
     const provider = generated ? (webResults.length ? "groq+web" : "groq") : webFallback ? "web-fallback" : "local";
     if (!generated) {
       const reason = this.groqStatus.error || (Date.now() < this.groqBlockedUntil ? "temporarily_blocked" : "not_configured");
-      console.warn("[ai] Respaldo local activado", JSON.stringify({ reason }));
+      console.warn("[ai] Respaldo activado", JSON.stringify({ reason, mode: webFallback ? "web" : "local" }));
     }
     this.remember({ type, username, sessionId: sessionId || username, text: originalQuery, interpretedText: query, response, provider, expedienteIds: found.map(x => x.id) });
     return { response, provider, webResults, searchStatus: getWebResearchStatus() };
