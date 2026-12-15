@@ -131,3 +131,16 @@ test("Centinela restores checks, providers, incidents and rolling counters after
   assert.equal(status.incidents[0].id, "incident-1");
   assert.equal(status.metricsWindowDays, 30);
 });
+
+test("Centinela applies longer cooldowns to provider rate limits than network timeouts", () => {
+  const monitor = new Centinela();
+  for (let index = 0; index < 3; index++) {
+    monitor.recordProvider({ provider: "Wikipedia ES", outcome: "error", errorCode: "HTTP 429" });
+    monitor.recordProvider({ provider: "DuckDuckGo", outcome: "error", errorCode: "TIMEOUT" });
+  }
+  const providers = monitor.snapshot().providers;
+  const rateLimitDelay = Date.parse(providers.find(provider => provider.name === "Wikipedia ES").nextRetryAt) - Date.now();
+  const timeoutDelay = Date.parse(providers.find(provider => provider.name === "DuckDuckGo").nextRetryAt) - Date.now();
+  assert.ok(rateLimitDelay > 14 * 60_000);
+  assert.ok(timeoutDelay > 60_000 && timeoutDelay <= 2 * 60_000);
+});
