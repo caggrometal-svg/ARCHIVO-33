@@ -46,6 +46,12 @@ El panel Vercel y sus ajustes de proyecto son externos al repositorio; confirma 
 - Navegación Tor aislada para direcciones onion v3: `GET /api/tor/status` y `POST /api/tor/fetch` con `{ "url": "http://<56-caracteres>.onion/" }`. Se bloquean hosts públicos, puertos no estándar, redirecciones fuera de `.onion`, tipos binarios y respuestas mayores de 512 KB.
 - Groq recibe fecha y hora formateadas con zona America/Santiago. Las respuestas se limitan y sanitizan para voz.
 
+## Centinela33 — supervisión interna
+
+Directo33 envía cada resultado al módulo `backend/centinela.js`. Centinela registra contadores de solicitudes, duración, presencia/ausencia de fuentes, proveedores que efectivamente entregaron resultados, estado Tor e incidentes recientes acotados. No conserva el texto de las consultas, nombres de usuario, URLs ni credenciales.
+
+El estado se consulta en `GET /api/centinela/status` con `Authorization: Bearer <CONTROL_TOKEN>`. Sin un token de control válido, el endpoint responde HTTP 403. Los proveedores que no aparecen en el registro no se declaran caídos: solo se cuentan resultados observados. La telemetría es en memoria y se reinicia al reiniciar el proceso; no es todavía un monitor persistente ni un panel de alertas externo.
+
 ## Prueba automatizada
 
 Desde `backend/`:
