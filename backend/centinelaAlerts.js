@@ -32,9 +32,8 @@ export async function sendCentinelaAlert(incident) {
   };
   const body = JSON.stringify(payload);
   const secret = String(process.env.CENTINELA_ALERT_SECRET || "");
-  const signature = secret.length >= 32
-    ? createHmac("sha256", secret).update(body).digest("hex")
-    : null;
+  if (secret.length < 32) return { delivered: false, reason: "hmac_secret_required" };
+  const signature = createHmac("sha256", secret).update(body).digest("hex");
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
