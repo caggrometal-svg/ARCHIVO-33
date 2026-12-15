@@ -540,7 +540,7 @@ app.post("/api/sentinel/analyze", rateLimit({ limit: 4, windowMs: 60000 }), requ
   const snapshot = getSentinelSnapshot();
   const prompt = "Eres CENTINELA 33, supervisor técnico de ARCHIVO 33. Analiza únicamente este diagnóstico JSON. Distingue hechos medidos de inferencias. No afirmes que el audio llegó a TikTok si audioOutputVerified es false. No inventes reparaciones ni ejecutes acciones. Devuelve en español: causa probable, evidencia, prioridad y siguiente paso seguro. Diagnóstico: " + JSON.stringify(snapshot);
   try {
-    const result = await ai.answerWithMetadata({ text: prompt, type: "chat", username: "CENTINELA 33" });
+    const result = await ai.answerWithMetadata({ text: prompt, type: "chat", username: "CENTINELA 33", allowWebResearch: false });
     return res.status(200).json({ status: "ok", analysis: result.response, provider: result.provider, snapshot });
   } catch (error) {
     sentinel.recordError("sentinel_ai", error?.code || error?.name || "analysis_failed");
