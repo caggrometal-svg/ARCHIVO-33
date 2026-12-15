@@ -13,7 +13,7 @@
 
 The primary and secondary APIs currently deploy automatically from `main`. Their build commands differ: primary uses `yarn`; secondary uses `npm install`. Normalize this only after confirming the lockfile and a staging build.
 
-The static UI currently watches `chore/remove-vercel-migrate-render-static`. That branch was synchronized to the current `main` commit and its Render deploy completed successfully. The Render service's configured branch name remains an alias and should be changed to `main` in service settings when that operation is available.
+The static UI still watches a legacy Render branch alias. Its current commit is behind `main`; after the consolidated PR merges, advance the alias to the new `main` commit or change the Render service branch to `main`. Do not delete the alias until the Render service setting has been changed.
 
 ## Staging
 
@@ -34,7 +34,7 @@ Only names were inspected; secret values were not read.
 - Backend staging: `CONTROL_TOKEN`, `CONTROL_TOKEN_OPTIONAL`, `DEAD_AIR_COOLDOWN_MS`, `DEAD_AIR_INTERVAL_MS`, `ENABLE_SIMULATION`, `ENABLE_SIMULATION_ENDPOINT`, `FRONTEND_ORIGINS`, `LIVE_AUDIO_OUTPUT_VERIFIED`, `PUBLIC_LIVE_ENABLED`, `TIKTOK_USERNAME`.
 - Tor staging: `CENTINELA_ALERT_SECRET`, `CENTINELA_DATABASE_URL`, `CENTINELA_PUBLIC_BASE_URL`, `CENTINELA_TARGETS`, `CONTROL_TOKEN`, `ENABLE_TIKTOK_LIVE`, `FRONTEND_ORIGINS`, `TIKTOK_USERNAME`, `TOR_PUBLIC_FETCH_ENABLED`.
 
-Never copy values into GitHub, documentation, logs, or chat. Production and staging use separate Neon databases (`archivo33_prod` and `archivo33`) within the existing free Neon project. Confirm required keys by name before a deployment; verify values only inside Render. Optional `BRAVE_SEARCH_API_KEY` and `TAVILY_API_KEY` remain unset unless explicitly provisioned.
+Never copy values into GitHub, documentation, logs, or chat. Production and staging use separate Neon databases (`archivo33_prod` and `archivo33`) within the existing free Neon project. Confirm required keys by name before a deployment; verify values only inside Render. Optional `BRAVE_SEARCH_API_KEY` and `TAVILY_API_KEY` remain unset unless explicitly provisioned. External alert delivery remains inactive until both `CENTINELA_ALERT_WEBHOOK_URL` and `CENTINELA_ALERT_SECRET` are configured.
 
 ## Free-tier operating rules
 

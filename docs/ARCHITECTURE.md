@@ -43,7 +43,7 @@ A separate Render service named `c33-backend` points to repository `caggrometal-
 
 | Render service | Role | Branch currently configured | State observed |
 |---|---|---|---|
-| `archivo-33-frontend` | Production static UI | `chore/remove-vercel-migrate-render-static` | Live; branch ref synchronized to current `main` commit |
+| `archivo-33-frontend` | Production static UI | Legacy Render branch alias | Live; alias must be advanced to the current `main` commit after the consolidated PR merges |
 | `ARCHIVO-33-1` | Primary production API | `main` | Free plan; latest deploy succeeded |
 | `ARCHIVO-33` | Secondary API | `main` | Free plan; auto-deploy enabled |
 | `archivo-33-staging` | Backend staging | `fix/live-readiness-diagnostics-131226` | Free plan; live |
