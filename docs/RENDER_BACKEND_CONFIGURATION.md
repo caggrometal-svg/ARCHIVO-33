@@ -2,7 +2,7 @@
 
 ## Servicios y persistencia
 
-Los dos servicios ejecutan el mismo código desde `backend/`. La separación de datos se realiza mediante el valor privado de `CENTINELA_DATABASE_URL` configurado individualmente en Render:
+Los dos servicios ejecutan el mismo código desde `backend/`. Esta es la asignación objetivo que debe aplicarse en Render; no se afirma que los valores privados actuales ya coincidan:
 
 | Servicio Render | Base Neon asignada | Variable |
 |---|---|---|
