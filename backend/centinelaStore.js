@@ -56,7 +56,7 @@ export class CentinelaStore {
   }
 
   async recentEvents(limit = 100) {
-    const safeLimit = Math.max(1, Math.min(200, Number(limit) || 100));
+    const safeLimit = Math.max(1, Math.min(1000, Number(limit) || 100));
     const result = await this.pool.query(
       "SELECT id, occurred_at, level, component, event_type, detail FROM centinela_events ORDER BY occurred_at DESC LIMIT $1",
       [safeLimit]
@@ -69,6 +69,28 @@ export class CentinelaStore {
       type: row.event_type,
       detail: row.detail
     }));
+  }
+
+  async summary(retentionDays = 30) {
+    const days = Math.max(7, Math.min(90, Number(retentionDays) || 30));
+    const result = await this.pool.query(`
+      SELECT
+        COUNT(*) FILTER (WHERE event_type IN ('request_completed','request_failed')) AS requests,
+        COUNT(*) FILTER (WHERE event_type = 'request_completed') AS succeeded,
+        COUNT(*) FILTER (WHERE event_type = 'request_failed') AS failed,
+        COUNT(*) FILTER (WHERE event_type = 'request_completed' AND COALESCE(NULLIF(detail->>'sourceCount','')::int,0) > 0) AS with_sources,
+        COUNT(*) FILTER (WHERE event_type = 'request_completed' AND detail->>'queryType' = 'chat' AND COALESCE(NULLIF(detail->>'sourceCount','')::int,0) = 0) AS without_sources,
+        COUNT(*) FILTER (WHERE event_type = 'request_completed' AND detail->>'torStatus' = 'verified') AS tor_verified,
+        COUNT(*) FILTER (WHERE event_type = 'request_completed' AND detail->>'torStatus' = 'unavailable') AS tor_unavailable,
+        COUNT(*) FILTER (WHERE event_type = 'request_completed' AND detail->>'torStatus' = 'blocked') AS tor_blocked,
+        MAX(occurred_at) FILTER (WHERE event_type IN ('request_completed','request_failed')) AS last_request_at,
+        (SELECT detail->>'durationMs' FROM centinela_events
+          WHERE event_type IN ('request_completed','request_failed')
+          ORDER BY occurred_at DESC LIMIT 1) AS last_duration_ms
+      FROM centinela_events
+      WHERE occurred_at >= now() - ($1::text || ' days')::interval
+    `, [String(days)]);
+    return result.rows?.[0] || {};
   }
 
   async prune(retentionDays = 30) {
