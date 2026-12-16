@@ -11,7 +11,7 @@
 | Primary API | `ARCHIVO-33-1` | https://archivo-33-1.onrender.com | `main`, root `backend/` |
 | Secondary API | `ARCHIVO-33` | https://archivo-33.onrender.com | `main`, root `backend/` |
 
-The primary and secondary APIs deploy automatically from `main`. Their install commands differ (`yarn` versus `npm install`). A shared lockfile is not yet present; do not change production build commands until it is generated and staging validation passes.
+The primary and secondary APIs deploy automatically from `main`. Their install commands still differ (`yarn` versus `npm install`). This PR adds `backend/package-lock.json` (lockfile v3); the target shared build command is `npm ci --no-audit --no-fund` and start command is `node server.js`. Change both Render build settings only after staging validation.
 
 ## Readiness behavior
 
