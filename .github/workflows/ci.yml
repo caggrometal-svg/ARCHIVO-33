@@ -19,6 +19,12 @@ jobs:
       - name: Install backend dependencies
         working-directory: backend
         run: npm install --no-audit --no-fund
+      - name: Export resolved npm lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: archivo33-backend-lockfile
+          path: backend/package-lock.json
+          retention-days: 1
       - name: Run automated tests
         working-directory: backend
         run: npm test
