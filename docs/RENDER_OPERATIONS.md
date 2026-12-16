@@ -56,3 +56,10 @@ Branch: `fix/backend-readiness-groq-provider-hardening-151226`.
 - Repository homepage metadata (old Vercel URL) requires GitHub repository Settings → General → Website.
 - Branch protection requires Settings → Rules → Rulesets. Require pull requests, one approval, required status checks `ARCHIVO 33 CI / backend-tests` and `Public search connectivity smoke / public-search`, block force pushes, and block branch deletion for `main`.
 - Historical closed PRs cannot be erased; they remain as audit history. Remove obsolete Vercel branches only after verifying no Render service still points to them.
+
+## Vercel residue — exact remaining dependencies
+
+- GitHub code search on the default branch returned zero Vercel matches.
+- Repository homepage metadata still points to the old Vercel URL. The GitHub connector in this session has no repository-metadata update action.
+- The only branch returned by the Vercel branch search is `chore/remove-vercel-migrate-render-static`. Render static site `archivo-33-frontend` still uses that branch. Do not delete it until the Render service branch is changed to `main` and the site is verified from the new branch.
+- Historical PRs and closed refs are retained by GitHub as audit history. PR #42 was closed as superseded by PR #44; no historical PR or branch was deleted.
