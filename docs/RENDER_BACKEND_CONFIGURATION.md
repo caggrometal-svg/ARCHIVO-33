@@ -39,7 +39,7 @@ Comandos objetivo para ambos servicios, con root directory `backend/`:
 - Build: `npm install --no-audit --no-fund`
 - Start: `node server.js`
 
-**Bloqueo actual:** el repositorio todavía no contiene `package-lock.json`, `npm-shrinkwrap.json` ni `yarn.lock`. No se ha podido generar un lockfile reproducible en esta sesión porque el entorno de ejecución no tiene acceso funcional al registro npm. No cambiar los build commands de producción hasta generar el lockfile y validar el build en staging.
+El repositorio ahora incluye `backend/package-lock.json` (lockfile v3), generado en GitHub Actions y agregado a esta rama. Comando reproducible objetivo para ambos servicios: `npm ci --no-audit --no-fund`; inicio: `node server.js`. Aplicar los comandos en Render solo después de validar el build en staging.
 
 ## Operación gratuita
 
