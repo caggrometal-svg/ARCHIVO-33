@@ -725,7 +725,8 @@ healthTimer.unref?.();
 
 async function shutdown(signal) {
   console.log("[server] Cerrando por " + signal);
-  clearInterval(healthTimer);\n  if (persistenceRetryTimer) clearTimeout(persistenceRetryTimer);
+  clearInterval(healthTimer);
+  if (persistenceRetryTimer) clearTimeout(persistenceRetryTimer);
   server.close(async () => {
     try { await centinelaStore?.close(); } catch {}
     process.exit(0);
