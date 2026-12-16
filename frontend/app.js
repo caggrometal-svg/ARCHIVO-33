@@ -86,10 +86,10 @@
   }
   function setLiveStatus(label){$("liveEvent").textContent=label;$("liveEvent").dataset.kind=eventKind;}
   function setBackendStatus(status){
-    backendStatus=status;const labels={connecting:"CONECTANDO",connected:"EN VIVO",disconnected:"CONTINGENCIA"};
+    backendStatus=status;const labels={connecting:"CONECTANDO",connected:"EN VIVO",reconnecting:"RECONECTANDO",disconnected:"CONTINGENCIA"};
     statusEl.textContent=labels[status]||"CONTINGENCIA";statusEl.className="status "+status;
-    stateEl.textContent=status==="connected"?(tiktokStatus==="connected"?"TIKTOK LIVE CONECTADO":"BACKEND CONECTADO · TIKTOK EN SIMULACIÓN"):status==="connecting"?"REINTENTANDO CONEXIÓN":"SIN SERVIDOR · EXPEDIENTES LOCALES";
-    if(status!=="connected"){setLiveStatus(status==="connecting"?"CONECTANDO":"CONTINGENCIA");$("avatarWrap").classList.toggle("offline",status==="disconnected");}
+    stateEl.textContent=status==="connected"?(tiktokStatus==="connected"?"TIKTOK LIVE CONECTADO":"BACKEND CONECTADO · TIKTOK EN SIMULACIÓN"):status==="connecting"?"INICIANDO CONEXIÓN":status==="reconnecting"?"REINTENTANDO CONEXIÓN":"SIN SERVIDOR · EXPEDIENTES LOCALES";
+    if(status!=="connected"){setLiveStatus(status==="connecting"?"CONECTANDO":status==="reconnecting"?"RECONECTANDO":"CONTINGENCIA");$("avatarWrap").classList.toggle("offline",status==="disconnected"||status==="reconnecting");}
     else {$("avatarWrap").classList.remove("offline");setLiveStatus(tiktokStatus==="connected"?"EN VIVO":"SISTEMA CONECTADO");}
     $("modeState").textContent=localMode?"MODO LOCAL ACTIVO":status==="connected"?"MODO ONLINE":"CONTINGENCIA LOCAL";
   }
@@ -150,8 +150,10 @@
     socket=window.io(backendUrl,{reconnection:true,reconnectionAttempts:Infinity,reconnectionDelay:1500,reconnectionDelayMax:8000,timeout:8000});
     socket.on("connect",()=>{setBackendStatus("connected");log("Backend conectado.");});
     socket.on("disconnect",reason=>{setBackendStatus("disconnected");log("Backend desconectado: "+reason);});
-    socket.on("connect_error",error=>{setBackendStatus("connecting");log("Reconectando: "+(error.message||"sin respuesta"));});
-    socket.io.on("reconnect_attempt",()=>setBackendStatus("connecting"));
+    socket.on("connect_error",error=>{setBackendStatus("reconnecting");log("Reconectando: "+(error.message||"sin respuesta"));});
+    socket.io.on("reconnect_attempt",()=>setBackendStatus("reconnecting"));
+    socket.io.on("reconnect_error",()=>setBackendStatus("reconnecting"));
+    socket.io.on("reconnect_failed",()=>setBackendStatus("disconnected"));
     socket.on("connection_status",data=>{tiktokStatus=data?.status||"simulation";if(socket.connected)setBackendStatus("connected");});
     socket.on("queue_update",data=>queueEl.textContent=data?.length??0);
     socket.on("incoming_event",data=>{eventKind=data.type||"chat";setLiveStatus(eventKind.toUpperCase());$("captionLabel").textContent=(data.username||"USUARIO").toUpperCase();log(eventKind.toUpperCase()+" · "+(data.username||"Anónimo")+" · "+(data.text||""));logSources(data.sources);renderSources(data.sources,data.research);});
