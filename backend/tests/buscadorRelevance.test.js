@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buscarExpedientes } from "../buscador_expedientes.js";
+import { buscarExpedientes, normalizarConsulta } from "../buscador_expedientes.js";
 
 const normalize = value => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
