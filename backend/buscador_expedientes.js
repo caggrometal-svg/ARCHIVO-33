@@ -12,8 +12,8 @@ export function buscarExpedientes(query, limit = 5) {
   if (!terms.length) return [];
 
   return base.expedientes.map(item => {
-    const title = normalizar(item.titulo);
-    const keywords = (item.palabras_clave || []).map(normalizar);
+    const title = normalizarConsulta(item.titulo);
+    const keywords = (item.palabras_clave || []).map(normalizarConsulta);
     const titleTokens = tokenSet(title);
     const keywordTokens = new Set(keywords.flatMap(value => tokens(value)));
     const fieldTokens = tokenSet([
