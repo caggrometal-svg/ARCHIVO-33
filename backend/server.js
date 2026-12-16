@@ -685,22 +685,47 @@ async function runCentinelaHealthCycle() {
   }
 }
 
+let persistenceRecoveryRunning = false;
+let persistenceRetryTimer = null;
+async function initializePersistence(reconnect = false) {
+  if (!centinelaStore || persistenceRecoveryRunning) return;
+  persistenceRecoveryRunning = true;
+  try {
+    if (reconnect) {
+      await centinelaStore.reconnect();
+      await centinela.hydrateFromStore();
+      centinela.persistence = { status: "ok", lastError: null, lastWriteAt: null, pending: centinela.pendingEvents.length, dropped: centinela.persistenceDropped };
+      centinela.emit("info", "database", "persistence_recovered", {});
+    } else {
+      await centinela.initialize();
+    }
+  } catch (error) {
+    console.warn("[centinela] Persistencia no disponible; el servidor continúa y reintentará:", String(error?.code || error?.name || "DATABASE_ERROR"));
+  } finally {
+    persistenceRecoveryRunning = false;
+    if (!centinelaStore.ready && !persistenceRetryTimer) {
+      persistenceRetryTimer = setTimeout(() => {
+        persistenceRetryTimer = null;
+        void initializePersistence(true);
+      }, Math.max(15000, Number(process.env.DATABASE_RETRY_INTERVAL_MS || 30000)));
+      persistenceRetryTimer.unref?.();
+    }
+  }
+}
+
 server.listen(port, "0.0.0.0", () => {
   console.log("[server] ARCHIVO 33 escuchando en puerto " + port);
-  void (async () => {
-    await centinela.initialize();
-    lastSearchProbeAt = Date.now();
-    refreshSearchHealth();
-    await runCentinelaHealthCycle();
-    void connectTikTok();
-  })();
+  void initializePersistence();
+  lastSearchProbeAt = Date.now();
+  void runCentinelaHealthCycle();
+  void connectTikTok();
 });
 const healthTimer = setInterval(() => void runCentinelaHealthCycle(), 60_000);
 healthTimer.unref?.();
 
 async function shutdown(signal) {
   console.log("[server] Cerrando por " + signal);
-  clearInterval(healthTimer);
+  clearInterval(healthTimer);\n  if (persistenceRetryTimer) clearTimeout(persistenceRetryTimer);
   server.close(async () => {
     try { await centinelaStore?.close(); } catch {}
     process.exit(0);
