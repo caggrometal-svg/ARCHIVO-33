@@ -53,15 +53,15 @@
     if(!el)return;
     
     try{
-      const response=await fetch(backendUrl+"/api/sentinel/status",{headers:controlToken?{Authorization:"Bearer "+controlToken}:{},cache:"no-store"});
+      const response=await fetch(backendUrl+"/api/centinela/status",{cache:"no-store"});
       if(!response.ok)throw new Error("HTTP "+response.status);
       const data=await response.json();
-      const issues=Array.isArray(data.issues)?data.issues:[];
-      const warnings=issues.filter(issue=>issue.severity==="warning"||issue.severity==="critical").length;
-      const label=data.severity==="healthy"?"ESTABLE":data.severity==="critical"?"CRÍTICO":"ATENCIÓN";
-      const heartbeat=data.frontend?.heartbeatAgeMs;
-      el.textContent="CENTINELA 33 · "+label+" · "+warnings+" ALERTAS · "+(heartbeat!==null&&heartbeat<=45000?"LATIDO OK":"LATIDO PENDIENTE");
-      el.dataset.state=data.severity||"offline";
+      const supervisor=data.supervisor||{};
+      const providers=Array.isArray(supervisor.providers)?supervisor.providers:[];
+      const warnings=providers.filter(provider=>["error","cooldown"].includes(provider.lastStatus)).length;
+      const label=supervisor.state==="healthy"?"ESTABLE":supervisor.state==="critical"?"CRÍTICO":"ATENCIÓN";
+      el.textContent="CENTINELA 33 · "+label+" · "+warnings+" ALERTAS";
+      el.dataset.state=supervisor.state||"offline";
     }catch(error){
       el.textContent="CENTINELA 33 · SIN DIAGNÓSTICO · "+(error?.message==="HTTP 401"?"TOKEN INVÁLIDO":"BACKEND NO DISPONIBLE");
       el.dataset.state="offline";
