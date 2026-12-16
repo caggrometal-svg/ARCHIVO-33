@@ -54,5 +54,5 @@ Branch: `fix/backend-readiness-groq-provider-hardening-151226`.
 ## GitHub controls not available through the connector
 
 - Repository homepage metadata (old Vercel URL) requires GitHub repository Settings → General → Website.
-- Branch protection requires Settings → Rules → Rulesets. Require pull requests, one approval, required status checks `ARCHIVO 33 CI / backend-tests` and `Public search smoke / public-search-smoke`, block force pushes, and block branch deletion for `main`.
+- Branch protection requires Settings → Rules → Rulesets. Require pull requests, one approval, required status checks `ARCHIVO 33 CI / backend-tests` and `Public search connectivity smoke / public-search`, block force pushes, and block branch deletion for `main`.
 - Historical closed PRs cannot be erased; they remain as audit history. Remove obsolete Vercel branches only after verifying no Render service still points to them.
