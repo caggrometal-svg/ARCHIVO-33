@@ -62,7 +62,7 @@ const centinela = new Centinela({ store: centinelaStore, onAlert: sendCentinelaA
 const ai = new AIEngine({
   onProviderObservation: observation => centinela.recordProvider(observation),
   shouldSkipProvider: provider => centinela.shouldSkipProvider(provider),
-  onGroqAuthFailure: code => centinela.recordCheck("groq", "degraded", { message: code })
+  onGroqAuthFailure: code => { centinela.emit("warning", "groq", code, {}); centinela.recordCheck("groq", "degraded", { message: code }); }
 });
 
 function refreshSearchHealth() {
