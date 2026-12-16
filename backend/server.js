@@ -124,7 +124,6 @@ app.get("/ready", (_req, res) => {
 app.get("/centinela", (_req, res) => res.type("html").send(centinelaDashboard));
 app.get("/api/centinela/status", (req, res) => {
   res.set("Cache-Control", "no-store, private");
-  if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
   return res.status(200).json({ status: "ok", supervisor: "Centinela33", ...centinela.snapshot(), queue: queue.snapshot() });
 });
 app.get("/api/centinela/events", async (req, res) => {
