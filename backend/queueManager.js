@@ -136,6 +136,15 @@ export class QueueManager {
 
     try {
       const result = item.preparedResponse ?? await item.respond();
+
+      // A pause requested while the answer was being generated must hold delivery.
+      if (this.paused) {
+        item.preparedResponse = result;
+        this.items.push(item);
+        this.sortQueue();
+        return;
+      }
+
       const response = typeof result === "string" ? result : String(result?.text || "Expediente abierto.");
       const sources = Array.isArray(result?.sources) ? result.sources : [];
       const research = result?.research || { attempted: false, sourceCount: sources.length, providers: [...new Set(sources.map(source => source.provider || source.source).filter(Boolean))] };
