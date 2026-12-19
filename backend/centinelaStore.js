@@ -166,11 +166,16 @@ export class CentinelaStore {
 
   async prune(retentionDays = 30) {
     const days = Math.max(7, Math.min(90, Number(retentionDays) || 30));
-    const result = await this.pool.query(
+    const cutoff = String(days);
+    const events = await this.pool.query(
       "DELETE FROM centinela_events WHERE occurred_at < now() - ($1::text || ' days')::interval",
-      [String(days)]
+      [cutoff]
     );
-    return result.rowCount || 0;
+    const interactions = await this.pool.query(
+      "DELETE FROM centinela_interactions WHERE started_at < now() - ($1::text || ' days')::interval",
+      [cutoff]
+    );
+    return { events: events.rowCount || 0, interactions: interactions.rowCount || 0 };
   }
 
   async reconnect() {
