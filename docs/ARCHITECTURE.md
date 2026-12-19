@@ -78,3 +78,14 @@ At this revision, the current `main` commit's two GitHub Actions workflows compl
 - `Backend tests`
 
 These checks establish automated test/syntax success only. They do not establish TikTok LIVE connectivity, third-party provider availability, Android speech compatibility, or full production D33↔C33 operation.
+
+
+## 7. Verified operational correction — 2026-12-15
+
+This section supersedes any older statement above that describes the C33 modules as absent from the current default branch or treats PR #39 as the pending production integration. The inspected main tree at commit 9375e85a3168fa883d315bbd342c7632636dd29a contains centinela.js, centinelaStore.js, centinelaTargets.js, the C33 dashboard/alerts/share modules, and their tests. PR #39 is closed and unmerged; do not merge it or PR #34 as a substitute for the current main tree.
+
+The code being present in main does not establish a healthy production deployment. On 2026-12-15, external HTTP checks returned 503 from both production API hosts on /health and /ready; the static frontend served its page but displayed CONECTANDO. A previous production smoke run also recorded HTTP 404 for /ready. Treat production readiness as unverified until a new, consistent HTTP response and matching Render deploy/log evidence are obtained.
+
+The Render frontend service is configured to a legacy branch alias (chore/remove-vercel-migrate-render-static), not the literal main branch. Keep that alias until the service branch setting is changed and verified; do not delete it as a cleanup shortcut.
+
+A separate Render service named c33-backend points to repository C-33. Its source repository was not accessible through the current GitHub connection. It remains an unresolved boundary and must not be deleted, suspended, or merged without inspecting that repository and its consumers.

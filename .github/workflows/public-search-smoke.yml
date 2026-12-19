@@ -1,0 +1,41 @@
+name: Public search connectivity smoke
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "backend/webResearch.js"
+      - "backend/scripts/live-search-smoke.js"
+      - "backend/package.json"
+      - ".github/workflows/public-search-smoke.yml"
+  push:
+    branches: [main]
+    paths:
+      - "backend/webResearch.js"
+      - "backend/scripts/live-search-smoke.js"
+      - "backend/package.json"
+      - ".github/workflows/public-search-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-search-smoke-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  public-search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci --no-audit --no-fund
+      - name: Verify public search providers
+        working-directory: backend
+        run: node scripts/live-search-smoke.js

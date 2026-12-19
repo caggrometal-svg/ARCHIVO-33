@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buscarExpedientes } from "../buscador_expedientes.js";
+import { buscarExpedientes, normalizarConsulta } from "../buscador_expedientes.js";
 
 const normalize = value => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -17,4 +17,13 @@ test("whole-word title matches still find the intended local dossier", () => {
 test("a single weak body-word match is not enough to select a dossier", () => {
   const results = buscarExpedientes("arca", 10);
   assert.equal(results.some(item => normalize(item.titulo).includes("piramide")), false);
+});
+
+test("the common standalone typo 'qe' normalizes to 'que' without broad fuzzy matching", () => {
+  assert.equal(normalizarConsulta("qe"), "que");
+  const corrected = buscarExpedientes("qe es la gran piramide", 10);
+  assert.ok(corrected.some(item => normalize(item.titulo).includes("gran piramide")));
+  assert.equal(corrected.some(item => normalize(item.titulo).includes("piramides de bosnia")), false);
+  const unrelated = buscarExpedientes("qe", 10);
+  assert.deepEqual(unrelated, []);
 });

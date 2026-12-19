@@ -1,19 +1,19 @@
 import { readFileSync } from "node:fs";
 const base = JSON.parse(readFileSync(new URL("./expedientes_base.json", import.meta.url), "utf8"));
-const normalizar = value => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export const normalizarConsulta = value => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\bqe\b/g, "que").trim();
 const stop = new Set(["que","como","cual","cuando","donde","para","sobre","entre","esta","este","esto","una","uno","los","las","del","con","por","hay","fue","son","the","and","vs","contra","comparar","comparacion","diferencia","relacion"]);
-const tokens = value => normalizar(value).split(/\s+/).filter(t => t.length > 2 && !stop.has(t));
+const tokens = value => normalizarConsulta(value).split(/\s+/).filter(t => t.length > 2 && !stop.has(t));
 const tokenSet = value => new Set(tokens(value));
 
 export function buscarExpedientes(query, limit = 5) {
-  const q = normalizar(query);
+  const q = normalizarConsulta(query);
   if (!q) return [];
   const terms = tokens(q);
   if (!terms.length) return [];
 
   return base.expedientes.map(item => {
-    const title = normalizar(item.titulo);
-    const keywords = (item.palabras_clave || []).map(normalizar);
+    const title = normalizarConsulta(item.titulo);
+    const keywords = (item.palabras_clave || []).map(normalizarConsulta);
     const titleTokens = tokenSet(title);
     const keywordTokens = new Set(keywords.flatMap(value => tokens(value)));
     const fieldTokens = tokenSet([

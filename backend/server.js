@@ -47,8 +47,8 @@ function requireTorFetchAccess(req, res, next) {
 
 app.use(cors({
   origin(origin, callback) {
-    if (isAllowedOrigin(origin, allowedOrigins)) return callback(null, true);
-    return callback(new Error("Origen no permitido por FRONTEND_ORIGINS"));
+    // Deny browser access without turning a rejected CORS origin into an HTTP 500.
+    return callback(null, isAllowedOrigin(origin, allowedOrigins));
   }
 }));
 app.use(express.json({ limit: "32kb" }));
@@ -61,7 +61,9 @@ const centinelaStore = process.env.CENTINELA_DATABASE_URL ? new CentinelaStore()
 const centinela = new Centinela({ store: centinelaStore, onAlert: sendCentinelaAlert });
 const ai = new AIEngine({
   onProviderObservation: observation => centinela.recordProvider(observation),
-  shouldSkipProvider: provider => centinela.shouldSkipProvider(provider)
+  shouldSkipProvider: provider => centinela.shouldSkipProvider(provider),
+  onGroqFailure: code => { centinela.emit("warning", "groq", code, {}); centinela.recordCheck("groq", "degraded", { message: code }); },
+  onGroqRecovered: () => centinela.recordCheck("groq", "ok", { model: "openai/gpt-oss-20b" })
 });
 
 function refreshSearchHealth() {
@@ -123,7 +125,6 @@ app.get("/ready", (_req, res) => {
 app.get("/centinela", (_req, res) => res.type("html").send(centinelaDashboard));
 app.get("/api/centinela/status", (req, res) => {
   res.set("Cache-Control", "no-store, private");
-  if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
   return res.status(200).json({ status: "ok", supervisor: "Centinela33", ...centinela.snapshot(), queue: queue.snapshot() });
 });
 app.get("/api/centinela/events", async (req, res) => {
@@ -684,15 +685,41 @@ async function runCentinelaHealthCycle() {
   }
 }
 
+let persistenceRecoveryRunning = false;
+let persistenceRetryTimer = null;
+async function initializePersistence(reconnect = false) {
+  if (!centinelaStore || persistenceRecoveryRunning) return;
+  persistenceRecoveryRunning = true;
+  try {
+    if (reconnect) {
+      await centinelaStore.reconnect();
+      await centinela.hydrateFromStore();
+      centinela.persistence = { status: "ok", lastError: null, lastWriteAt: null, pending: centinela.pendingEvents.length, dropped: centinela.persistenceDropped };
+      centinela.emit("info", "database", "persistence_recovered", {});
+    } else {
+      await centinela.initialize();
+    }
+  } catch (error) {
+    console.warn("[centinela] Persistencia no disponible; el servidor continúa y reintentará:", String(error?.code || error?.name || "DATABASE_ERROR"));
+  } finally {
+    persistenceRecoveryRunning = false;
+    if (!centinelaStore.ready && !persistenceRetryTimer) {
+      persistenceRetryTimer = setTimeout(() => {
+        persistenceRetryTimer = null;
+        void initializePersistence(true);
+      }, Math.max(15000, Number(process.env.DATABASE_RETRY_INTERVAL_MS || 30000)));
+      persistenceRetryTimer.unref?.();
+    }
+  }
+}
+
 server.listen(port, "0.0.0.0", () => {
   console.log("[server] ARCHIVO 33 escuchando en puerto " + port);
-  void (async () => {
-    await centinela.initialize();
+  void initializePersistence().finally(() => {
     lastSearchProbeAt = Date.now();
-    refreshSearchHealth();
-    await runCentinelaHealthCycle();
-    void connectTikTok();
-  })();
+    void runCentinelaHealthCycle();
+  });
+  void connectTikTok();
 });
 const healthTimer = setInterval(() => void runCentinelaHealthCycle(), 60_000);
 healthTimer.unref?.();
@@ -700,6 +727,7 @@ healthTimer.unref?.();
 async function shutdown(signal) {
   console.log("[server] Cerrando por " + signal);
   clearInterval(healthTimer);
+  if (persistenceRetryTimer) clearTimeout(persistenceRetryTimer);
   server.close(async () => {
     try { await centinelaStore?.close(); } catch {}
     process.exit(0);

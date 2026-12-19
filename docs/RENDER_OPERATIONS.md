@@ -3,7 +3,7 @@
 **Updated:** 2026-12-15  
 **Policy:** free-tier only; no paid upgrades, paid add-ons, or keep-alive traffic.
 
-## Production
+## Production services
 
 | Role | Service | URL | Source |
 |---|---|---|---|
@@ -11,56 +11,55 @@
 | Primary API | `ARCHIVO-33-1` | https://archivo-33-1.onrender.com | `main`, root `backend/` |
 | Secondary API | `ARCHIVO-33` | https://archivo-33.onrender.com | `main`, root `backend/` |
 
-The primary and secondary APIs currently deploy automatically from `main`. Their build commands differ: primary uses `yarn`; secondary uses `npm install`. Normalize this only after confirming the lockfile and a staging build.
+The primary and secondary APIs deploy automatically from `main`. Their install commands still differ (`yarn` versus `npm install`). This PR adds `backend/package-lock.json` (lockfile v3); the target shared build command is `npm ci --no-audit --no-fund` and start command is `node server.js`. Change both Render build settings only after staging validation.
 
-The static UI still watches a legacy Render branch alias. Its current commit is behind `main`; after the consolidated PR merges, advance the alias to the new `main` commit or change the Render service branch to `main`. Do not delete the alias until the Render service setting has been changed.
+## Readiness behavior
 
-## Staging
+- `/health` is liveness only and returns HTTP 200 while the server process is responding.
+- `/ready` depends on Neon persistence and returns HTTP 503 until the database is ready.
+- The server binds to `process.env.PORT` before initializing persistence.
+- Failed Neon initialization is retried in the background; HTTP startup is not blocked.
+- A Render Free service may sleep after inactivity. Do not add keep-alive pings.
 
-| Service | Current branch | State |
-|---|---|---|
-| `archivo-33-staging` | `fix/live-readiness-diagnostics-131226` | Live |
-| `archivo-33-staging-ui` | `staging/directo33-integration-141226` | Active |
-| `archivo-33-tor-staging` | `feat/archive33-internet-tor` | Suspended |
+## Neon mapping
 
-Do not promote a staging branch to production by changing its ref. Validate it first, then merge the reviewed PR to `main`.
+Target assignment (values must be verified privately in Render):
+- `ARCHIVO-33-1` → Neon database `archivo33_prod`, variable `CENTINELA_DATABASE_URL`.
+- `ARCHIVO-33` → Neon database `archivo33`, variable `CENTINELA_DATABASE_URL`.
 
-## Environment-variable inventory
+Each Render service has its own value. Never copy or expose connection strings.
 
-Only names were inspected; secret values were not read.
+## Remaining Render settings
 
-- Primary API: `CONTROL_TOKEN`, `CENTINELA_DATABASE_URL`, `CENTINELA_PUBLIC_BASE_URL`, `CENTINELA_TARGETS`, `ENABLE_TIKTOK_LIVE`, `TOR_PUBLIC_FETCH_ENABLED`, `ENABLE_SIMULATION`, `FRONTEND_ORIGINS`, `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_TIMEOUT_MS`, `PUBLIC_LIVE_ENABLED`, `TIKTOK_USERNAME`.
-- Secondary API: `CENTINELA_DATABASE_URL`, `CENTINELA_PUBLIC_BASE_URL`, `CENTINELA_TARGETS`, `ENABLE_TIKTOK_LIVE`, `TOR_PUBLIC_FETCH_ENABLED`, `FRONTEND_ORIGINS`, `GROQ_API_KEY`. It currently has no `CONTROL_TOKEN`; use the primary API for the protected operator dashboard.
-- Backend staging: `CONTROL_TOKEN`, `CONTROL_TOKEN_OPTIONAL`, `DEAD_AIR_COOLDOWN_MS`, `DEAD_AIR_INTERVAL_MS`, `ENABLE_SIMULATION`, `ENABLE_SIMULATION_ENDPOINT`, `FRONTEND_ORIGINS`, `LIVE_AUDIO_OUTPUT_VERIFIED`, `PUBLIC_LIVE_ENABLED`, `TIKTOK_USERNAME`.
-- Tor staging: `CENTINELA_ALERT_SECRET`, `CENTINELA_DATABASE_URL`, `CENTINELA_PUBLIC_BASE_URL`, `CENTINELA_TARGETS`, `CONTROL_TOKEN`, `ENABLE_TIKTOK_LIVE`, `FRONTEND_ORIGINS`, `TIKTOK_USERNAME`, `TOR_PUBLIC_FETCH_ENABLED`.
+The current Render connector can inspect services, environment-variable names, deploys and logs, but does not expose an update-service-settings action. It cannot set `healthCheckPath` or build/start commands.
 
-Never copy values into GitHub, documentation, logs, or chat. Production and staging use separate Neon databases (`archivo33_prod` and `archivo33`) within the existing free Neon project. Confirm required keys by name before a deployment; verify values only inside Render. Optional `BRAVE_SEARCH_API_KEY` and `TAVILY_API_KEY` remain unset unless explicitly provisioned. External alert delivery remains inactive until both `CENTINELA_ALERT_WEBHOOK_URL` and `CENTINELA_ALERT_SECRET` are configured. The backup API does not yet have the primary service's `CONTROL_TOKEN`, so its protected dashboard is not an operator failover surface.
+For both API services:
+1. Render Dashboard → `ARCHIVO-33-1` → Settings → Health Check Path → `/health` → Save.
+2. Repeat for `ARCHIVO-33`.
+3. Do not set `/ready` as the Render health check.
+4. On `ARCHIVO-33` → Environment, add `CONTROL_TOKEN` with a private random value of at least 32 characters.
+5. Verify `CENTINELA_DATABASE_URL` maps to the intended Neon database in each service without copying values into chat.
 
-## Free-tier operating rules
+## Current code changes on feature branch
 
-- All ARCHIVO 33 services inspected here use the Free plan.
-- Free web services may sleep after inactivity. A wake-up delay is expected and is not, by itself, an application failure.
-- Do not add periodic pings to keep services awake.
-- Avoid unnecessary redeploys. Auto-deploy services deploy from Git pushes; do not also trigger a manual deploy for the same commit.
-- Do not create replacement services to work around a configuration limitation.
-- Preserve primary/secondary roles until failover behavior is measured. Do not suspend or delete either production API as a cost-saving shortcut.
+Branch: `fix/backend-readiness-groq-provider-hardening-151226`.
 
-## Release checklist
+- Groq key normalization trims whitespace and removes an accidental `Bearer ` prefix before constructing the Authorization header.
+- A Groq 401 is recorded once per rejected key, further calls with that key are suppressed, and D33 uses its local fallback.
+- DuckDuckGo and Mojeek have independent provider abort signals and timeouts. Existing Centinela cooldowns provide a circuit breaker after repeated failures.
+- `qe` is normalized to `que` as a whole word only; regression tests check that it does not create a false dossier match.
+- Neon reconnection is covered by a simulated PostgreSQL outage test.
+- CI and staging validation remain release gates. Do not merge while checks are pending or failing.
 
-1. Confirm the PR is based on current `main` and has no merge conflicts.
-2. Confirm GitHub Actions pass.
-3. Deploy to the intended staging service only.
-4. Verify `/health` and `/ready` separately; liveness is not readiness.
-5. Verify browser CORS and Socket.IO from the deployed UI origin.
-6. Send one controlled question and confirm the API response, source metadata, queue delivery, and browser audio.
-7. Check Render deploy events and application logs for errors.
-8. Promote through a reviewed PR; allow Render auto-deploy to run once.
-9. Verify the production deploy commit and health again.
-10. Record any unavailable provider as degraded; never fabricate successful connectivity.
+## GitHub controls not available through the connector
 
-## Known operational blockers
+- Repository homepage metadata (old Vercel URL) requires GitHub repository Settings → General → Website.
+- Branch protection requires Settings → Rules → Rulesets. Require pull requests, one approval, required status checks `ARCHIVO 33 CI / backend-tests`, `Public search connectivity smoke / public-search`, and `ARCHIVO 33 Tor live smoke / docker-tor-live`, block force pushes, and block branch deletion for `main`.
+- Historical closed PRs cannot be erased; they remain as audit history. Remove obsolete Vercel branches only after verifying no Render service still points to them.
 
-- The consolidated C33 implementation is in PR #39; do not merge the historical PR #34 separately.
-- The Tor/C33 staging service is suspended; resume only for a controlled validation, then suspend again to preserve free instance hours.
-- The separate `c33-backend` service references repository `C-33`, which could not be inspected with the current GitHub access. Its last five recorded deploy attempts failed; metrics returned no data for the inspected 14–15 December window. Do not delete or suspend it until its role and consumers are verified.
-- The Render connector available in this session can inspect services and deploys but does not expose an update-service-settings operation. Therefore the production static site's branch name cannot be changed from this control surface; the branch ref has been aligned to the latest `main` commit as a safe interim measure.
+## Vercel residue — exact remaining dependencies
+
+- GitHub code search on the default branch returned zero Vercel matches.
+- Repository homepage metadata still points to the old Vercel URL. The GitHub connector in this session has no repository-metadata update action.
+- The only branch returned by the Vercel branch search is `chore/remove-vercel-migrate-render-static`. Render static site `archivo-33-frontend` still uses that branch. Do not delete it until the Render service branch is changed to `main` and the site is verified from the new branch.
+- Historical PRs and closed refs are retained by GitHub as audit history. PR #42 was closed as superseded by PR #44; no historical PR or branch was deleted.

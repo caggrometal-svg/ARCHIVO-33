@@ -32,8 +32,12 @@ function decodeHtml(value = "") {
 }
 
 function cleanText(value = "") {
-  return decodeHtml(String(value).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).trim();
+  // Decode first, then strip tags; doing this in reverse leaves encoded <a>/<font> markup visible.
+  return decodeHtml(value)
+    .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function xmlValue(item, tag) {
@@ -314,18 +318,18 @@ export async function researchPublicSources(question, timeoutMs = 9000, onProvid
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const providers = [
-      { name: "DuckDuckGo", task: () => searchDuckDuckGo(question, controller.signal) },
-      { name: "Mojeek", task: () => searchMojeek(question, controller.signal) },
+      { name: "DuckDuckGo", task: signal => searchDuckDuckGo(question, signal) },
+      { name: "Mojeek", task: signal => searchMojeek(question, signal) },
       ...RSS_ENDPOINTS.map(provider => ({
         name: provider.name,
-        task: () => searchRss(provider, question, controller.signal)
+        task: signal => searchRss(provider, question, signal)
       })),
-      { name: "Wikipedia ES", task: () => searchWikipedia(WIKI_ENDPOINTS[0], question, controller.signal) },
-      { name: "Wikipedia EN", task: () => searchWikipedia(WIKI_ENDPOINTS[1], question, controller.signal) },
-      { name: "Wikidata", task: () => searchWikidata(question, controller.signal) },
-      ...(CURRENT_INTENT.test(question) ? [{ name: "GDELT", task: () => searchGdelt(question, controller.signal) }] : []),
-      ...(process.env.BRAVE_SEARCH_API_KEY ? [{ name: "Brave", task: () => searchBrave(question, controller.signal) }] : []),
-      ...(process.env.TAVILY_API_KEY ? [{ name: "Tavily", task: () => searchTavily(question, controller.signal) }] : [])
+      { name: "Wikipedia ES", task: signal => searchWikipedia(WIKI_ENDPOINTS[0], question, signal) },
+      { name: "Wikipedia EN", task: signal => searchWikipedia(WIKI_ENDPOINTS[1], question, signal) },
+      { name: "Wikidata", task: signal => searchWikidata(question, signal) },
+      ...(CURRENT_INTENT.test(question) ? [{ name: "GDELT", task: signal => searchGdelt(question, signal) }] : []),
+      ...(process.env.BRAVE_SEARCH_API_KEY ? [{ name: "Brave", task: signal => searchBrave(question, signal) }] : []),
+      ...(process.env.TAVILY_API_KEY ? [{ name: "Tavily", task: signal => searchTavily(question, signal) }] : [])
     ];
     const active = providers.filter(provider => {
       let skip = false;
@@ -335,7 +339,19 @@ export async function researchPublicSources(question, timeoutMs = 9000, onProvid
       }
       return !skip;
     });
-    const settled = await Promise.allSettled(active.map(provider => provider.task()));
+    const settled = await Promise.allSettled(active.map(async provider => {
+      const providerController = new AbortController();
+      const abortWithParent = () => providerController.abort();
+      controller.signal.addEventListener("abort", abortWithParent, { once: true });
+      const providerTimeoutMs = Math.max(100, Math.min(Number(process.env.SEARCH_PROVIDER_TIMEOUT_MS || 5000), 10000));
+      const providerTimer = setTimeout(() => providerController.abort(), providerTimeoutMs);
+      try {
+        return await provider.task(providerController.signal);
+      } finally {
+        clearTimeout(providerTimer);
+        controller.signal.removeEventListener("abort", abortWithParent);
+      }
+    }));
     const merged = [];
     settled.forEach((result, index) => {
       const provider = active[index].name;

@@ -1,5 +1,8 @@
 name: ARCHIVO 33 CI
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]
@@ -18,7 +21,7 @@ jobs:
           node-version: 22
       - name: Install backend dependencies
         working-directory: backend
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Run automated tests
         working-directory: backend
         run: npm test

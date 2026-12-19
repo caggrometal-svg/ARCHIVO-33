@@ -8,7 +8,6 @@
   const statusEl=$("status"), stateEl=$("systemState"), queueEl=$("queueCount"), logEl=$("log");
   const overlay=$("startOverlay"), voiceSelect=$("voiceSelect"), modeToggle=$("modeToggle");
   let socket=null, audioUnlocked=false, voices=[], tiktokStatus="simulation", backendStatus="connecting";
-  let controlToken=sessionStorage.getItem("archivo33-control-token")||"";
   let localMode=false, liveMode=false, lastLocalCase=-1, currentUtterance=null, wakeLock=null, eventKind="system";
   const LOCAL_CASES=[
     "Expediente local 001. Tunguska dejó registros de una explosión aérea en 1908. La hipótesis principal apunta a un objeto cósmico.",
@@ -86,10 +85,10 @@
   }
   function setLiveStatus(label){$("liveEvent").textContent=label;$("liveEvent").dataset.kind=eventKind;}
   function setBackendStatus(status){
-    backendStatus=status;const labels={connecting:"CONECTANDO",connected:"EN VIVO",disconnected:"CONTINGENCIA"};
+    backendStatus=status;const labels={connecting:"CONECTANDO",connected:"EN VIVO",reconnecting:"RECONECTANDO",disconnected:"CONTINGENCIA"};
     statusEl.textContent=labels[status]||"CONTINGENCIA";statusEl.className="status "+status;
-    stateEl.textContent=status==="connected"?(tiktokStatus==="connected"?"TIKTOK LIVE CONECTADO":"BACKEND CONECTADO · TIKTOK EN SIMULACIÓN"):status==="connecting"?"REINTENTANDO CONEXIÓN":"SIN SERVIDOR · EXPEDIENTES LOCALES";
-    if(status!=="connected"){setLiveStatus(status==="connecting"?"CONECTANDO":"CONTINGENCIA");$("avatarWrap").classList.toggle("offline",status==="disconnected");}
+    stateEl.textContent=status==="connected"?(tiktokStatus==="connected"?"TIKTOK LIVE CONECTADO":"BACKEND CONECTADO · TIKTOK EN SIMULACIÓN"):status==="connecting"?"INICIANDO CONEXIÓN":status==="reconnecting"?"REINTENTANDO CONEXIÓN":"SIN SERVIDOR · EXPEDIENTES LOCALES";
+    if(status!=="connected"){setLiveStatus(status==="connecting"?"CONECTANDO":status==="reconnecting"?"RECONECTANDO":"CONTINGENCIA");$("avatarWrap").classList.toggle("offline",status==="disconnected"||status==="reconnecting");}
     else {$("avatarWrap").classList.remove("offline");setLiveStatus(tiktokStatus==="connected"?"EN VIVO":"SISTEMA CONECTADO");}
     $("modeState").textContent=localMode?"MODO LOCAL ACTIVO":status==="connected"?"MODO ONLINE":"CONTINGENCIA LOCAL";
   }
@@ -150,8 +149,10 @@
     socket=window.io(backendUrl,{reconnection:true,reconnectionAttempts:Infinity,reconnectionDelay:1500,reconnectionDelayMax:8000,timeout:8000});
     socket.on("connect",()=>{setBackendStatus("connected");log("Backend conectado.");});
     socket.on("disconnect",reason=>{setBackendStatus("disconnected");log("Backend desconectado: "+reason);});
-    socket.on("connect_error",error=>{setBackendStatus("connecting");log("Reconectando: "+(error.message||"sin respuesta"));});
-    socket.io.on("reconnect_attempt",()=>setBackendStatus("connecting"));
+    socket.on("connect_error",error=>{setBackendStatus("reconnecting");log("Reconectando: "+(error.message||"sin respuesta"));});
+    socket.io.on("reconnect_attempt",()=>setBackendStatus("reconnecting"));
+    socket.io.on("reconnect_error",()=>setBackendStatus("reconnecting"));
+    socket.io.on("reconnect_failed",()=>setBackendStatus("disconnected"));
     socket.on("connection_status",data=>{tiktokStatus=data?.status||"simulation";if(socket.connected)setBackendStatus("connected");});
     socket.on("queue_update",data=>queueEl.textContent=data?.length??0);
     socket.on("incoming_event",data=>{eventKind=data.type||"chat";setLiveStatus(eventKind.toUpperCase());$("captionLabel").textContent=(data.username||"USUARIO").toUpperCase();log(eventKind.toUpperCase()+" · "+(data.username||"Anónimo")+" · "+(data.text||""));logSources(data.sources);renderSources(data.sources,data.research);});
@@ -172,24 +173,13 @@
     const query=String(question||"").trim();
     if(!query){log("Escribe una pregunta antes de enviarla.");return;}
     if(localMode){log("MODO LOCAL: consulta online no ejecutada.");return;}
-    if(!controlToken){
-      controlToken=String(window.prompt("Introduce CONTROL_TOKEN para autorizar la consulta:")||"").trim();
-      if(!controlToken){log("Consulta no enviada: falta autorización del operador.");return;}
-      sessionStorage.setItem("archivo33-control-token",controlToken);
-    }
     const button=$("sendTest"),previous=button.textContent,controller=new AbortController();
     button.disabled=true;button.textContent="CONSULTANDO…";setLiveStatus("CONSULTA DIRECTA33");
     const timeout=window.setTimeout(()=>controller.abort(),25000);
-    const headers={"authorization":"Bearer "+controlToken};
     try{
-      const authCheck=await fetch(backendUrl+"/api/centinela/status",{headers,cache:"no-store",signal:controller.signal});
-      if(!authCheck.ok){
-        controlToken="";sessionStorage.removeItem("archivo33-control-token");
-        throw new Error("CONTROL_TOKEN rechazado por Centinela33");
-      }
       const response=await fetch(backendUrl+"/api/responder",{
         method:"POST",cache:"no-store",signal:controller.signal,
-        headers:{...headers,"content-type":"application/json"},
+        headers:{"content-type":"application/json"},
         body:JSON.stringify({query})
       });
       const payload=await response.json().catch(()=>({}));
