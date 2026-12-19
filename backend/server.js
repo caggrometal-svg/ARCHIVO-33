@@ -96,7 +96,8 @@ async function monitoredAnswer(args) {
     try { await centinelaStore?.writeInteraction(interaction); } catch (persistenceError) { centinela.emit("critical", "centinela33", "interaction_persistence_failed", { interactionId, phase: "completed", code: String(persistenceError?.code || "DATABASE_WRITE_FAILED").slice(0, 60) }); }
     centinela.record({
       outcome: "ok", durationMs, queryType: base.queryType,
-      sources: result.sources || [], torStatus: result.tor?.status || "not_requested",
+      sources: result.sources || [], researchAttempted: Boolean(result.research?.attempted),
+      torStatus: result.tor?.status || "not_requested",
       interactionId, provider: interaction.provider
     });
     centinela.emit("info", "directo33", "interaction_completed", {
