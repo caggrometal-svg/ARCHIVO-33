@@ -38,9 +38,12 @@ test("gift and follow answers use local cases without Groq",async()=>{
   try{const engine=new AIEngine();const gift=await engine.answer({type:"gift",text:"regalo"});const follow=await engine.answer({type:"follow",text:"nuevo seguidor"});assert.match(gift,/Expediente/);assert.match(follow,/Expediente/);assert.notEqual(gift,follow);}
   finally{if(previous!==undefined)process.env.GROQ_API_KEY=previous;}
 });
-test("web research is reserved for current-information questions",()=>{
+test("web research is reserved for factual, evidence-requested, or current questions",()=>{
   assert.equal(needsWebResearch("Hola, ¿cómo estás?"),false);
   assert.equal(needsWebResearch("¿Cuáles son las noticias de hoy?"),true);
+  assert.equal(needsWebResearch("¿Qué es el fenómeno UAP?"),true);
+  assert.equal(needsWebResearch("¿Qué sabemos realmente de los UAP?"),true);
+  assert.equal(needsWebResearch("Háblame del Arca de la Alianza"),false);
 });
 test("public research returns an empty result instead of throwing when lookup fails",async()=>{
   const original=globalThis.fetch;globalThis.fetch=async()=>{throw new Error("offline");};
