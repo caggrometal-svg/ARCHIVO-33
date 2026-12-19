@@ -63,6 +63,8 @@ export class CentinelaStore {
         )
       `);
       await this.pool.query("CREATE INDEX IF NOT EXISTS centinela_interactions_started_idx ON centinela_interactions (started_at DESC)");
+      await this.pool.query("ALTER TABLE centinela_interactions ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'api'");
+      await this.pool.query("CREATE INDEX IF NOT EXISTS centinela_interactions_source_started_idx ON centinela_interactions (source, started_at DESC)");
       await this.pool.query("CREATE INDEX IF NOT EXISTS centinela_interactions_status_idx ON centinela_interactions (status, started_at DESC)");
       this.interactionsReady = true;
     } catch (error) {
@@ -93,22 +95,24 @@ export class CentinelaStore {
     await this.pool.query(`
       INSERT INTO centinela_interactions
         (interaction_id, started_at, completed_at, status, query_type, query_text, response_text,
-         duration_ms, provider, model, fallback, sources, research, tor, expediente_ids, error_code)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12::jsonb,$13::jsonb,$14::jsonb,$15::jsonb,$16)
+         duration_ms, provider, model, fallback, sources, research, tor, expediente_ids, error_code, source)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12::jsonb,$13::jsonb,$14::jsonb,$15::jsonb,$16,$17)
       ON CONFLICT (interaction_id) DO UPDATE SET
         completed_at=EXCLUDED.completed_at, status=EXCLUDED.status, response_text=EXCLUDED.response_text,
         duration_ms=EXCLUDED.duration_ms, provider=EXCLUDED.provider, model=EXCLUDED.model,
         fallback=EXCLUDED.fallback, sources=EXCLUDED.sources, research=EXCLUDED.research,
-        tor=EXCLUDED.tor, expediente_ids=EXCLUDED.expediente_ids, error_code=EXCLUDED.error_code
+        tor=EXCLUDED.tor, expediente_ids=EXCLUDED.expediente_ids, error_code=EXCLUDED.error_code,
+        source=EXCLUDED.source
     `, [
       item.interactionId, item.startedAt, item.completedAt || null, item.status, item.queryType,
       item.query, item.response || null, item.durationMs ?? null, item.provider || null, item.model || null,
       JSON.stringify(item.fallback || null), JSON.stringify(item.sources || []), JSON.stringify(item.research || {}),
-      JSON.stringify(item.tor || {}), JSON.stringify(item.expedienteIds || []), item.errorCode || null
+      JSON.stringify(item.tor || {}), JSON.stringify(item.expedienteIds || []), item.errorCode || null,
+      item.source || "api"
     ]);
   }
 
-  async listInteractions({ limit = 30, before = null, status = null } = {}) {
+  async listInteractions({ limit = 30, before = null, status = null, source = null } = {}) {
     if (!this.ready) throw new Error("CENTINELA_STORE_NOT_READY");
     if (!this.interactionsReady) throw new Error("CENTINELA_INTERACTIONS_NOT_READY");
     const safeLimit = Math.max(1, Math.min(100, Number(limit) || 30));
@@ -116,8 +120,9 @@ export class CentinelaStore {
       SELECT * FROM centinela_interactions
       WHERE ($1::timestamptz IS NULL OR started_at < $1)
         AND ($2::text IS NULL OR status = $2)
-      ORDER BY started_at DESC LIMIT $3
-    `, [before, status, safeLimit]);
+        AND ($3::text IS NULL OR source = $3)
+      ORDER BY started_at DESC LIMIT $4
+    `, [before, status, source, safeLimit]);
     return result.rows.map(row => this.mapInteraction(row));
   }
 
@@ -136,7 +141,7 @@ export class CentinelaStore {
       status: row.status, queryType: row.query_type, query: row.query_text, response: row.response_text,
       durationMs: row.duration_ms, provider: row.provider, model: row.model, fallback: row.fallback,
       sources: row.sources, research: row.research, tor: row.tor, expedienteIds: row.expediente_ids,
-      errorCode: row.error_code
+      errorCode: row.error_code, source: row.source || "api"
     };
   }
 
