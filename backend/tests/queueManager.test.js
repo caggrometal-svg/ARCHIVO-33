@@ -11,13 +11,14 @@ function fakeIo() {
   };
 }
 
-test("QueueManager records completion when no audio client is connected", async () => {
+test("QueueManager records an unplayed delivery when no audio client is connected", async () => {
   const io = fakeIo();
   const queue = new QueueManager(io, { audioTimeoutMs: 5 });
   queue.enqueue({ type: "chat", text: "test", respond: async () => ({ text: "respuesta", sources: [] }) });
   await new Promise(resolve => setTimeout(resolve, 10));
-  assert.equal(queue.snapshot().completed, 1);
-  assert.equal(queue.snapshot().failed, 0);
+  assert.equal(queue.snapshot().completed, 0);
+  assert.equal(queue.snapshot().failed, 1);
+  assert.equal(queue.snapshot().lastErrorCode, "AUDIO_CLIENT_UNAVAILABLE");
   assert.equal(queue.snapshot().busy, false);
 });
 
