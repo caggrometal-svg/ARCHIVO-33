@@ -563,6 +563,7 @@ async function runCentinelaHealthCycle() {
     }
 
     if (centinelaStore?.ready) {
+      try { await queue.flushPendingTracking(); } catch {}
       try {
         await centinela.persistChain;
         await centinela.flushPending();
