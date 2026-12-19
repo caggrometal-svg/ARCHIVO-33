@@ -145,7 +145,8 @@ export class QueueManager {
         text: item.text,
         username: item.username || "Anónimo",
         sources,
-        research
+        research,
+        interactionId: result?.interactionId || item.interactionId || null
       });
 
       const clientId = this.audioClientId;
@@ -162,7 +163,8 @@ export class QueueManager {
         type: item.type,
         username: item.username || "Anónimo",
         sources,
-        research
+        research,
+        interactionId: result?.interactionId || item.interactionId || null
       });
       const acknowledged = await confirmation;
       if (acknowledged) {
