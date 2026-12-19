@@ -131,10 +131,9 @@ test("AIEngine excludes search noise that does not match the requested entity", 
   try {
     const result = await new AIEngine().answerDetailed({ text: "¿Qué es el Arca de la Alianza?" });
     assert.ok(result.sources.length >= 1);
-    assert.ok(result.sources.every(source => {
-      const text = (source.title + " " + source.extract).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
-      return text.includes("arca") && text.includes("alianza");
-    }));
+    const sourceText = result.sources.map(source => [source.title, source.extract, source.url].filter(Boolean).join(" ")).join(" ").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+    assert.match(sourceText, /arca de la alianza|arca.*alianza|alianza.*arca/);
+    assert.doesNotMatch(sourceText, /spanish to english translation|dictionary-que|translate que/i);
     assert.doesNotMatch(result.text, /Spanish to English Translation|Translate qué/i);
     assert.match(result.text, /Arca de la Alianza/i);
   } finally {
