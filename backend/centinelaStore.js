@@ -109,7 +109,7 @@ export class CentinelaStore {
         );
       }
       await client.query("COMMIT");
-      return result.rows[0];
+      return result.rows[0] || { interaction_id: id, duplicate: true };
     } catch (error) {
       try { await client.query("ROLLBACK"); } catch {}
       throw error;
