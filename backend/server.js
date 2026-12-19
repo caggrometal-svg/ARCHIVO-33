@@ -47,8 +47,8 @@ function requireTorFetchAccess(req, res, next) {
 
 app.use(cors({
   origin(origin, callback) {
-    if (isAllowedOrigin(origin, allowedOrigins)) return callback(null, true);
-    return callback(new Error("Origen no permitido por FRONTEND_ORIGINS"));
+    // Deny browser access without turning a rejected CORS origin into an HTTP 500.
+    return callback(null, isAllowedOrigin(origin, allowedOrigins));
   }
 }));
 app.use(express.json({ limit: "32kb" }));
