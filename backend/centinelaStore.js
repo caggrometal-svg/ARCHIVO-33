@@ -78,17 +78,26 @@ export class CentinelaStore {
   async createInteraction(entry) {
     if (!this.ready) throw new Error("CENTINELA_STORE_NOT_READY");
     const id = String(entry.interactionId || "");
-    const result = await this.pool.query(`
-      INSERT INTO directo33_interactions
-        (interaction_id, username, event_type, question, status, socket_id)
-      VALUES ($1,$2,$3,$4,'received',$5)
-      RETURNING interaction_id
-    `, [id, String(entry.username || "Anónimo").slice(0,80), String(entry.eventType || "chat").slice(0,30), String(entry.question || "").slice(0,1200), entry.socketId || null]);
-    await this.pool.query(
-      "INSERT INTO directo33_interaction_events (interaction_id, from_status, to_status, detail) VALUES ($1,NULL,'received',$2::jsonb)",
-      [id, JSON.stringify({ source: "queue" })]
-    );
-    return result.rows[0];
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await client.query(`
+        INSERT INTO directo33_interactions
+          (interaction_id, username, event_type, question, status, socket_id)
+        VALUES ($1,$2,$3,$4,'received',$5)
+        RETURNING interaction_id
+      `, [id, String(entry.username || "Anónimo").slice(0,80), String(entry.eventType || "chat").slice(0,30),
+        String(entry.question || "").slice(0,1200), entry.socketId || null]);
+      await client.query(
+        "INSERT INTO directo33_interaction_events (interaction_id, from_status, to_status, detail) VALUES ($1,NULL,'received',$2::jsonb)",
+        [id, JSON.stringify({ source: "queue" })]
+      );
+      await client.query("COMMIT");
+      return result.rows[0];
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally { client.release(); }
   }
 
   async updateInteraction(interactionId, nextStatus, patch = {}) {
