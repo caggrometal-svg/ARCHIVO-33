@@ -715,9 +715,10 @@ async function initializePersistence(reconnect = false) {
 
 server.listen(port, "0.0.0.0", () => {
   console.log("[server] ARCHIVO 33 escuchando en puerto " + port);
-  void initializePersistence();
-  lastSearchProbeAt = Date.now();
-  void runCentinelaHealthCycle();
+  void initializePersistence().finally(() => {
+    lastSearchProbeAt = Date.now();
+    void runCentinelaHealthCycle();
+  });
   void connectTikTok();
 });
 const healthTimer = setInterval(() => void runCentinelaHealthCycle(), 60_000);
