@@ -16,12 +16,17 @@ function card(label,value){return '<div class="metric"><small>'+esc(label)+'</sm
 let interactionCursor=null;
 async function loadInteractions(append=false){
  const path="/api/centinela/interactions?limit=30"+(append&&interactionCursor?"&before="+encodeURIComponent(interactionCursor):"");
- const result=await request(path),items=result.interactions||[];
- interactionCursor=result.nextBefore||null;
- const html=items.map(i=>'<div class="item"><div class="row"><b>'+esc(i.queryType)+" · "+esc(i.status)+" · "+esc(i.provider||"sin proveedor")+'</b><small>'+esc(i.startedAt)+'</small></div><p><b>Pregunta:</b> '+esc(i.query)+'</p><p><b>Respuesta:</b> '+esc(i.response||i.errorCode||"Sin respuesta registrada")+'</p><small>'+esc(i.durationMs??"—")+" ms · modelo "+esc(i.model||"—")+" · fuentes "+esc(i.sources?.length??0)+" · ID "+esc(i.interactionId)+'</small></div>').join("");
- $("interactions").innerHTML=append?$("interactions").innerHTML+html:(html||'<p class="muted">Aún no hay interacciones registradas.</p>');
- $("loadMore").disabled=items.length<30||!interactionCursor;
- $("interactionResult").textContent="Mostrando "+$("interactions").children.length+" interacciones registradas.";
+ try{
+  const result=await request(path),items=result.interactions||[];
+  interactionCursor=result.nextBefore||null;
+  const html=items.map(i=>'<div class="item"><div class="row"><b>'+esc(i.queryType)+" · "+esc(i.status)+" · "+esc(i.provider||"sin proveedor")+'</b><small>'+esc(i.startedAt)+'</small></div><p><b>Pregunta:</b> '+esc(i.query)+'</p><p><b>Respuesta:</b> '+esc(i.response||i.errorCode||"Sin respuesta registrada")+'</p><small>'+esc(i.durationMs??"—")+" ms · modelo "+esc(i.model||"—")+" · fuentes "+esc(i.sources?.length??0)+" · ID "+esc(i.interactionId)+'</small></div>').join("");
+  $("interactions").innerHTML=append?$("interactions").innerHTML+html:(html||'<p class="muted">Aún no hay interacciones registradas.</p>');
+  $("loadMore").disabled=items.length<30||!interactionCursor;
+  $("interactionResult").textContent="Mostrando "+$("interactions").children.length+" interacciones registradas.";
+ }catch(error){
+  $("loadMore").disabled=true;
+  $("interactionResult").textContent="Historial no disponible: "+error.message;
+ }
 }
 async function controlD33(action){
  if(!token)return;
