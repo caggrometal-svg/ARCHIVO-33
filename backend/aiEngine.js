@@ -122,7 +122,7 @@ function selectDiverseSources(sources, limit = 6) {
 }
 
 export class AIEngine {
-  constructor({historyLimit=12,onionFetcher=fetchOnionPage,onProviderObservation=null,shouldSkipProvider=null,onGroqFailure=null,onGroqRecovered=null,onGroqAuthFailure=null}={}) {
+  constructor({historyLimit=200,onionFetcher=fetchOnionPage,onProviderObservation=null,shouldSkipProvider=null,onGroqFailure=null,onGroqRecovered=null,onGroqAuthFailure=null}={}) {
     const configuredModel=String(process.env.GROQ_MODEL||"").trim();
     this.model=configuredModel && configuredModel!=="llama-3.3-70b-versatile"
       ? configuredModel
