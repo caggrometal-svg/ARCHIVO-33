@@ -164,7 +164,7 @@ export class CentinelaStore {
         COUNT(*) FILTER (WHERE event_type = 'request_completed') AS succeeded,
         COUNT(*) FILTER (WHERE event_type = 'request_failed') AS failed,
         COUNT(*) FILTER (WHERE event_type = 'request_completed' AND COALESCE(NULLIF(detail->>'sourceCount','')::int,0) > 0) AS with_sources,
-        COUNT(*) FILTER (WHERE event_type = 'request_completed' AND detail->>'queryType' = 'chat' AND COALESCE(NULLIF(detail->>'sourceCount','')::int,0) = 0) AS without_sources,
+        COUNT(*) FILTER (WHERE event_type = 'request_completed' AND detail->>'queryType' = 'chat' AND COALESCE(detail->>'researchAttempted','true') = 'true' AND COALESCE(NULLIF(detail->>'sourceCount','')::int,0) = 0) AS without_sources,
         COUNT(*) FILTER (WHERE event_type = 'request_completed' AND detail->>'torStatus' = 'verified') AS tor_verified,
         COUNT(*) FILTER (WHERE event_type = 'request_completed' AND detail->>'torStatus' = 'unavailable') AS tor_unavailable,
         COUNT(*) FILTER (WHERE event_type = 'request_completed' AND detail->>'torStatus' = 'blocked') AS tor_blocked,
