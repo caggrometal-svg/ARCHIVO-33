@@ -50,7 +50,7 @@ export class QueueManager {
   }
 
   priority(type) {
-    return type === "gift" ? 3 : type === "chat" ? 2 : type === "follow" ? 1 : 0;
+    return type === "chat" ? 3 : type === "gift" ? 2 : type === "follow" ? 1 : 0;
   }
 
   setAudioClient(socketId) {
