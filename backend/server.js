@@ -606,6 +606,24 @@ async function runCentinelaHealthCycle() {
       centinela.recordCheck("database_persistence", "down", { message: "Persistencia no disponible" });
     }
 
+    const interactionHistoryState = !centinelaStore
+      ? "not_configured"
+      : !centinelaStore.ready
+        ? "down"
+        : centinelaStore.interactionsReady
+          ? "ok"
+          : "degraded";
+    centinela.recordCheck("interaction_history", interactionHistoryState, {
+      available: Boolean(centinelaStore?.interactionsReady),
+      message: interactionHistoryState === "degraded"
+        ? "Historial de preguntas y respuestas D33 no disponible; los eventos de Centinela siguen persistiendo"
+        : interactionHistoryState === "not_configured"
+          ? "Base de datos de Centinela no configurada"
+          : interactionHistoryState === "down"
+            ? "Base de datos de Centinela no disponible"
+            : "Historial de preguntas y respuestas D33 disponible"
+    });
+
     if (Date.now() - lastGroqProbeAt >= 5 * 60_000) {
       lastGroqProbeAt = Date.now();
       const groq = await ai.probeGroq();
