@@ -149,7 +149,7 @@ export class QueueManager {
         this.completedCount++;this.lastCompletedAt=new Date().toISOString();
       } else {
         await this.safeTrack(item,"not_played",{reason:outcome.reason});
-        this.failedCount++;this.lastErrorAt=new Date().toISOString();this.lastErrorCode=String(outcome.reason||"AUDIO_NOT_PLAYED").toUpperCase();
+        this.failedCount++;this.lastErrorAt=new Date().toISOString();this.lastErrorCode=outcome.reason==="audio_timeout"?"AUDIO_ACK_TIMEOUT":String(outcome.reason||"AUDIO_NOT_PLAYED").toUpperCase();
         this.io.emit("system_message","La respuesta se generó, pero no se confirmó la finalización del audio.");
       }
     } catch(error) {
