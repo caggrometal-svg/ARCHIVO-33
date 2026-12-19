@@ -28,25 +28,24 @@ const QUERY_STOP_WORDS = new Set([
   "unas","y","ya"
 ]);
 function normalizeSearchText(value = "") {
-  return String(value).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+  return String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 function selectRelevantSources(question, sources) {
-  const terms = normalizeSearchText(question).match(/[\\p{L}\\p{N}]{3,}/gu) || [];
+  const terms = normalizeSearchText(question).match(/[\p{L}\p{N}]{3,}/gu) || [];
   const uniqueTerms = [...new Set(terms.filter(term => !QUERY_STOP_WORDS.has(term)))];
   if (!uniqueTerms.length) return sources;
   const minimumMatches = uniqueTerms.length <= 2
     ? uniqueTerms.length
     : Math.max(2, Math.ceil(uniqueTerms.length * 0.5));
   return sources.filter(source => {
-    const haystack = normalizeSearchText([source.title, source.extract].filter(Boolean).join(" "));
-    const matches = uniqueTerms.filter(term => {
-      const escaped = term.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\function selectDiverseSources(sources, limit = 6) {");
-      return new RegExp("(^|[^\\p{L}\\p{N}])" + escaped + "(?=$|[^\\p{L}\\p{N}])", "u").test(haystack);
-    }).length;
+    const sourceTerms = new Set(
+      normalizeSearchText([source.title, source.extract].filter(Boolean).join(" "))
+        .match(/[\p{L}\p{N}]{3,}/gu) || []
+    );
+    const matches = uniqueTerms.filter(term => sourceTerms.has(term)).length;
     return matches >= minimumMatches;
   });
 }
-
 function selectDiverseSources(sources, limit = 6) {
   const groups = new Map();
   for (const source of sources) {
