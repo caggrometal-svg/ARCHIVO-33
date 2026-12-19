@@ -171,6 +171,20 @@ app.get("/api/centinela/interactions/:id", async (req, res) => {
   centinela.emit("info", "centinela33", "interaction_detail_read", { interactionId: interaction.interactionId });
   return res.status(200).json({ status: "ok", interaction });
 });
+app.post("/api/centinela/control", (req, res) => {
+  res.set("Cache-Control", "no-store, private");
+  if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
+  const action = String(req.body?.action || "").trim().toLowerCase();
+  if (!["pause_d33", "resume_d33"].includes(action)) {
+    return res.status(400).json({ status: "error", code: "UNSUPPORTED_CONTROL_ACTION" });
+  }
+  const paused = queue.setPaused(action === "pause_d33");
+  const event = centinela.emit("warning", "centinela33", "control_action_executed", {
+    action, target: "directo33_queue", result: paused ? "paused" : "resumed"
+  });
+  return res.status(200).json({ status: "ok", action, queue: queue.snapshot(), eventAt: event.at });
+});
+
 app.post("/api/centinela/alerts/test", async (req, res) => {
   res.set("Cache-Control", "no-store, private");
   if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
