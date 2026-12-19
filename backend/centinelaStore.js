@@ -1,3 +1,16 @@
+export const DIRECTO33_ALLOWED_TRANSITIONS = Object.freeze({
+  received: Object.freeze(["generated", "failed"]),
+  generated: Object.freeze(["sent", "not_played", "failed"]),
+  sent: Object.freeze(["played", "not_played", "failed"]),
+  played: Object.freeze([]),
+  not_played: Object.freeze([]),
+  failed: Object.freeze([])
+});
+
+export function isDirecto33TransitionAllowed(fromStatus, toStatus) {
+  return (DIRECTO33_ALLOWED_TRANSITIONS[fromStatus] || []).includes(toStatus);
+}
+
 import pg from "pg";
 
 const { Pool } = pg;
@@ -102,11 +115,6 @@ export class CentinelaStore {
 
   async updateInteraction(interactionId, nextStatus, patch = {}) {
     if (!this.ready) throw new Error("CENTINELA_STORE_NOT_READY");
-    const allowed = {
-      received: ["generated", "failed"],
-      generated: ["sent", "not_played", "failed"],
-      sent: ["played", "not_played", "failed"]
-    };
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
@@ -117,7 +125,7 @@ export class CentinelaStore {
         await client.query("COMMIT");
         return { interactionId, status: previous, duplicate: true };
       }
-      if (!(allowed[previous] || []).includes(nextStatus)) throw new Error("DIRECTO33_INVALID_TRANSITION:" + previous + "->" + nextStatus);
+      if (!isDirecto33TransitionAllowed(previous, nextStatus)) throw new Error("DIRECTO33_INVALID_TRANSITION:" + previous + "->" + nextStatus);
       const errorCode = patch.errorCode ? String(patch.errorCode).slice(0,80) : found.rows[0].error_code;
       await client.query(`
         UPDATE directo33_interactions SET
