@@ -3,6 +3,7 @@
 ## Variables del backend staging
 
 - `CENTINELA_DATABASE_URL`: reutilizar la URL PostgreSQL ya existente del servicio ARCHIVO 33. No crear otra base.
+- `CENTINELA_SCHEMA`: usar `archivo33_staging` en staging para aislar las tablas de prueba dentro de la misma PostgreSQL; producción conserva `public`.
 - `DIRECTO33_API_KEY`: secreto independiente de `CONTROL_TOKEN`, mínimo 32 caracteres (recomendado 64 aleatorios).
 - `GROQ_API_KEY`: se conserva como está.
 
@@ -75,7 +76,7 @@ Los estados terminales son inmutables. Los timestamps se asignan una sola vez al
 ## Orden de despliegue
 
 1. Validar GitHub Actions en la rama de trabajo.
-2. Confirmar que staging tiene `CENTINELA_DATABASE_URL` apuntando a la PostgreSQL existente y `DIRECTO33_API_KEY` configurada.
+2. Confirmar que staging tiene `CENTINELA_DATABASE_URL` apuntando a la PostgreSQL existente, `CENTINELA_SCHEMA=archivo33_staging` y `DIRECTO33_API_KEY` configurada.
 3. Desplegar exclusivamente el servicio backend staging de Render.
 4. Confirmar `/health`, `/ready`, 401, 503 controlado y 200 con historial.
 5. Ejecutar casos de audio, concurrencia, reinicio y transiciones.
