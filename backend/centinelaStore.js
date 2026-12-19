@@ -27,6 +27,8 @@ export class CentinelaStore {
   }
 
   async initialize() {
+    this.ready = false;
+    this.interactionsReady = false;
     await this.pool.query(`
       CREATE TABLE IF NOT EXISTS centinela_events (
         id BIGSERIAL PRIMARY KEY,
