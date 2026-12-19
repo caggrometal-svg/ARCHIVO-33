@@ -98,13 +98,16 @@ export class CentinelaStore {
         INSERT INTO directo33_interactions
           (interaction_id, username, event_type, question, status, socket_id)
         VALUES ($1,$2,$3,$4,'received',$5)
+        ON CONFLICT (interaction_id) DO NOTHING
         RETURNING interaction_id
       `, [id, String(entry.username || "Anónimo").slice(0,80), String(entry.eventType || "chat").slice(0,30),
         String(entry.question || "").slice(0,1200), entry.socketId || null]);
-      await client.query(
-        "INSERT INTO directo33_interaction_events (interaction_id, from_status, to_status, detail) VALUES ($1,NULL,'received',$2::jsonb)",
-        [id, JSON.stringify({ source: "queue" })]
-      );
+      if (result.rowCount) {
+        await client.query(
+          "INSERT INTO directo33_interaction_events (interaction_id, from_status, to_status, detail) VALUES ($1,NULL,'received',$2::jsonb)",
+          [id, JSON.stringify({ source: "queue" })]
+        );
+      }
       await client.query("COMMIT");
       return result.rows[0];
     } catch (error) {
@@ -157,8 +160,10 @@ export class CentinelaStore {
     if (!this.ready) throw new Error("CENTINELA_STORE_NOT_READY");
     const safeLimit = Math.max(1, Math.min(100, Math.trunc(Number(limit) || 50)));
     const safeOffset = Math.max(0, Math.min(1000000, Math.trunc(Number(offset) || 0)));
-    const [rows, count] = await Promise.all([
-      this.pool.query(`
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+      const rows = await client.query(`
         SELECT i.*, COALESCE(jsonb_agg(jsonb_build_object(
           'at',e.occurred_at,'from',e.from_status,'to',e.to_status,'detail',e.detail
         ) ORDER BY e.occurred_at,e.id) FILTER (WHERE e.id IS NOT NULL),'[]'::jsonb) AS timeline
@@ -167,13 +172,18 @@ export class CentinelaStore {
         GROUP BY i.interaction_id
         ORDER BY i.received_at DESC, i.interaction_id DESC
         LIMIT $1 OFFSET $2
-      `, [safeLimit, safeOffset]),
-      this.pool.query("SELECT COUNT(*)::bigint AS total FROM directo33_interactions")
-    ]);
-    return {
-      items: rows.rows.map(row => ({ ...row, sources: row.sources || [], timeline: row.timeline || [] })),
-      pagination: { limit: safeLimit, offset: safeOffset, total: Number(count.rows[0].total), hasMore: safeOffset + rows.rowCount < Number(count.rows[0].total) }
-    };
+      `, [safeLimit, safeOffset]);
+      const count = await client.query("SELECT COUNT(*)::bigint AS total FROM directo33_interactions");
+      await client.query("COMMIT");
+      const total = Number(count.rows[0].total);
+      return {
+        items: rows.rows.map(row => ({ ...row, sources: row.sources || [], timeline: row.timeline || [] })),
+        pagination: { limit: safeLimit, offset: safeOffset, total, hasMore: safeOffset + rows.rowCount < total }
+      };
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally { client.release(); }
   }
 
   async ping() {
