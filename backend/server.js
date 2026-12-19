@@ -113,6 +113,31 @@ app.get("/health", (_req, res) => res.status(200).json({
   status: "ok", service: "ARCHIVO 33", groqConfigured: Boolean(process.env.GROQ_API_KEY),
   supervisor: "Centinela33", persistence: centinela.snapshot().persistence.status
 }));
+
+// Historial de preguntas y respuestas de Directo33 (memoria del proceso).
+app.get("/directo33/qa", (req, res) => {
+  res.set("Cache-Control", "no-store, private");
+  const qaToken = String(process.env.QA_TOKEN || "");
+  if (qaToken.length < 32) {
+    return res.status(503).json({ status: "unavailable", code: "QA_TOKEN_NOT_CONFIGURED" });
+  }
+  const supplied = String(req.headers["x-api-key"] || "");
+  const expected = Buffer.from(qaToken, "utf8");
+  const actual = Buffer.from(supplied, "utf8");
+  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+    return res.status(401).json({ status: "error", code: "UNAUTHORIZED" });
+  }
+  const parsed = Number.parseInt(String(req.query.limit || "50"), 10);
+  const limit = Number.isFinite(parsed) ? Math.max(1, Math.min(200, parsed)) : 50;
+  const items = ai.history.slice(-limit).map(item => ({
+    ts: new Date(item.at).toISOString(),
+    tipo: item.type,
+    usuario: item.username,
+    pregunta: item.text,
+    respuesta: item.response
+  }));
+  return res.status(200).json({ status: "ok", persistence: "memory_only", count: items.length, items });
+});
 app.get("/ready", (_req, res) => {
   const databaseReady = Boolean(centinelaStore?.ready);
   const status = databaseReady ? 200 : 503;
