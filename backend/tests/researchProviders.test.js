@@ -197,3 +197,14 @@ test("sanitizeSpeech never cuts a response after a dangling conjunction", () => 
   assert.match(safe, /\.$|…$/);
   assert.doesNotMatch(safe, /\s(?:y|e|o|de|del|la|el|que)$/i);
 });
+
+test("AIEngine ignores the retired Llama 3.3 Groq model override", () => {
+  const previous = process.env.GROQ_MODEL;
+  process.env.GROQ_MODEL = "llama-3.3-70b-versatile";
+  try {
+    assert.equal(new AIEngine().model, "openai/gpt-oss-20b");
+  } finally {
+    if (previous === undefined) delete process.env.GROQ_MODEL;
+    else process.env.GROQ_MODEL = previous;
+  }
+});
