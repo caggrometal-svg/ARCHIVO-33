@@ -3,7 +3,10 @@ const WIKI_ENDPOINTS = [
   "https://en.wikipedia.org/w/api.php"
 ];
 const SEARCH_ENDPOINT = "https://html.duckduckgo.com/html/";
-const CURRENT_INTENT = /\b(hoy|actual|actualidad|últim[oa]s?|noticia|noticias|ahora|reciente|fecha|cuándo|cuanto|cuánt[oa]s?|cifra|precio|cotización|presidente|elección|resultado|verifica|confirm[ao]|202[5-9]|20[3-9][0-9])\b/i;
+const CURRENT_INTENT = /\b(hoy|actual|actualidad|ultim[oa]s?|noticia|noticias|ahora|reciente|fecha|cuando|cuanto|cuant[oa]s?|cifra|precio|cotizacion|presidente|eleccion|resultado|verifica|confirm[ao]|202[5-9]|20[3-9][0-9])\b/i;
+const EXPLICIT_RESEARCH = /\b(busca|buscar|investiga|investigar|investigacion|fuentes?|evidencia|documentos?|archivos?|desclasificados?|verifica|verificar|comprueba|confirma|cita|referencias?|realmente|origen|historia)\b/i;
+const FACTUAL_QUESTION = /^(?:que es|quien es|quienes son|donde esta|cuando ocurrio|cual es|cuales son|como funciona|que significa|define|explica)\b/i;
+const normalizeIntent = value => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^[^a-z0-9]+/, "");
 const RSS_ENDPOINTS = [
   { name: "Bing", url: "https://www.bing.com/search", params: query => ({ q: query, format: "rss" }) },
   { name: "Google News", url: "https://news.google.com/rss/search", params: query => ({ q: query, hl: "es-419", gl: "CL", ceid: "CL:es-419" }) }
@@ -12,7 +15,9 @@ const CONVERSATIONAL = /^(hola|buenas|buenos días|buenas tardes|buenas noches|g
 
 export function needsWebResearch(question = "") {
   const query = String(question).trim();
-  return query.length >= 5 && !CONVERSATIONAL.test(query);
+  if (query.length < 5 || CONVERSATIONAL.test(query)) return false;
+  const normalized = normalizeIntent(query);
+  return CURRENT_INTENT.test(normalized) || EXPLICIT_RESEARCH.test(normalized) || FACTUAL_QUESTION.test(normalized);
 }
 
 export function getResearchProviderStatus(env = process.env) {
@@ -327,7 +332,7 @@ export async function researchPublicSources(question, timeoutMs = 9000, onProvid
       { name: "Wikipedia ES", task: signal => searchWikipedia(WIKI_ENDPOINTS[0], question, signal) },
       { name: "Wikipedia EN", task: signal => searchWikipedia(WIKI_ENDPOINTS[1], question, signal) },
       { name: "Wikidata", task: signal => searchWikidata(question, signal) },
-      ...(CURRENT_INTENT.test(question) ? [{ name: "GDELT", task: signal => searchGdelt(question, signal) }] : []),
+      ...(CURRENT_INTENT.test(normalizeIntent(question)) ? [{ name: "GDELT", task: signal => searchGdelt(question, signal) }] : []),
       ...(process.env.BRAVE_SEARCH_API_KEY ? [{ name: "Brave", task: signal => searchBrave(question, signal) }] : []),
       ...(process.env.TAVILY_API_KEY ? [{ name: "Tavily", task: signal => searchTavily(question, signal) }] : [])
     ];

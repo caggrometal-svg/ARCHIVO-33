@@ -37,9 +37,9 @@ test("QueueManager tracks rejected and displaced lower-priority events at capaci
   const queue = new QueueManager(io, { maxSize: 1 });
   queue.busy = true;
   const respond = async () => "ok";
-  assert.equal(queue.enqueue({ type: "chat", respond }), true);
+  assert.equal(queue.enqueue({ type: "follow", respond }), true);
   assert.equal(queue.enqueue({ type: "follow", respond }), false);
-  assert.equal(queue.enqueue({ type: "gift", respond }), true);
+  assert.equal(queue.enqueue({ type: "chat", respond }), true);
   assert.equal(queue.snapshot().rejected, 1);
   assert.equal(queue.snapshot().dropped, 1);
   assert.equal(io.events.some(event => event.name === "queue_rejected"), true);

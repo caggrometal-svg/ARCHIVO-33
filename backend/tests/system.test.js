@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { QueueManager } from "../queueManager.js";
+import { CentinelaStore } from "../centinelaStore.js";
 import { sanitizeSpeech, AIEngine } from "../aiEngine.js";
 import { needsWebResearch, researchPublicSources } from "../webResearch.js";
 import { getTikTokLiveConfig } from "../tiktokGate.js";
@@ -13,13 +14,13 @@ function createIO() {
 }
 async function waitFor(predicate,timeoutMs=1500){const started=Date.now();while(!predicate()){if(Date.now()-started>timeoutMs)throw new Error("Timed out waiting for event");await new Promise(resolve=>setTimeout(resolve,5));}}
 
-test("queue emits pending events in gift, chat, follow priority",async()=>{
+test("queue emits pending events in chat, gift, follow priority",async()=>{
   const io=createIO(),queue=new QueueManager(io),respond=type=>async()=>type;
   queue.enqueue({type:"follow",text:"",respond:respond("follow")});
   queue.enqueue({type:"chat",text:"pregunta",respond:respond("chat")});
   queue.enqueue({type:"gift",text:"regalo",respond:respond("gift")});
   await waitFor(()=>io.events.filter(e=>e.name==="incoming_event").length===3);
-  assert.deepEqual(io.events.filter(e=>e.name==="incoming_event").map(e=>e.payload.type),["gift","chat","follow"]);
+  assert.deepEqual(io.events.filter(e=>e.name==="incoming_event").map(e=>e.payload.type),["chat","gift","follow"]);
 });
 test("audio acknowledgement is accepted only from assigned browser",async()=>{
   const io=createIO(),queue=new QueueManager(io,{audioTimeoutMs:500});queue.setAudioClient("android-browser");
@@ -38,9 +39,12 @@ test("gift and follow answers use local cases without Groq",async()=>{
   try{const engine=new AIEngine();const gift=await engine.answer({type:"gift",text:"regalo"});const follow=await engine.answer({type:"follow",text:"nuevo seguidor"});assert.match(gift,/Expediente/);assert.match(follow,/Expediente/);assert.notEqual(gift,follow);}
   finally{if(previous!==undefined)process.env.GROQ_API_KEY=previous;}
 });
-test("web research is reserved for current-information questions",()=>{
+test("web research is reserved for factual, evidence-requested, or current questions",()=>{
   assert.equal(needsWebResearch("Hola, ¿cómo estás?"),false);
   assert.equal(needsWebResearch("¿Cuáles son las noticias de hoy?"),true);
+  assert.equal(needsWebResearch("¿Qué es el fenómeno UAP?"),true);
+  assert.equal(needsWebResearch("¿Qué sabemos realmente de los UAP?"),true);
+  assert.equal(needsWebResearch("Háblame del Arca de la Alianza"),false);
 });
 test("public research returns an empty result instead of throwing when lookup fails",async()=>{
   const original=globalThis.fetch;globalThis.fetch=async()=>{throw new Error("offline");};
@@ -248,4 +252,82 @@ test("TikTok LIVE requires both explicit opt-in and a username",()=>{
   assert.deepEqual(getTikTokLiveConfig({ENABLE_TIKTOK_LIVE:"true",TIKTOK_USERNAME:"@canal"}),{
     enabled:true,username:"canal",shouldConnect:true
   });
+});
+
+
+test("Centinela33 pause control holds D33 queue until resumed", async () => {
+  const io = createIO();
+  const queue = new QueueManager(io);
+  let generated = false;
+  queue.setPaused(true);
+  queue.enqueue({ type: "chat", text: "consulta", respond: async () => { generated = true; return "respuesta"; } });
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.equal(generated, false);
+  assert.equal(queue.snapshot().paused, true);
+  queue.setPaused(false);
+  await waitFor(() => generated && io.events.some(event => event.name === "incoming_event"));
+  assert.equal(queue.snapshot().paused, false);
+});
+
+test("Centinela33 pause during generation delays D33 delivery until resume", async () => {
+  const io = createIO();
+  const queue = new QueueManager(io);
+  let finishGeneration;
+  queue.enqueue({
+    type: "chat",
+    text: "consulta",
+    respond: () => new Promise(resolve => { finishGeneration = () => resolve("respuesta preparada"); })
+  });
+  await waitFor(() => typeof finishGeneration === "function");
+  queue.setPaused(true);
+  finishGeneration();
+  await waitFor(() => queue.snapshot().busy === false);
+  assert.equal(io.events.some(event => event.name === "incoming_event"), false);
+  assert.equal(queue.snapshot().pending, 1);
+  queue.setPaused(false);
+  await waitFor(() => io.events.some(event => event.name === "incoming_event"));
+  assert.equal(queue.snapshot().pending, 0);
+});
+
+test("Directo33 returns explicit provider metadata for non-AI events", async () => {
+  const engine = new AIEngine();
+  const gift = await engine.answerDetailed({ type: "gift", text: "regalo" });
+  const follow = await engine.answerDetailed({ type: "follow", text: "nuevo seguidor" });
+  assert.equal(gift.provider, "none");
+  assert.equal(follow.provider, "none");
+  assert.deepEqual(gift.expedienteIds, []);
+  assert.deepEqual(follow.expedienteIds, []);
+});
+
+
+test("Centinela event persistence survives an unavailable D33 interaction schema", async () => {
+  class FakePool {
+    constructor() { this.queries = []; }
+    async query(sql) {
+      const statement = String(sql);
+      this.queries.push(statement);
+      if (statement.includes("CREATE TABLE IF NOT EXISTS centinela_interactions")) {
+        const error = new Error("permission denied");
+        error.code = "42501";
+        throw error;
+      }
+      if (statement.includes("SELECT 1 AS ok")) return { rows: [{ ok: 1 }] };
+      return { rows: [], rowCount: 1 };
+    }
+    async end() {}
+  }
+  const store = new CentinelaStore("postgresql://user:pass@localhost:5432/archivo33", { PoolClass: FakePool });
+  await store.initialize();
+  assert.equal(store.ready, true);
+  assert.equal(store.interactionsReady, false);
+  await store.writeEvent({
+    at: new Date().toISOString(), level: "info", component: "test",
+    type: "event_persisted", detail: { ok: true }
+  });
+  await assert.rejects(store.writeInteraction({}), /CENTINELA_INTERACTIONS_NOT_READY/);
+  const pruned = await store.prune(30);
+  assert.equal(pruned.events, 1);
+  assert.equal(pruned.interactions, 0);
+  assert.equal(store.pool.queries.some(sql => sql.includes("DELETE FROM centinela_interactions")), false);
+  await store.close();
 });

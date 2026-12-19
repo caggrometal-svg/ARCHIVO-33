@@ -5,6 +5,7 @@ export class QueueManager {
     this.audioTimeoutMs = audioTimeoutMs;
     this.items = [];
     this.busy = false;
+    this.paused = false;
     this.audioClientId = null;
     this.audioWaiter = null;
     this.currentStartedAt = null;
@@ -24,6 +25,7 @@ export class QueueManager {
     return {
       pending: this.items.length,
       busy: this.busy,
+      paused: this.paused,
       audioClientConnected: Boolean(this.audioClientId),
       currentStartedAt: this.currentStartedAt ? new Date(this.currentStartedAt).toISOString() : null,
       processingDurationMs: this.currentStartedAt ? Date.now() - this.currentStartedAt : 0,
@@ -40,8 +42,15 @@ export class QueueManager {
     };
   }
 
+  setPaused(paused) {
+    this.paused = Boolean(paused);
+    this.emitQueueSize();
+    if (!this.paused) void this.process();
+    return this.paused;
+  }
+
   priority(type) {
-    return type === "gift" ? 3 : type === "chat" ? 2 : type === "follow" ? 1 : 0;
+    return type === "chat" ? 3 : type === "gift" ? 2 : type === "follow" ? 1 : 0;
   }
 
   setAudioClient(socketId) {
@@ -118,7 +127,7 @@ export class QueueManager {
   }
 
   async process() {
-    if (this.busy || this.items.length === 0) return;
+    if (this.paused || this.busy || this.items.length === 0) return;
     this.busy = true;
 
     const item = this.items.shift();
@@ -127,6 +136,15 @@ export class QueueManager {
 
     try {
       const result = item.preparedResponse ?? await item.respond();
+
+      // A pause requested while the answer was being generated must hold delivery.
+      if (this.paused) {
+        item.preparedResponse = result;
+        this.items.push(item);
+        this.sortQueue();
+        return;
+      }
+
       const response = typeof result === "string" ? result : String(result?.text || "Expediente abierto.");
       const sources = Array.isArray(result?.sources) ? result.sources : [];
       const research = result?.research || { attempted: false, sourceCount: sources.length, providers: [...new Set(sources.map(source => source.provider || source.source).filter(Boolean))] };
@@ -145,7 +163,8 @@ export class QueueManager {
         text: item.text,
         username: item.username || "Anónimo",
         sources,
-        research
+        research,
+        interactionId: result?.interactionId || item.interactionId || null
       });
 
       const clientId = this.audioClientId;
@@ -162,7 +181,8 @@ export class QueueManager {
         type: item.type,
         username: item.username || "Anónimo",
         sources,
-        research
+        research,
+        interactionId: result?.interactionId || item.interactionId || null
       });
       const acknowledged = await confirmation;
       if (acknowledged) {

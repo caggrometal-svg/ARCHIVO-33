@@ -28,13 +28,17 @@ test("Centinela tracks source providers, outcomes and Tor state without storing 
 
 test("Centinela records empty-source and answer-error incidents with bounded history", () => {
   const monitor = new Centinela();
-  monitor.record({ outcome: "ok", queryType: "chat", sources: [] });
+  monitor.record({ outcome: "ok", queryType: "chat", sources: [], researchAttempted: true });
   monitor.record({ outcome: "error", errorCode: "UPSTREAM_TIMEOUT" });
   const status = monitor.snapshot();
   assert.equal(status.totals.withoutSources, 1);
   assert.equal(status.totals.failed, 1);
   assert.equal(status.state, "degraded");
   assert.deepEqual(status.incidents.map(item => item.type), ["answer_error", "no_sources"]);
+  const localOnly = new Centinela();
+  localOnly.record({ outcome: "ok", queryType: "chat", sources: [], researchAttempted: false });
+  assert.equal(localOnly.snapshot().incidents.some(item => item.type === "no_sources"), false);
+  assert.equal(localOnly.snapshot().totals.withoutSources, 0);
 });
 
 test("Centinela persists operational events without query or identity data", async () => {

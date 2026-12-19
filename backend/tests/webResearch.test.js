@@ -5,7 +5,7 @@ import { researchPublicSources } from "../webResearch.js";
 test("provider circuit breaker skips providers in cooldown without making network requests", async () => {
   const observations = [];
   const results = await researchPublicSources(
-    "consulta de prueba para observar proveedores",
+    "investiga fuentes para observar proveedores",
     1000,
     observation => observations.push(observation),
     () => true

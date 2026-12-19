@@ -2,7 +2,7 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import http from "node:http";
-import { timingSafeEqual } from "node:crypto";
+import { timingSafeEqual, randomUUID } from "node:crypto";
 import { Server } from "socket.io";
 import { TikTokLiveConnection, WebcastEvent } from "tiktok-live-connector";
 import { QueueManager } from "./queueManager.js";
@@ -77,24 +77,43 @@ function refreshSearchHealth() {
 
 async function monitoredAnswer(args) {
   const startedAt = Date.now();
+  const interactionId = args.interactionId || randomUUID();
+  const startedAtIso = new Date(startedAt).toISOString();
+  const query = String(args.text || "").slice(0, 1200);
+  const base = { interactionId, queryType: args.type || "chat", query, startedAt: startedAtIso };
   try {
+    try { await centinelaStore?.writeInteraction({ ...base, status: "started" }); } catch (persistenceError) { centinela.emit("warning", "centinela33", "interaction_persistence_failed", { interactionId, phase: "started", code: String(persistenceError?.code || "DATABASE_WRITE_FAILED").slice(0, 60) }); }
+    centinela.emit("info", "directo33", "interaction_started", { interactionId, queryType: base.queryType });
     const result = await ai.answerDetailed(args);
+    const completedAt = new Date().toISOString();
+    const durationMs = Date.now() - startedAt;
+    const interaction = {
+      ...base, status: "completed", response: String(result.text || "").slice(0, 2000),
+      completedAt, durationMs, sources: result.sources || [], research: result.research || {},
+      tor: result.tor || {}, provider: result.provider || "unknown", model: result.model || null,
+      fallback: result.fallback || null, expedienteIds: result.expedienteIds || []
+    };
+    try { await centinelaStore?.writeInteraction(interaction); } catch (persistenceError) { centinela.emit("critical", "centinela33", "interaction_persistence_failed", { interactionId, phase: "completed", code: String(persistenceError?.code || "DATABASE_WRITE_FAILED").slice(0, 60) }); }
     centinela.record({
-      outcome: "ok",
-      durationMs: Date.now() - startedAt,
-      queryType: args.type || "chat",
-      sources: result.sources || [],
-      torStatus: result.tor?.status || "not_requested"
+      outcome: "ok", durationMs, queryType: base.queryType,
+      sources: result.sources || [], researchAttempted: Boolean(result.research?.attempted),
+      torStatus: result.tor?.status || "not_requested",
+      interactionId, provider: interaction.provider
+    });
+    centinela.emit("info", "directo33", "interaction_completed", {
+      interactionId, durationMs, provider: interaction.provider, sourceCount: interaction.sources.length
     });
     refreshSearchHealth();
-    return result;
+    return { ...result, interactionId };
   } catch (error) {
+    const completedAt = new Date().toISOString();
+    const errorCode = String(error?.code || error?.name || "ANSWER_ERROR").slice(0, 60);
+    try { await centinelaStore?.writeInteraction({ ...base, status: "failed", completedAt, durationMs: Date.now() - startedAt, errorCode }); } catch {}
     centinela.record({
-      outcome: "error",
-      durationMs: Date.now() - startedAt,
-      queryType: args.type || "chat",
-      errorCode: String(error?.code || error?.name || "ANSWER_ERROR").slice(0, 60)
+      outcome: "error", durationMs: Date.now() - startedAt, queryType: base.queryType,
+      errorCode, interactionId
     });
+    centinela.emit("critical", "directo33", "interaction_failed", { interactionId, errorCode });
     refreshSearchHealth();
     throw error;
   }
@@ -133,6 +152,40 @@ app.get("/api/centinela/events", async (req, res) => {
   const events = await centinela.recentEvents(req.query.limit);
   return res.status(200).json({ status: "ok", events });
 });
+app.get("/api/centinela/interactions", async (req, res) => {
+  res.set("Cache-Control", "no-store, private");
+  if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
+  if (!centinelaStore?.interactionsReady) return res.status(503).json({ status: "error", code: "INTERACTION_STORE_UNAVAILABLE" });
+  const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 30));
+  const before = req.query.before ? String(req.query.before) : null;
+  const status = req.query.status ? String(req.query.status).slice(0, 20) : null;
+  const interactions = await centinelaStore.listInteractions({ limit, before, status });
+  centinela.emit("info", "centinela33", "interaction_history_read", { limit, count: interactions.length });
+  return res.status(200).json({ status: "ok", interactions, nextBefore: interactions.at(-1)?.startedAt || null });
+});
+app.get("/api/centinela/interactions/:id", async (req, res) => {
+  res.set("Cache-Control", "no-store, private");
+  if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
+  if (!centinelaStore?.interactionsReady) return res.status(503).json({ status: "error", code: "INTERACTION_STORE_UNAVAILABLE" });
+  const interaction = await centinelaStore.getInteraction(String(req.params.id).slice(0, 80));
+  if (!interaction) return res.status(404).json({ status: "error", code: "INTERACTION_NOT_FOUND" });
+  centinela.emit("info", "centinela33", "interaction_detail_read", { interactionId: interaction.interactionId });
+  return res.status(200).json({ status: "ok", interaction });
+});
+app.post("/api/centinela/control", (req, res) => {
+  res.set("Cache-Control", "no-store, private");
+  if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
+  const action = String(req.body?.action || "").trim().toLowerCase();
+  if (!["pause_d33", "resume_d33"].includes(action)) {
+    return res.status(400).json({ status: "error", code: "UNSUPPORTED_CONTROL_ACTION" });
+  }
+  const paused = queue.setPaused(action === "pause_d33");
+  const event = centinela.emit("warning", "centinela33", "control_action_executed", {
+    action, target: "directo33_queue", result: paused ? "paused" : "resumed"
+  });
+  return res.status(200).json({ status: "ok", action, queue: queue.snapshot(), eventAt: event.at });
+});
+
 app.post("/api/centinela/alerts/test", async (req, res) => {
   res.set("Cache-Control", "no-store, private");
   if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
@@ -156,6 +209,7 @@ app.get("/api/centinela/assistant/brief", async (req, res) => {
     supervisor: centinela.snapshot(),
     queue: queue.snapshot(),
     events: await centinela.recentEvents(40),
+    recentInteractions: centinelaStore?.interactionsReady ? await centinelaStore.listInteractions({ limit: 25 }) : [],
     safeActions: ["Revisar el componente con estado down o degraded", "Comprobar los últimos eventos persistidos", "No modificar producción sin autorización del operador"]
   });
 });
@@ -169,7 +223,7 @@ app.post("/api/centinela/assistant/share", (req, res) => {
       status: "ok",
       expiresAt,
       shareUrl: baseUrl + "/api/centinela/assistant/share/" + token,
-      note: "Enlace temporal de solo lectura; no contiene consultas, usuarios ni secretos."
+      note: "Enlace temporal de solo lectura. Incluye hasta 25 preguntas y respuestas públicas recientes de Directo33 y el estado operativo; no incluye nombres de usuario ni secretos."
     });
   } catch {
     return res.status(503).json({ status: "error", code: "SHARE_LINK_NOT_CONFIGURED" });
@@ -187,7 +241,9 @@ app.get("/api/centinela/assistant/share/:token", async (req, res) => {
     supervisor: centinela.snapshot(),
     queue: queue.snapshot(),
     events: await centinela.recentEvents(40),
-    access: "temporary_read_only"
+    recentInteractions: centinelaStore?.interactionsReady ? await centinelaStore.listInteractions({ limit: 25 }) : [],
+    access: "temporary_read_only",
+    interactionHistoryAvailable: Boolean(centinelaStore?.interactionsReady)
   });
 });
 app.post("/api/centinela/assistant/advice", (req, res) => {
@@ -213,7 +269,7 @@ app.post("/api/responder", async (req, res) => {
       text: query, type: "chat", username: "Consulta API",
       allowTorResearch: hasControlAccess(req)
     });
-    return res.status(200).json({ status: "ok", response: result.text, sources: result.sources, research: result.research, tor: result.tor, mode: "local-first", groqConfigured: Boolean(process.env.GROQ_API_KEY) });
+    return res.status(200).json({ status: "ok", interactionId: result.interactionId, response: result.text, sources: result.sources, research: result.research, tor: result.tor, provider: result.provider, model: result.model, fallback: result.fallback, expedienteIds: result.expedienteIds, mode: "local-first", groqConfigured: Boolean(process.env.GROQ_API_KEY) });
   } catch (error) {
     console.error("[api/responder]", error?.message || error);
     return res.status(500).json({ status: "error", message: "No fue posible procesar la consulta." });
@@ -551,6 +607,24 @@ async function runCentinelaHealthCycle() {
       centinela.recordCheck("database_persistence", "down", { message: "Persistencia no disponible" });
     }
 
+    const interactionHistoryState = !centinelaStore
+      ? "not_configured"
+      : !centinelaStore.ready
+        ? "down"
+        : centinelaStore.interactionsReady
+          ? "ok"
+          : "degraded";
+    centinela.recordCheck("interaction_history", interactionHistoryState, {
+      available: Boolean(centinelaStore?.interactionsReady),
+      message: interactionHistoryState === "degraded"
+        ? "Historial de preguntas y respuestas D33 no disponible; los eventos de Centinela siguen persistiendo"
+        : interactionHistoryState === "not_configured"
+          ? "Base de datos de Centinela no configurada"
+          : interactionHistoryState === "down"
+            ? "Base de datos de Centinela no disponible"
+            : "Historial de preguntas y respuestas D33 disponible"
+    });
+
     if (Date.now() - lastGroqProbeAt >= 5 * 60_000) {
       lastGroqProbeAt = Date.now();
       const groq = await ai.probeGroq();
@@ -698,6 +772,10 @@ async function initializePersistence(reconnect = false) {
       centinela.emit("info", "database", "persistence_recovered", {});
     } else {
       await centinela.initialize();
+    }
+    if (centinelaStore.ready) {
+      const pruned = await centinelaStore.prune(Number(process.env.CENTINELA_RETENTION_DAYS || 30));
+      centinela.emit("info", "centinela33", "retention_pruned", pruned);
     }
   } catch (error) {
     console.warn("[centinela] Persistencia no disponible; el servidor continúa y reintentará:", String(error?.code || error?.name || "DATABASE_ERROR"));
