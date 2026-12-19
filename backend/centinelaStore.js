@@ -19,6 +19,12 @@ export class CentinelaStore {
   constructor(connectionString = process.env.CENTINELA_DATABASE_URL, { PoolClass = Pool } = {}) {
     if (!connectionString) throw new Error("CENTINELA_DATABASE_URL_REQUIRED");
     const connectionUrl = new URL(connectionString);
+    this.schema = String(process.env.CENTINELA_SCHEMA || "public");
+    if (!/^[a-z_][a-z0-9_]{0,62}$/.test(this.schema)) throw new Error("CENTINELA_SCHEMA_INVALID");
+    if (this.schema !== "public") {
+      const existingOptions = connectionUrl.searchParams.get("options") || "";
+      connectionUrl.searchParams.set("options", (existingOptions + " -c search_path=" + this.schema + ",public").trim());
+    }
     connectionUrl.searchParams.set("sslmode", "verify-full");
     connectionUrl.searchParams.set("application_name", "centinela33");
     this.connectionString = connectionUrl.toString();
@@ -39,6 +45,9 @@ export class CentinelaStore {
   }
 
   async initialize() {
+    if (this.schema !== "public") {
+      await this.pool.query('CREATE SCHEMA IF NOT EXISTS "' + this.schema + '"');
+    }
     await this.pool.query(`
       CREATE TABLE IF NOT EXISTS centinela_events (
         id BIGSERIAL PRIMARY KEY,
