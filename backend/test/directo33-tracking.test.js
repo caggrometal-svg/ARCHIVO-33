@@ -63,3 +63,34 @@ test("a replacement audio socket closes the previous waiter as not_played", asyn
   queue.setAudioClient("socket-B");
   assert.deepEqual(await pending, { acknowledged: false, reason: "audio_client_replaced" });
 });
+
+test("a final played write is retried after PostgreSQL recovers without replaying audio", async () => {
+  let queue;
+  let failedPlayedOnce = false;
+  const transitions = [];
+  const io = makeIo((event, payload, socketId) => {
+    if (event === "play_response") queue.acknowledgeAudio(socketId, payload.interactionId);
+  });
+  const centinela = {
+    registerDirecto33: async () => true,
+    validateDirecto33State: async (_id, status) => {
+      if (status === "played" && !failedPlayedOnce) {
+        failedPlayedOnce = true;
+        throw new Error("DATABASE_TEMPORARILY_UNAVAILABLE");
+      }
+      transitions.push(status);
+      return { status };
+    }
+  };
+  queue = new QueueManager(io, { centinela });
+  queue.setAudioClient("audio-socket");
+  queue.enqueue({ type: "chat", text: "Pregunta", username: "QA", respond: async () => ({ text: "Respuesta" }) });
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.equal(queue.completedCount, 1);
+  assert.equal(queue.pendingTracking.size, 1);
+  assert.deepEqual(transitions, ["generated", "sent"]);
+  await queue.flushPendingTracking();
+  assert.equal(queue.pendingTracking.size, 0);
+  assert.deepEqual(transitions, ["generated", "sent", "played"]);
+  assert.equal(io.events.filter(event => event.name === "play_response").length, 1);
+});
