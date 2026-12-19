@@ -5,6 +5,7 @@ export class QueueManager {
     this.audioTimeoutMs = audioTimeoutMs;
     this.items = [];
     this.busy = false;
+    this.paused = false;
     this.audioClientId = null;
     this.audioWaiter = null;
     this.currentStartedAt = null;
@@ -24,6 +25,7 @@ export class QueueManager {
     return {
       pending: this.items.length,
       busy: this.busy,
+      paused: this.paused,
       audioClientConnected: Boolean(this.audioClientId),
       currentStartedAt: this.currentStartedAt ? new Date(this.currentStartedAt).toISOString() : null,
       processingDurationMs: this.currentStartedAt ? Date.now() - this.currentStartedAt : 0,
@@ -38,6 +40,13 @@ export class QueueManager {
       lastRejectedType: this.lastRejectedType,
       lastDroppedAt: this.lastDroppedAt
     };
+  }
+
+  setPaused(paused) {
+    this.paused = Boolean(paused);
+    this.emitQueueSize();
+    if (!this.paused) void this.process();
+    return this.paused;
   }
 
   priority(type) {
@@ -118,7 +127,7 @@ export class QueueManager {
   }
 
   async process() {
-    if (this.busy || this.items.length === 0) return;
+    if (this.paused || this.busy || this.items.length === 0) return;
     this.busy = true;
 
     const item = this.items.shift();
