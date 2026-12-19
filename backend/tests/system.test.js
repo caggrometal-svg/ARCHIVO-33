@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { QueueManager } from "../queueManager.js";
+import { CentinelaStore } from "../centinelaStore.js";
 import { sanitizeSpeech, AIEngine } from "../aiEngine.js";
 import { needsWebResearch, researchPublicSources } from "../webResearch.js";
 import { getTikTokLiveConfig } from "../tiktokGate.js";
@@ -296,4 +297,37 @@ test("Directo33 returns explicit provider metadata for non-AI events", async () 
   assert.equal(follow.provider, "none");
   assert.deepEqual(gift.expedienteIds, []);
   assert.deepEqual(follow.expedienteIds, []);
+});
+
+
+test("Centinela event persistence survives an unavailable D33 interaction schema", async () => {
+  class FakePool {
+    constructor() { this.queries = []; }
+    async query(sql) {
+      const statement = String(sql);
+      this.queries.push(statement);
+      if (statement.includes("CREATE TABLE IF NOT EXISTS centinela_interactions")) {
+        const error = new Error("permission denied");
+        error.code = "42501";
+        throw error;
+      }
+      if (statement.includes("SELECT 1 AS ok")) return { rows: [{ ok: 1 }] };
+      return { rows: [], rowCount: 1 };
+    }
+    async end() {}
+  }
+  const store = new CentinelaStore("postgresql://user:pass@localhost:5432/archivo33", { PoolClass: FakePool });
+  await store.initialize();
+  assert.equal(store.ready, true);
+  assert.equal(store.interactionsReady, false);
+  await store.writeEvent({
+    at: new Date().toISOString(), level: "info", component: "test",
+    type: "event_persisted", detail: { ok: true }
+  });
+  await assert.rejects(store.writeInteraction({}), /CENTINELA_INTERACTIONS_NOT_READY/);
+  const pruned = await store.prune(30);
+  assert.equal(pruned.events, 1);
+  assert.equal(pruned.interactions, 0);
+  assert.equal(store.pool.queries.some(sql => sql.includes("DELETE FROM centinela_interactions")), false);
+  await store.close();
 });
