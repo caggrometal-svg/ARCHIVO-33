@@ -154,7 +154,7 @@ app.get("/api/centinela/events", async (req, res) => {
 app.get("/api/centinela/interactions", async (req, res) => {
   res.set("Cache-Control", "no-store, private");
   if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
-  if (!centinelaStore?.ready) return res.status(503).json({ status: "error", code: "INTERACTION_STORE_UNAVAILABLE" });
+  if (!centinelaStore?.interactionsReady) return res.status(503).json({ status: "error", code: "INTERACTION_STORE_UNAVAILABLE" });
   const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 30));
   const before = req.query.before ? String(req.query.before) : null;
   const status = req.query.status ? String(req.query.status).slice(0, 20) : null;
@@ -165,7 +165,7 @@ app.get("/api/centinela/interactions", async (req, res) => {
 app.get("/api/centinela/interactions/:id", async (req, res) => {
   res.set("Cache-Control", "no-store, private");
   if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
-  if (!centinelaStore?.ready) return res.status(503).json({ status: "error", code: "INTERACTION_STORE_UNAVAILABLE" });
+  if (!centinelaStore?.interactionsReady) return res.status(503).json({ status: "error", code: "INTERACTION_STORE_UNAVAILABLE" });
   const interaction = await centinelaStore.getInteraction(String(req.params.id).slice(0, 80));
   if (!interaction) return res.status(404).json({ status: "error", code: "INTERACTION_NOT_FOUND" });
   centinela.emit("info", "centinela33", "interaction_detail_read", { interactionId: interaction.interactionId });
@@ -208,7 +208,7 @@ app.get("/api/centinela/assistant/brief", async (req, res) => {
     supervisor: centinela.snapshot(),
     queue: queue.snapshot(),
     events: await centinela.recentEvents(40),
-    recentInteractions: centinelaStore?.ready ? await centinelaStore.listInteractions({ limit: 25 }) : [],
+    recentInteractions: centinelaStore?.interactionsReady ? await centinelaStore.listInteractions({ limit: 25 }) : [],
     safeActions: ["Revisar el componente con estado down o degraded", "Comprobar los últimos eventos persistidos", "No modificar producción sin autorización del operador"]
   });
 });
@@ -240,9 +240,9 @@ app.get("/api/centinela/assistant/share/:token", async (req, res) => {
     supervisor: centinela.snapshot(),
     queue: queue.snapshot(),
     events: await centinela.recentEvents(40),
-    recentInteractions: centinelaStore?.ready ? await centinelaStore.listInteractions({ limit: 25 }) : [],
+    recentInteractions: centinelaStore?.interactionsReady ? await centinelaStore.listInteractions({ limit: 25 }) : [],
     access: "temporary_read_only",
-    interactionHistoryAvailable: Boolean(centinelaStore?.ready)
+    interactionHistoryAvailable: Boolean(centinelaStore?.interactionsReady)
   });
 });
 app.post("/api/centinela/assistant/advice", (req, res) => {
