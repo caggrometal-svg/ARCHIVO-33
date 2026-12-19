@@ -25,8 +25,10 @@ test("audio acknowledgement is accepted only from assigned browser",async()=>{
   const io=createIO(),queue=new QueueManager(io,{audioTimeoutMs:500});queue.setAudioClient("android-browser");
   queue.enqueue({type:"gift",text:"regalo",respond:async()=>"respuesta"});
   await waitFor(()=>io.events.some(e=>e.name==="play_response"));
-  assert.equal(queue.acknowledgeAudio("other-browser"),false);
-  assert.equal(queue.acknowledgeAudio("android-browser"),true);
+  const interactionId=io.events.find(e=>e.name==="play_response").payload.interactionId;
+  assert.equal(queue.acknowledgeAudio("other-browser",interactionId),false);
+  assert.equal(queue.acknowledgeAudio("android-browser","wrong-interaction"),false);
+  assert.equal(queue.acknowledgeAudio("android-browser",interactionId),true);
   await waitFor(()=>queue.busy===false);
 });
 test("speech sanitizer removes emoji and markup and bounds length",()=>{

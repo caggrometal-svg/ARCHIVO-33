@@ -123,17 +123,18 @@
     audioUnlocked=true;overlay.classList.add("hidden");void requestWakeLock();log("Audio activado. Voz: "+(chooseVoice()?.name||"predeterminada del dispositivo")+".");
   }
   $("startButton").addEventListener("click",unlockAudio);$("audioUnlock").addEventListener("click",unlockAudio);
-  function finishAudio(){socket?.emit("audio_finished");}
+  function finishAudio(interactionId){if(interactionId&&socket?.connected)socket.emit("audio_finished",{interactionId});}
   function setSpeaking(active){$("avatarWrap").classList.toggle("speaking",active);}
-  function speak(text,notifyServer=true,type="chat"){
+  function speak(text,notifyServer=true,type="chat",interactionId=null){
     const clean=sanitize(text);
-    if(!audioUnlocked||!("speechSynthesis"in window)||!clean){if(notifyServer)finishAudio();$("subtitle").textContent=clean||"ACTIVA EL AUDIO";return;}
+    if(!audioUnlocked||!("speechSynthesis"in window)||!clean){$("subtitle").textContent=clean||"ACTIVA EL AUDIO";return;}
     const utterance=new SpeechSynthesisUtterance(clean),voice=chooseVoice();currentUtterance=utterance;
     utterance.lang=voice?.lang||"es-CL";utterance.voice=voice||null;utterance.rate=0.98;utterance.pitch=0.94;
     utterance.onstart=()=>{setSpeaking(true);$("subtitle").textContent=clean;};
     utterance.onboundary=()=>setSpeaking(true);
-    const complete=()=>{setSpeaking(false);if(currentUtterance===utterance)currentUtterance=null;if(notifyServer)finishAudio();};
-    utterance.onend=complete;utterance.onerror=complete;
+    const complete=()=>{setSpeaking(false);if(currentUtterance===utterance)currentUtterance=null;};
+    utterance.onend=()=>{complete();if(notifyServer&&interactionId)finishAudio(interactionId);};
+    utterance.onerror=()=>{complete();log("ERROR DE SÍNTESIS: audio no confirmado.");};
     if(type==="gift"){ $("avatarWrap").classList.add("gift"); window.setTimeout(()=>$("avatarWrap").classList.remove("gift"),1800); }
     window.speechSynthesis.speak(utterance);
   }
@@ -159,9 +160,9 @@
     socket.on("filtered_event",data=>log("CHAT FILTRADO: "+(data.reason||"spam")));
     socket.on("queue_rejected",data=>log("EVENTO RECHAZADO: cola llena ("+data.type+")."));
     socket.on("play_response",data=>{
-      if(localMode){socket.emit("audio_finished");return;}
+      if(localMode)return;
       $("subtitle").textContent=data.text||"";$("captionLabel").textContent="EXPEDIENTE C33";
-      log("ARCHIVO C33: "+data.text,"response");renderSources(data.sources,data.research);speak(data.text,true,data.type);
+      log("ARCHIVO C33: "+data.text,"response");renderSources(data.sources,data.research);speak(data.text,true,data.type,data.interactionId);
     });
     socket.on("system_message",message=>log(message));
   }

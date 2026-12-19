@@ -1,3 +1,16 @@
+export const DIRECTO33_ALLOWED_TRANSITIONS = Object.freeze({
+  received: Object.freeze(["generated", "failed"]),
+  generated: Object.freeze(["sent", "not_played", "failed"]),
+  sent: Object.freeze(["played", "not_played", "failed"]),
+  played: Object.freeze([]),
+  not_played: Object.freeze([]),
+  failed: Object.freeze([])
+});
+
+export function isDirecto33TransitionAllowed(fromStatus, toStatus) {
+  return (DIRECTO33_ALLOWED_TRANSITIONS[fromStatus] || []).includes(toStatus);
+}
+
 import pg from "pg";
 
 const { Pool } = pg;
@@ -6,6 +19,12 @@ export class CentinelaStore {
   constructor(connectionString = process.env.CENTINELA_DATABASE_URL, { PoolClass = Pool } = {}) {
     if (!connectionString) throw new Error("CENTINELA_DATABASE_URL_REQUIRED");
     const connectionUrl = new URL(connectionString);
+    this.schema = String(process.env.CENTINELA_SCHEMA || "public");
+    if (!/^[a-z_][a-z0-9_]{0,62}$/.test(this.schema)) throw new Error("CENTINELA_SCHEMA_INVALID");
+    if (this.schema !== "public") {
+      const existingOptions = connectionUrl.searchParams.get("options") || "";
+      connectionUrl.searchParams.set("options", (existingOptions + " -c search_path=" + this.schema + ",public").trim());
+    }
     connectionUrl.searchParams.set("sslmode", "verify-full");
     connectionUrl.searchParams.set("application_name", "centinela33");
     this.connectionString = connectionUrl.toString();
@@ -26,6 +45,9 @@ export class CentinelaStore {
   }
 
   async initialize() {
+    if (this.schema !== "public") {
+      await this.pool.query('CREATE SCHEMA IF NOT EXISTS "' + this.schema + '"');
+    }
     await this.pool.query(`
       CREATE TABLE IF NOT EXISTS centinela_events (
         id BIGSERIAL PRIMARY KEY,
@@ -38,9 +60,139 @@ export class CentinelaStore {
     `);
     await this.pool.query("CREATE INDEX IF NOT EXISTS centinela_events_occurred_at_idx ON centinela_events (occurred_at DESC)");
     await this.pool.query("CREATE INDEX IF NOT EXISTS centinela_events_component_idx ON centinela_events (component, occurred_at DESC)");
+    await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS directo33_interactions (
+        interaction_id UUID PRIMARY KEY,
+        received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        generated_at TIMESTAMPTZ,
+        sent_at TIMESTAMPTZ,
+        played_at TIMESTAMPTZ,
+        username TEXT NOT NULL DEFAULT 'Anónimo',
+        event_type TEXT NOT NULL,
+        question TEXT NOT NULL,
+        answer TEXT,
+        sources JSONB NOT NULL DEFAULT '[]'::jsonb,
+        status TEXT NOT NULL DEFAULT 'received'
+          CHECK (status IN ('received','generated','sent','played','not_played','failed')),
+        error_code TEXT,
+        socket_id TEXT,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await this.pool.query("CREATE INDEX IF NOT EXISTS directo33_interactions_received_idx ON directo33_interactions (received_at DESC, interaction_id)");
+    await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS directo33_interaction_events (
+        id BIGSERIAL PRIMARY KEY,
+        interaction_id UUID NOT NULL REFERENCES directo33_interactions(interaction_id) ON DELETE CASCADE,
+        occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        from_status TEXT,
+        to_status TEXT NOT NULL CHECK (to_status IN ('received','generated','sent','played','not_played','failed')),
+        detail JSONB NOT NULL DEFAULT '{}'::jsonb
+      )
+    `);
+    await this.pool.query("CREATE INDEX IF NOT EXISTS directo33_interaction_events_idx ON directo33_interaction_events (interaction_id, occurred_at ASC, id ASC)");
     await this.ping();
     this.ready = true;
     return true;
+  }
+
+
+  async createInteraction(entry) {
+    if (!this.ready) throw new Error("CENTINELA_STORE_NOT_READY");
+    const id = String(entry.interactionId || "");
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await client.query(`
+        INSERT INTO directo33_interactions
+          (interaction_id, username, event_type, question, status, socket_id)
+        VALUES ($1,$2,$3,$4,'received',$5)
+        ON CONFLICT (interaction_id) DO NOTHING
+        RETURNING interaction_id
+      `, [id, String(entry.username || "Anónimo").slice(0,80), String(entry.eventType || "chat").slice(0,30),
+        String(entry.question || "").slice(0,1200), entry.socketId || null]);
+      if (result.rowCount) {
+        await client.query(
+          "INSERT INTO directo33_interaction_events (interaction_id, from_status, to_status, detail) VALUES ($1,NULL,'received',$2::jsonb)",
+          [id, JSON.stringify({ source: "queue" })]
+        );
+      }
+      await client.query("COMMIT");
+      return result.rows[0] || { interaction_id: id, duplicate: true };
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally { client.release(); }
+  }
+
+  async updateInteraction(interactionId, nextStatus, patch = {}) {
+    if (!this.ready) throw new Error("CENTINELA_STORE_NOT_READY");
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const found = await client.query("SELECT status, error_code FROM directo33_interactions WHERE interaction_id=$1 FOR UPDATE", [interactionId]);
+      if (!found.rowCount) throw new Error("DIRECTO33_INTERACTION_NOT_FOUND");
+      const previous = found.rows[0].status;
+      if (previous === nextStatus) {
+        await client.query("COMMIT");
+        return { interactionId, status: previous, duplicate: true };
+      }
+      if (!isDirecto33TransitionAllowed(previous, nextStatus)) throw new Error("DIRECTO33_INVALID_TRANSITION:" + previous + "->" + nextStatus);
+      const errorCode = patch.errorCode ? String(patch.errorCode).slice(0,80) : found.rows[0].error_code;
+      await client.query(`
+        UPDATE directo33_interactions SET
+          status=$2,
+          generated_at=CASE WHEN $2='generated' THEN NOW() ELSE generated_at END,
+          sent_at=CASE WHEN $2='sent' THEN NOW() ELSE sent_at END,
+          played_at=CASE WHEN $2='played' THEN NOW() ELSE played_at END,
+          answer=COALESCE($3,answer),
+          sources=COALESCE($4::jsonb,sources),
+          socket_id=COALESCE($5,socket_id),
+          error_code=$6,
+          updated_at=NOW()
+        WHERE interaction_id=$1
+      `, [interactionId, nextStatus, patch.answer == null ? null : String(patch.answer).slice(0,2000),
+        patch.sources == null ? null : JSON.stringify(patch.sources), patch.socketId || null, errorCode || null]);
+      await client.query(
+        "INSERT INTO directo33_interaction_events (interaction_id,from_status,to_status,detail) VALUES ($1,$2,$3,$4::jsonb)",
+        [interactionId, previous, nextStatus, JSON.stringify({ errorCode: errorCode || null, reason: patch.reason || null })]
+      );
+      await client.query("COMMIT");
+      return { interactionId, status: nextStatus };
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally { client.release(); }
+  }
+
+  async getInteractionHistory({ limit = 50, offset = 0 } = {}) {
+    if (!this.ready) throw new Error("CENTINELA_STORE_NOT_READY");
+    const safeLimit = Math.max(1, Math.min(100, Math.trunc(Number(limit) || 50)));
+    const safeOffset = Math.max(0, Math.min(1000000, Math.trunc(Number(offset) || 0)));
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+      const rows = await client.query(`
+        SELECT i.*, COALESCE(jsonb_agg(jsonb_build_object(
+          'at',e.occurred_at,'from',e.from_status,'to',e.to_status,'detail',e.detail
+        ) ORDER BY e.occurred_at,e.id) FILTER (WHERE e.id IS NOT NULL),'[]'::jsonb) AS timeline
+        FROM directo33_interactions i
+        LEFT JOIN directo33_interaction_events e USING (interaction_id)
+        GROUP BY i.interaction_id
+        ORDER BY i.received_at DESC, i.interaction_id DESC
+        LIMIT $1 OFFSET $2
+      `, [safeLimit, safeOffset]);
+      const count = await client.query("SELECT COUNT(*)::bigint AS total FROM directo33_interactions");
+      await client.query("COMMIT");
+      const total = Number(count.rows[0].total);
+      return {
+        items: rows.rows.map(row => ({ ...row, sources: row.sources || [], timeline: row.timeline || [] })),
+        pagination: { limit: safeLimit, offset: safeOffset, total, hasMore: safeOffset + rows.rowCount < total }
+      };
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally { client.release(); }
   }
 
   async ping() {

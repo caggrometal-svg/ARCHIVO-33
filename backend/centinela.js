@@ -301,6 +301,22 @@ export class Centinela {
     }
   }
 
+
+  async registerDirecto33(entry) {
+    if (!this.store?.ready) throw new Error("DIRECTO33_STORE_UNAVAILABLE");
+    return this.store.createInteraction(entry);
+  }
+
+  async validateDirecto33State(interactionId, status, patch = {}) {
+    if (!this.store?.ready) throw new Error("DIRECTO33_STORE_UNAVAILABLE");
+    return this.store.updateInteraction(interactionId, status, patch);
+  }
+
+  async getDirecto33History(options = {}) {
+    if (!this.store?.ready) throw new Error("DIRECTO33_STORE_UNAVAILABLE");
+    return this.store.getInteractionHistory(options);
+  }
+
   snapshot() {
     const states = Object.values(this.checks).map(check => check.status);
     const state = states.includes("down") ? "critical"

@@ -6,6 +6,7 @@ import { timingSafeEqual } from "node:crypto";
 import { Server } from "socket.io";
 import { TikTokLiveConnection, WebcastEvent } from "tiktok-live-connector";
 import { QueueManager } from "./queueManager.js";
+import { validateDirecto33ApiKey } from "./directo33Auth.js";
 import { AIEngine } from "./aiEngine.js";
 import { getTikTokLiveConfig } from "./tiktokGate.js";
 import { torStatus, fetchOnionPage, validateOnionUrl } from "./torResearch.js";
@@ -56,9 +57,9 @@ app.use(express.json({ limit: "32kb" }));
 const io = new Server(server, {
   cors: { origin: allowedOrigins, methods: ["GET", "POST"] }
 });
-const queue = new QueueManager(io);
 const centinelaStore = process.env.CENTINELA_DATABASE_URL ? new CentinelaStore() : null;
 const centinela = new Centinela({ store: centinelaStore, onAlert: sendCentinelaAlert });
+const queue = new QueueManager(io, { centinela });
 const ai = new AIEngine({
   onProviderObservation: observation => centinela.recordProvider(observation),
   shouldSkipProvider: provider => centinela.shouldSkipProvider(provider),
@@ -122,6 +123,26 @@ app.get("/ready", (_req, res) => {
     checks: { database: databaseReady ? "ok" : centinelaStore ? "connecting_or_degraded" : "not_configured" }
   });
 });
+
+app.get("/api/directo33/history", async (req, res) => {
+  res.set("Cache-Control", "no-store, private");
+  const auth = validateDirecto33ApiKey(req.get("x-api-key"), process.env.DIRECTO33_API_KEY);
+  if (auth === "unconfigured") {
+    return res.status(503).json({ status: "unavailable", code: "DIRECTO33_API_KEY_NOT_CONFIGURED" });
+  }
+  if (auth !== "valid") return res.status(401).json({ status: "error", code: "DIRECTO33_API_KEY_INVALID" });
+  if (!centinelaStore?.ready) return res.status(503).json({ status: "unavailable", code: "DIRECTO33_HISTORY_DATABASE_UNAVAILABLE" });
+  const limit = Math.max(1, Math.min(100, Math.trunc(Number(req.query.limit) || 50)));
+  const offset = Math.max(0, Math.min(1000000, Math.trunc(Number(req.query.offset) || 0)));
+  try {
+    const history = await centinela.getDirecto33History({ limit, offset });
+    return res.status(200).json({ status: "ok", ...history });
+  } catch (error) {
+    console.error("[directo33/history]", String(error?.code || error?.name || "HISTORY_READ_FAILED"));
+    return res.status(503).json({ status: "unavailable", code: "DIRECTO33_HISTORY_READ_FAILED" });
+  }
+});
+
 app.get("/centinela", (_req, res) => res.type("html").send(centinelaDashboard));
 app.get("/api/centinela/status", (req, res) => {
   res.set("Cache-Control", "no-store, private");
@@ -493,7 +514,11 @@ io.on("connection", socket => {
     if (!safeType) return;
     queueEvent(safeType, { text: String(text || "Evento de prueba").slice(0, 300), nickname: "Prueba Android" });
   });
-  socket.on("audio_finished", () => queue.acknowledgeAudio(socket.id));
+  socket.on("audio_finished", payload => {
+    const interactionId = String(payload?.interactionId || "");
+    if (!interactionId || interactionId.length > 64) return;
+    queue.acknowledgeAudio(socket.id, interactionId);
+  });
   socket.on("disconnect", () => queue.clearAudioClient(socket.id));
 });
 
@@ -538,6 +563,7 @@ async function runCentinelaHealthCycle() {
     }
 
     if (centinelaStore?.ready) {
+      try { await queue.flushPendingTracking(); } catch {}
       try {
         await centinela.persistChain;
         await centinela.flushPending();
