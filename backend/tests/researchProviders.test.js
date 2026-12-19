@@ -189,3 +189,11 @@ test("GPT-OSS chat requests use current Groq reasoning parameters", async () => 
     else process.env.GROQ_MODEL = originalModel;
   }
 });
+
+test("sanitizeSpeech never cuts a response after a dangling conjunction", () => {
+  const longAnswer = "El Arca de la Alianza es un cofre de madera cubierto de oro que, según Éxodo, guardaba las tablas de los Diez Mandamientos; la Carta a los Hebreos añade que también contenía la vara de Aarón y otros objetos sagrados.";
+  const safe = sanitizeSpeech(longAnswer);
+  assert.ok(safe.length <= 220);
+  assert.match(safe, /\.$|…$/);
+  assert.doesNotMatch(safe, /\s(?:y|e|o|de|del|la|el|que)$/i);
+});
