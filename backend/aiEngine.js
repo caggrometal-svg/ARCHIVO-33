@@ -122,19 +122,18 @@ function selectDiverseSources(sources, limit = 6) {
 }
 
 export class AIEngine {
-  constructor({historyLimit=12,onionFetcher=fetchOnionPage,onProviderObservation=null,shouldSkipProvider=null,onGroqFailure=null,onGroqRecovered=null,onGroqAuthFailure=null}={}) {
+  constructor({onionFetcher=fetchOnionPage,onProviderObservation=null,shouldSkipProvider=null,onGroqFailure=null,onGroqRecovered=null,onGroqAuthFailure=null}={}) {
     const configuredModel=String(process.env.GROQ_MODEL||"").trim();
     this.model=configuredModel && configuredModel!=="llama-3.3-70b-versatile"
       ? configuredModel
       : "openai/gpt-oss-20b";
-    this.historyLimit=historyLimit; this.history=[]; this.groqBlockedUntil=0;
+    this.groqBlockedUntil=0;
     this.groqRejectedKey=""; this.groqAuthFailureLoggedFor="";
     this.onionFetcher=onionFetcher; this.onProviderObservation=onProviderObservation; this.shouldSkipProvider=shouldSkipProvider;
     this.onGroqFailure=onGroqFailure||onGroqAuthFailure;
     this.onGroqRecovered=onGroqRecovered;
     this.groqChatFailure=null;
   }
-  remember(entry) { this.history.push({...entry,at:Date.now()}); if(this.history.length>this.historyLimit)this.history.shift(); }
   async askGroq(query,context) {
     const key=String(process.env.GROQ_API_KEY||"").trim().replace(/^Bearer\s+/i,"");
     if(!key || key===this.groqRejectedKey || Date.now()<this.groqBlockedUntil)return null;
@@ -214,7 +213,7 @@ export class AIEngine {
     const requestedOnionUrl=extractOnionUrl(query);
     if(requestedOnionUrl&&!allowTorResearch){
       const response="La consulta Tor requiere autorización del operador. No se accedió al servicio onion.";
-      this.remember({type,username,text:query,response,sourceCount:0,expedienteIds:found.map(x=>x.id),torStatus:"blocked"});
+
       return {text:response,sources:[],research:{attempted:false,sourceCount:0,providers:[]},tor:{attempted:true,status:"blocked"}};
     }
     const onionUrl=allowTorResearch?requestedOnionUrl:null;
@@ -228,7 +227,7 @@ export class AIEngine {
     const webSources=selectRelevantSources(webQuery,rawWebSources);
     if(onionUrl&&(!onionPage||!String(onionPage.text||"").trim())){
       const response="No pude acceder al servicio onion indicado. No voy a inventar su contenido.";
-      this.remember({type,username,text:query,response,sourceCount:0,expedienteIds:found.map(x=>x.id),torStatus:"unavailable"});
+
       return {text:response,sources:webSources,research:{attempted:needsWebResearch(webQuery),sourceCount:webSources.length,providers:[...new Set(webSources.map(source=>source.provider||String(source.source||"other").toLowerCase()))]},tor:{attempted:true,status:"unavailable"}};
     }
     const onionSource=onionPage?{
@@ -249,7 +248,7 @@ export class AIEngine {
     const response=generated||sanitizeSpeech(safeFallback);
     const references=selectedSources.map(({title,url,source,extract,provider})=>({title,url,source,extract,provider:provider||String(source||"other").toLowerCase()}));
     const research={attempted:needsWebResearch(webQuery),sourceCount:references.length,providers:[...new Set(references.map(source=>source.provider))]};
-    this.remember({type,username,text:query,response,sourceCount:references.length,expedienteIds:found.map(x=>x.id),torStatus:onionPage?"verified":"not_requested"});
+
     return {text:response,sources:references,research,tor:{attempted:Boolean(onionUrl),status:onionPage?"verified":"not_requested"}};
   }
   async answer(args={}) {
