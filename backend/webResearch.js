@@ -6,7 +6,7 @@ const SEARCH_ENDPOINT = "https://html.duckduckgo.com/html/";
 const CURRENT_INTENT = /\b(hoy|actual|actualidad|ultim[oa]s?|noticia|noticias|ahora|reciente|fecha|cuando|cuanto|cuant[oa]s?|cifra|precio|cotizacion|presidente|eleccion|resultado|verifica|confirm[ao]|202[5-9]|20[3-9][0-9])\b/i;
 const EXPLICIT_RESEARCH = /\b(busca|buscar|investiga|investigar|investigacion|fuentes?|evidencia|documentos?|archivos?|desclasificados?|verifica|verificar|comprueba|confirma|cita|referencias?|realmente|origen|historia)\b/i;
 const FACTUAL_QUESTION = /^(?:que es|quien es|quienes son|donde esta|cuando ocurrio|cual es|cuales son|como funciona|que significa|define|explica)\b/i;
-const normalizeIntent = value => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const normalizeIntent = value => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^[^a-z0-9]+/, "");
 const RSS_ENDPOINTS = [
   { name: "Bing", url: "https://www.bing.com/search", params: query => ({ q: query, format: "rss" }) },
   { name: "Google News", url: "https://news.google.com/rss/search", params: query => ({ q: query, hl: "es-419", gl: "CL", ceid: "CL:es-419" }) }
