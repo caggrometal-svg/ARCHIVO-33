@@ -114,7 +114,7 @@ function selectDiverseSources(sources, limit = 6) {
 
 export class AIEngine {
   constructor({historyLimit=12,onionFetcher=fetchOnionPage,onProviderObservation=null,shouldSkipProvider=null,onGroqAuthFailure=null}={}) {
-    this.model=process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+    this.model=process.env.GROQ_MODEL || "openai/gpt-oss-20b";
     this.historyLimit=historyLimit; this.history=[]; this.groqBlockedUntil=0;
     this.groqRejectedKey=""; this.groqAuthFailureLoggedFor="";
     this.onionFetcher=onionFetcher; this.onProviderObservation=onProviderObservation; this.shouldSkipProvider=shouldSkipProvider;

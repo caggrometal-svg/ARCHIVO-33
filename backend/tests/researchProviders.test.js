@@ -146,3 +146,14 @@ test("AIEngine excludes search noise that does not match the requested entity", 
     else process.env.GROQ_API_KEY = groq;
   }
 });
+
+test("AIEngine defaults to a currently supported Groq free-tier model", () => {
+  const previous = process.env.GROQ_MODEL;
+  delete process.env.GROQ_MODEL;
+  try {
+    assert.equal(new AIEngine().model, "openai/gpt-oss-20b");
+  } finally {
+    if (previous === undefined) delete process.env.GROQ_MODEL;
+    else process.env.GROQ_MODEL = previous;
+  }
+});
