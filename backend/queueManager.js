@@ -11,7 +11,7 @@ export class QueueManager {
   }
 
   snapshot() {
-    return { pending:this.items.length,busy:this.busy,audioClientConnected:Boolean(this.audioClientId),
+    return { pending:this.items.length,busy:this.busy,audioClientConnected:Boolean(this.audioClientId), trackingPending:this.pendingTracking.size,trackingDropped:this.pendingTrackingDropped,
       currentStartedAt:this.currentStartedAt?new Date(this.currentStartedAt).toISOString():null,
       processingDurationMs:this.currentStartedAt?Date.now()-this.currentStartedAt:0,lastCompletedAt:this.lastCompletedAt,
       lastErrorAt:this.lastErrorAt,lastErrorCode:this.lastErrorCode,completed:this.completedCount,failed:this.failedCount,
