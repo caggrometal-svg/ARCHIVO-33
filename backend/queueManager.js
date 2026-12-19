@@ -20,19 +20,40 @@ export class QueueManager {
 
   priority(type) { return type==="gift"?3:type==="chat"?2:type==="follow"?1:0; }
 
-  async safeTrack(item,status,patch={}) {
-    if (!this.centinela || item.trackingUnavailable) return false;
+  async safeTrack(item,targetStatus,patch={}) {
+    if (!this.centinela) return false;
+    const transitions = {
+      received: ["generated", "failed"],
+      generated: ["sent", "not_played", "failed"],
+      sent: ["played", "not_played", "failed"]
+    };
+    const rank = { received:0, generated:1, sent:2, played:3, not_played:3, failed:3 };
     try {
       if (!item.trackingRegistered) {
         await this.centinela.registerDirecto33({interactionId:item.interactionId,username:item.username,
           eventType:item.type,question:item.text,socketId:this.audioClientId});
         item.trackingRegistered=true;
+        item.trackingStatus="received";
       }
-      await this.centinela.validateDirecto33State(item.interactionId,status,patch);
-      return true;
+      if (item.trackingStatus===targetStatus) return true;
+      const path = targetStatus==="generated" ? ["generated"]
+        : targetStatus==="sent" ? ["generated","sent"]
+        : targetStatus==="played" ? ["generated","sent","played"]
+        : targetStatus==="not_played" ? ["generated","not_played"]
+        : targetStatus==="failed" ? ["failed"] : [];
+      if (!path.length || rank[item.trackingStatus] >= 3) return item.trackingStatus===targetStatus;
+      for (const next of path) {
+        if (rank[next] <= rank[item.trackingStatus]) continue;
+        const details = next==="generated" ? {answer:patch.answer||item.trackedAnswer||"",sources:patch.sources||item.trackedSources||[]}
+          : next==="sent" ? {socketId:patch.socketId||item.trackedSocketId||this.audioClientId}
+          : next==="played" ? {socketId:patch.socketId||item.trackedSocketId||this.audioClientId}
+          : {reason:patch.reason||null,errorCode:patch.errorCode||null};
+        await this.centinela.validateDirecto33State(item.interactionId,next,details);
+        item.trackingStatus=next;
+      }
+      return item.trackingStatus===targetStatus;
     } catch(error) {
       item.lastTrackingError=String(error?.code||error?.message||"TRACKING_UNAVAILABLE").slice(0,80);
-      // A database outage must never interrupt a live response. Keep retryable state.
       console.warn("[directo33-tracking] Persistencia no disponible:",item.lastTrackingError);
       return false;
     }
@@ -104,6 +125,7 @@ export class QueueManager {
         item.preparedResponse=result;this.items.push(item);this.sortQueue();return;
       }
 
+      item.trackedAnswer=response; item.trackedSources=sources;
       if(!item.generatedTracked) item.generatedTracked=await this.safeTrack(item,"generated",{answer:response,sources});
       if(!item.incomingEmitted) {
         this.io.emit("incoming_event",{type:item.type,text:item.text,username:item.username||"Anónimo",sources,research});
@@ -112,23 +134,22 @@ export class QueueManager {
 
       const clientId=this.audioClientId;
       if(!clientId) {
-        if(item.generatedTracked) await this.safeTrack(item,"not_played",{reason:"audio_client_unavailable"});
+        await this.safeTrack(item,"not_played",{reason:"audio_client_unavailable"});
         this.failedCount++;this.lastErrorAt=new Date().toISOString();this.lastErrorCode="AUDIO_CLIENT_UNAVAILABLE";
         this.io.emit("system_message","Respuesta generada, pero no hay navegador de audio conectado.");return;
       }
 
-      if(item.generatedTracked && !item.sentTracked) {
-        item.sentTracked=await this.safeTrack(item,"sent",{socketId:clientId});
-      }
+      item.trackedSocketId=clientId;
+      if(!item.sentTracked) item.sentTracked=await this.safeTrack(item,"sent",{socketId:clientId});
       const confirmation=this.waitForAudio(clientId,item.interactionId);
       this.io.to(clientId).emit("play_response",{interactionId:item.interactionId,text:response,type:item.type,
         username:item.username||"Anónimo",sources,research});
       const outcome=await confirmation;
       if(outcome.acknowledged) {
-        if(item.sentTracked) await this.safeTrack(item,"played",{socketId:clientId});
+        await this.safeTrack(item,"played",{socketId:clientId});
         this.completedCount++;this.lastCompletedAt=new Date().toISOString();
       } else {
-        if(item.sentTracked) await this.safeTrack(item,"not_played",{reason:outcome.reason});
+        await this.safeTrack(item,"not_played",{reason:outcome.reason});
         this.failedCount++;this.lastErrorAt=new Date().toISOString();this.lastErrorCode=String(outcome.reason||"AUDIO_NOT_PLAYED").toUpperCase();
         this.io.emit("system_message","La respuesta se generó, pero no se confirmó la finalización del audio.");
       }
