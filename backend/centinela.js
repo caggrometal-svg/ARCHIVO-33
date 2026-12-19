@@ -200,7 +200,7 @@ export class Centinela {
     return incident;
   }
 
-  record({ outcome = "ok", durationMs = 0, queryType = "chat", sources = [], torStatus = "not_requested", errorCode = "" } = {}) {
+  record({ outcome = "ok", durationMs = 0, queryType = "chat", sources = [], researchAttempted = false, torStatus = "not_requested", errorCode = "" } = {}) {
     this.total += 1;
     this.lastRequestAt = new Date().toISOString();
     this.lastDurationMs = Math.max(0, Number(durationMs) || 0);
@@ -215,15 +215,15 @@ export class Centinela {
     this.succeeded += 1;
     const validSources = Array.isArray(sources) ? sources : [];
     if (validSources.length) this.withSources += 1;
-    else {
+    else if (researchAttempted) {
       this.withoutSources += 1;
-      if (queryType === "chat") this.addIncident("directo33", "no_sources", "Consulta sustantiva sin fuentes recuperadas", "warning");
+      if (queryType === "chat") this.addIncident("directo33", "no_sources", "Consulta investigada sin fuentes recuperadas", "warning");
     }
     if (Object.hasOwn(this.tor, torStatus)) this.tor[torStatus] += 1;
     if (torStatus === "unavailable") this.addIncident("tor", "tor_unavailable", "No se pudo recuperar el contenido onion", "critical");
     if (torStatus === "blocked") this.addIncident("tor", "tor_blocked", "Acceso onion bloqueado por autorización", "warning");
     this.emit("info", "directo33", "request_completed", {
-      durationMs: this.lastDurationMs, queryType, sourceCount: validSources.length, torStatus: safeText(torStatus, 30)
+      durationMs: this.lastDurationMs, queryType, sourceCount: validSources.length, researchAttempted: Boolean(researchAttempted), torStatus: safeText(torStatus, 30)
     });
   }
 
