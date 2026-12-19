@@ -107,7 +107,6 @@ export class QueueManager {
       };
       this.audioWaiter={socketId,interactionId,finish};
       timeout=setTimeout(()=>finish(false,"audio_timeout"),this.audioTimeoutMs);
-      timeout.unref?.();
     });
   }
 
