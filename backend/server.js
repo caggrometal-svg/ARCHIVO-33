@@ -751,6 +751,10 @@ async function initializePersistence(reconnect = false) {
     } else {
       await centinela.initialize();
     }
+    if (centinelaStore.ready) {
+      const pruned = await centinelaStore.prune(Number(process.env.CENTINELA_RETENTION_DAYS || 30));
+      centinela.emit("info", "centinela33", "retention_pruned", pruned);
+    }
   } catch (error) {
     console.warn("[centinela] Persistencia no disponible; el servidor continúa y reintentará:", String(error?.code || error?.name || "DATABASE_ERROR"));
   } finally {
