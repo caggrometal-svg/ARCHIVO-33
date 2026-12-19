@@ -265,7 +265,7 @@ app.post("/api/responder", async (req, res) => {
       text: query, type: "chat", username: "Consulta API",
       allowTorResearch: hasControlAccess(req)
     });
-    return res.status(200).json({ status: "ok", response: result.text, sources: result.sources, research: result.research, tor: result.tor, mode: "local-first", groqConfigured: Boolean(process.env.GROQ_API_KEY) });
+    return res.status(200).json({ status: "ok", interactionId: result.interactionId, response: result.text, sources: result.sources, research: result.research, tor: result.tor, provider: result.provider, model: result.model, fallback: result.fallback, expedienteIds: result.expedienteIds, mode: "local-first", groqConfigured: Boolean(process.env.GROQ_API_KEY) });
   } catch (error) {
     console.error("[api/responder]", error?.message || error);
     return res.status(500).json({ status: "error", message: "No fue posible procesar la consulta." });
