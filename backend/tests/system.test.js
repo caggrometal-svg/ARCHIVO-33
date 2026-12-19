@@ -249,3 +249,28 @@ test("TikTok LIVE requires both explicit opt-in and a username",()=>{
     enabled:true,username:"canal",shouldConnect:true
   });
 });
+
+
+test("Centinela33 pause control holds D33 queue until resumed", async () => {
+  const io = createIO();
+  const queue = new QueueManager(io);
+  let generated = false;
+  queue.setPaused(true);
+  queue.enqueue({ type: "chat", text: "consulta", respond: async () => { generated = true; return "respuesta"; } });
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.equal(generated, false);
+  assert.equal(queue.snapshot().paused, true);
+  queue.setPaused(false);
+  await waitFor(() => generated && io.events.some(event => event.name === "incoming_event"));
+  assert.equal(queue.snapshot().paused, false);
+});
+
+test("Directo33 returns explicit provider metadata for non-AI events", async () => {
+  const engine = new AIEngine();
+  const gift = await engine.answerDetailed({ type: "gift", text: "regalo" });
+  const follow = await engine.answerDetailed({ type: "follow", text: "nuevo seguidor" });
+  assert.equal(gift.provider, "none");
+  assert.equal(follow.provider, "none");
+  assert.deepEqual(gift.expedienteIds, []);
+  assert.deepEqual(follow.expedienteIds, []);
+});
