@@ -18,6 +18,35 @@ function localAnswer(query) {
   if (comparison.length > 1) return "Comparación: " + comparison.slice(0,2).map(x=>x.titulo + ": " + x.estado).join(" ");
   return summarize(found[0]);
 }
+const QUERY_STOP_WORDS = new Set([
+  "a","al","algo","algunos","ante","asi","como","con","contra","cual","cuando","cuanta","cuantas",
+  "cuanto","cuantos","de","del","desde","donde","durante","e","el","ella","ellas","ellos","en",
+  "entre","era","es","esa","esas","ese","eso","esos","esta","estan","estar","estas","este","esto",
+  "estos","fue","fueron","ha","han","hasta","hay","la","las","le","les","lo","los","mas","me",
+  "mi","mis","muy","ni","no","o","para","pero","por","porque","que","quien","se","sea","ser",
+  "si","sin","sobre","son","su","sus","te","tiene","tienen","tu","tus","un","una","uno","unos",
+  "unas","y","ya"
+]);
+function normalizeSearchText(value = "") {
+  return String(value).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+}
+function selectRelevantSources(question, sources) {
+  const terms = normalizeSearchText(question).match(/[\\p{L}\\p{N}]{3,}/gu) || [];
+  const uniqueTerms = [...new Set(terms.filter(term => !QUERY_STOP_WORDS.has(term)))];
+  if (!uniqueTerms.length) return sources;
+  const minimumMatches = uniqueTerms.length <= 2
+    ? uniqueTerms.length
+    : Math.max(2, Math.ceil(uniqueTerms.length * 0.5));
+  return sources.filter(source => {
+    const haystack = normalizeSearchText([source.title, source.extract].filter(Boolean).join(" "));
+    const matches = uniqueTerms.filter(term => {
+      const escaped = term.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\function selectDiverseSources(sources, limit = 6) {");
+      return new RegExp("(^|[^\\p{L}\\p{N}])" + escaped + "(?=$|[^\\p{L}\\p{N}])", "u").test(haystack);
+    }).length;
+    return matches >= minimumMatches;
+  });
+}
+
 function selectDiverseSources(sources, limit = 6) {
   const groups = new Map();
   for (const source of sources) {
@@ -93,10 +122,13 @@ export class AIEngine {
     }
     const onionUrl=allowTorResearch?requestedOnionUrl:null;
     const webQuery=onionUrl?query.replace(/(?:https?:\/\/)?[a-z2-7]{56}\.onion(?:\/[^\s<>"']*)?/ig," ").trim():query;
-    const [webSources,onionPage]=await Promise.all([
+    const [rawWebSources,onionPage]=await Promise.all([
       researchPublicSources(webQuery,9000,observation=>this.onProviderObservation?.(observation),provider=>this.shouldSkipProvider?.(provider)),
       onionUrl?this.onionFetcher(onionUrl).catch(()=>null):Promise.resolve(null)
     ]);
+    // Search engines can return lexical noise (for example, dictionary pages for "qué").
+    // Only pass sources that match the query's meaningful terms to Groq and the public fallback.
+    const webSources=selectRelevantSources(webQuery,rawWebSources);
     if(onionUrl&&(!onionPage||!String(onionPage.text||"").trim())){
       const response="No pude acceder al servicio onion indicado. No voy a inventar su contenido.";
       this.remember({type,username,text:query,response,sourceCount:0,expedienteIds:found.map(x=>x.id),torStatus:"unavailable"});
