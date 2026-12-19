@@ -157,3 +157,35 @@ test("AIEngine defaults to a currently supported Groq free-tier model", () => {
     else process.env.GROQ_MODEL = previous;
   }
 });
+
+test("GPT-OSS chat requests use current Groq reasoning parameters", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalKey = process.env.GROQ_API_KEY;
+  const originalModel = process.env.GROQ_MODEL;
+  process.env.GROQ_API_KEY = "test-groq-key";
+  delete process.env.GROQ_MODEL;
+  let payload;
+  globalThis.fetch = async (_url, init) => {
+    payload = JSON.parse(init.body);
+    return new Response(JSON.stringify({ choices: [{ message: { content: "Respuesta generada correctamente." } }] }), { status: 200 });
+  };
+  try {
+    const engine = new AIEngine();
+    const answer = await engine.askGroq("¿Qué es el Arca?", "Contexto verificado.");
+    assert.equal(answer, "Respuesta generada correctamente.");
+    assert.equal(payload.model, "openai/gpt-oss-20b");
+    assert.equal(payload.max_completion_tokens, 256);
+    assert.equal(payload.reasoning_effort, "low");
+    assert.equal(payload.reasoning_format, "hidden");
+    assert.equal(payload.messages.length, 1);
+    assert.equal(payload.messages[0].role, "user");
+    assert.match(payload.messages[0].content, /Contexto verificado/);
+    assert.match(payload.messages[0].content, /¿Qué es el Arca/);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalKey === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = originalKey;
+    if (originalModel === undefined) delete process.env.GROQ_MODEL;
+    else process.env.GROQ_MODEL = originalModel;
+  }
+});
