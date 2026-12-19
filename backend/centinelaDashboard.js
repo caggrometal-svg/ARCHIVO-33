@@ -62,7 +62,7 @@ $("share").onclick=async()=>{
   const response=await fetch("/api/centinela/assistant/share",{method:"POST",cache:"no-store",headers:{Authorization:"Bearer "+token}});
   const result=await response.json();
   if(!response.ok)throw new Error(result.code||"HTTP "+response.status);
-  $("shareLink").innerHTML='<a href="'+esc(result.shareUrl)+'" target="_blank" rel="noopener">'+esc(result.shareUrl)+'</a><br><small>Expira: '+esc(result.expiresAt)+'. Copia el enlace y pégalo en tu conversación con ChatGPT.</small>';
+  $("shareLink").innerHTML='<a href="'+esc(result.shareUrl)+'" target="_blank" rel="noopener">'+esc(result.shareUrl)+'</a><br><small>Expira: '+esc(result.expiresAt)+'. El enlace incluye hasta 25 preguntas y respuestas públicas recientes de Directo33. Pégalo en tu conversación con ChatGPT.</small>';
  }catch(error){$("shareLink").textContent="No se pudo crear el enlace: "+error.message;}
 };
 let refreshTimer=null;function scheduleRefresh(){if(refreshTimer)clearInterval(refreshTimer);if(document.visibilityState==='visible')refreshTimer=setInterval(()=>{if(token)refresh();},60000);}document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&token)refresh();scheduleRefresh();});if(token)refresh();scheduleRefresh();
