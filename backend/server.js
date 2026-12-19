@@ -82,7 +82,7 @@ async function monitoredAnswer(args) {
   const query = String(args.text || "").slice(0, 1200);
   const base = { interactionId, queryType: args.type || "chat", query, startedAt: startedAtIso };
   try {
-    await centinelaStore?.writeInteraction({ ...base, status: "started" });
+    try { await centinelaStore?.writeInteraction({ ...base, status: "started" }); } catch (persistenceError) { centinela.emit("warning", "centinela33", "interaction_persistence_failed", { interactionId, phase: "started", code: String(persistenceError?.code || "DATABASE_WRITE_FAILED").slice(0, 60) }); }
     centinela.emit("info", "directo33", "interaction_started", { interactionId, queryType: base.queryType });
     const result = await ai.answerDetailed(args);
     const completedAt = new Date().toISOString();
@@ -93,7 +93,7 @@ async function monitoredAnswer(args) {
       tor: result.tor || {}, provider: result.provider || "unknown", model: result.model || null,
       fallback: result.fallback || null, expedienteIds: result.expedienteIds || []
     };
-    await centinelaStore?.writeInteraction(interaction);
+    try { await centinelaStore?.writeInteraction(interaction); } catch (persistenceError) { centinela.emit("critical", "centinela33", "interaction_persistence_failed", { interactionId, phase: "completed", code: String(persistenceError?.code || "DATABASE_WRITE_FAILED").slice(0, 60) }); }
     centinela.record({
       outcome: "ok", durationMs, queryType: base.queryType,
       sources: result.sources || [], torStatus: result.tor?.status || "not_requested",
