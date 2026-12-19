@@ -265,6 +265,26 @@ test("Centinela33 pause control holds D33 queue until resumed", async () => {
   assert.equal(queue.snapshot().paused, false);
 });
 
+test("Centinela33 pause during generation delays D33 delivery until resume", async () => {
+  const io = createIO();
+  const queue = new QueueManager(io);
+  let finishGeneration;
+  queue.enqueue({
+    type: "chat",
+    text: "consulta",
+    respond: () => new Promise(resolve => { finishGeneration = () => resolve("respuesta preparada"); })
+  });
+  await waitFor(() => typeof finishGeneration === "function");
+  queue.setPaused(true);
+  finishGeneration();
+  await waitFor(() => queue.snapshot().busy === false);
+  assert.equal(io.events.some(event => event.name === "incoming_event"), false);
+  assert.equal(queue.snapshot().pending, 1);
+  queue.setPaused(false);
+  await waitFor(() => io.events.some(event => event.name === "incoming_event"));
+  assert.equal(queue.snapshot().pending, 0);
+});
+
 test("Directo33 returns explicit provider metadata for non-AI events", async () => {
   const engine = new AIEngine();
   const gift = await engine.answerDetailed({ type: "gift", text: "regalo" });
