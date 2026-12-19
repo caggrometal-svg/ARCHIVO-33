@@ -36,7 +36,7 @@ export class QueueManager {
         item.trackingRegistered=true;
         item.trackingStatus="received";
       }
-      if (item.trackingStatus===targetStatus) return true;
+      if (item.trackingStatus===targetStatus) { this.pendingTracking.delete(item.interactionId); return true; }
       const path = targetStatus==="generated" ? ["generated"]
         : targetStatus==="sent" ? ["generated","sent"]
         : targetStatus==="played" ? ["generated","sent","played"]
