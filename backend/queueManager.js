@@ -4,6 +4,7 @@ export class QueueManager {
   constructor(io, { maxSize = 15, audioTimeoutMs = 18000, centinela = null } = {}) {
     this.io=io; this.maxSize=maxSize; this.audioTimeoutMs=audioTimeoutMs; this.centinela=centinela;
     this.items=[]; this.busy=false; this.audioClientId=null; this.audioWaiter=null;
+    this.pendingTracking=new Map(); this.pendingTrackingDropped=0;
     this.currentStartedAt=null; this.lastCompletedAt=null; this.lastErrorAt=null; this.lastErrorCode=null;
     this.completedCount=0; this.failedCount=0; this.rejectedCount=0; this.droppedCount=0;
     this.lastRejectedAt=null; this.lastRejectedType=null; this.lastDroppedAt=null;
@@ -51,12 +52,27 @@ export class QueueManager {
         await this.centinela.validateDirecto33State(item.interactionId,next,details);
         item.trackingStatus=next;
       }
-      return item.trackingStatus===targetStatus;
+      const complete = item.trackingStatus===targetStatus;
+      if (complete) this.pendingTracking.delete(item.interactionId);
+      return complete;
     } catch(error) {
       item.lastTrackingError=String(error?.code||error?.message||"TRACKING_UNAVAILABLE").slice(0,80);
       console.warn("[directo33-tracking] Persistencia no disponible:",item.lastTrackingError);
+      item.pendingTrackingTarget=targetStatus; item.pendingTrackingPatch={...patch};
+      this.pendingTracking.set(item.interactionId,item);
+      while(this.pendingTracking.size>1000){this.pendingTracking.delete(this.pendingTracking.keys().next().value);this.pendingTrackingDropped+=1;}
       return false;
     }
+  }
+
+  async flushPendingTracking() {
+    if (!this.centinela || !this.pendingTracking.size) return 0;
+    let recovered = 0;
+    for (const item of [...this.pendingTracking.values()]) {
+      const target = item.pendingTrackingTarget;
+      if (target && await this.safeTrack(item,target,item.pendingTrackingPatch||{})) recovered += 1;
+    }
+    return recovered;
   }
 
   setAudioClient(socketId) {
