@@ -6,6 +6,7 @@ import { timingSafeEqual } from "node:crypto";
 import { Server } from "socket.io";
 import { TikTokLiveConnection, WebcastEvent } from "tiktok-live-connector";
 import { QueueManager } from "./queueManager.js";
+import { validateDirecto33ApiKey } from "./directo33Auth.js";
 import { AIEngine } from "./aiEngine.js";
 import { getTikTokLiveConfig } from "./tiktokGate.js";
 import { torStatus, fetchOnionPage, validateOnionUrl } from "./torResearch.js";
@@ -125,15 +126,11 @@ app.get("/ready", (_req, res) => {
 
 app.get("/api/directo33/history", async (req, res) => {
   res.set("Cache-Control", "no-store, private");
-  const configured = String(process.env.DIRECTO33_API_KEY || "");
-  if (configured.length < 32) {
+  const auth = validateDirecto33ApiKey(req.get("x-api-key"), process.env.DIRECTO33_API_KEY);
+  if (auth === "unconfigured") {
     return res.status(503).json({ status: "unavailable", code: "DIRECTO33_API_KEY_NOT_CONFIGURED" });
   }
-  const supplied = String(req.get("x-api-key") || "");
-  const expectedBuffer = Buffer.from(configured, "utf8");
-  const suppliedBuffer = Buffer.from(supplied, "utf8");
-  const valid = suppliedBuffer.length === expectedBuffer.length && timingSafeEqual(suppliedBuffer, expectedBuffer);
-  if (!valid) return res.status(401).json({ status: "error", code: "DIRECTO33_API_KEY_INVALID" });
+  if (auth !== "valid") return res.status(401).json({ status: "error", code: "DIRECTO33_API_KEY_INVALID" });
   if (!centinelaStore?.ready) return res.status(503).json({ status: "unavailable", code: "DIRECTO33_HISTORY_DATABASE_UNAVAILABLE" });
   const limit = Math.max(1, Math.min(100, Math.trunc(Number(req.query.limit) || 50)));
   const offset = Math.max(0, Math.min(1000000, Math.trunc(Number(req.query.offset) || 0)));
