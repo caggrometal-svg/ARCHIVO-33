@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { getResearchProviderStatus, researchPublicSources } from "../webResearch.js";
-import { AIEngine } from "../aiEngine.js";
+import { AIEngine, sanitizeSpeech } from "../aiEngine.js";
 
 function response(body, type = "application/json") {
   return new Response(typeof body === "string" ? body : JSON.stringify(body), {
@@ -115,7 +115,7 @@ test("AIEngine excludes search noise that does not match the requested entity", 
       return new Response("<rss><channel><item><title>Qué Spanish to English Translation</title><link>https://example.org/dictionary-que</link><description>Translate qué into English.</description></item></channel></rss>", { status: 200 });
     }
     if (url.hostname === "news.google.com") {
-      return new Response("<rss><channel><item><title>La CIA habría encontrado el Arca de la Alianza</title><link>https://example.org/arca-alianza</link><description>Un relato sobre el Arca de la Alianza.</description></item></channel></rss>", { status: 200 });
+      return new Response("<rss><channel><item><title>La CIA habría encontrado el Arca de la Alianza</title><link>https://example.org/arca-alianza</link><description>&amp;lt;a href=&amp;quot;https://example.org&amp;quot; target=&amp;quot;_blank&amp;quot;&amp;gt;La CIA habría encontrado el Arca de la Alianza&amp;lt;/a&amp;gt; &amp;lt;font color=&amp;quot;#6f6f6f&amp;quot;&amp;gt;TVN&amp;lt;/font&amp;gt;</description></item></channel></rss>", { status: 200 });
     }
     if (url.hostname === "es.wikipedia.org") {
       return new Response(JSON.stringify({ query: { pages: {
@@ -135,7 +135,11 @@ test("AIEngine excludes search noise that does not match the requested entity", 
     assert.match(sourceText, /arca de la alianza|arca.*alianza|alianza.*arca/);
     assert.doesNotMatch(sourceText, /spanish to english translation|dictionary-que|translate que/i);
     assert.doesNotMatch(result.text, /Spanish to English Translation|Translate qué/i);
-    assert.match(result.text, /Arca de la Alianza/i);
+    assert.match(result.text, /Según Wikipedia ES: El Arca de la Alianza/i);
+    assert.doesNotMatch(result.text, /La CIA habría encontrado/i);
+    assert.doesNotMatch(sourceText, /a href|font color|target.*blank/i);
+    assert.equal(sanitizeSpeech("La respuesta tiene una etiqueta <a href=\"https://example.org\">enlace</a> y termina correctamente."), "La respuesta tiene una etiqueta enlace y termina correctamente.");
+    assert.ok(!sanitizeSpeech("Palabra ".repeat(50)).match(/\w$/) || sanitizeSpeech("Palabra ".repeat(50)).endsWith("Palabra"));
   } finally {
     globalThis.fetch = originalFetch;
     if (groq === undefined) delete process.env.GROQ_API_KEY;

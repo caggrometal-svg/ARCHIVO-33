@@ -2,20 +2,48 @@ import { buscarExpedientes, compararExpedientes } from "./buscador_expedientes.j
 import { needsWebResearch, researchPublicSources } from "./webResearch.js";
 import { extractOnionUrl, fetchOnionPage } from "./torResearch.js";
 const MAX_CHARS = 220;
+function stripMarkup(value = "") {
+  return String(value)
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 export function sanitizeSpeech(value = "") {
-  return String(value).normalize("NFKC").replace(/[\u0000-\u001F\u007F-\u009F]/g," ")
-    .replace(/[\u{1F000}-\u{1FAFF}\u{2000}-\u{2BFF}]/gu,"")
-    .replace(/https?:\/\/\S+/gi,"enlace").replace(/[<>{}\[\]_*~|\\]/g,"")
-    .replace(/[^\p{L}\p{N}\p{P}\p{Zs}¿¡]/gu,"").replace(/\s+/g," ").trim().slice(0,MAX_CHARS);
+  const cleaned = stripMarkup(value).normalize("NFKC")
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, " ")
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2000}-\u{2BFF}]/gu, "")
+    .replace(/https?:\/\/\S+/gi, "enlace")
+    .replace(/[<>{}\[\]_*~|\\]/g, "")
+    .replace(/[^\p{L}\p{N}\p{P}\p{Zs}¿¡]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (cleaned.length <= MAX_CHARS) return cleaned;
+  const clipped = cleaned.slice(0, MAX_CHARS);
+  const sentenceEnd = Math.max(clipped.lastIndexOf(". "), clipped.lastIndexOf("? "), clipped.lastIndexOf("! "));
+  if (sentenceEnd >= Math.floor(MAX_CHARS * 0.55)) return clipped.slice(0, sentenceEnd + 1).trim();
+  const wordEnd = clipped.lastIndexOf(" ");
+  return clipped.slice(0, wordEnd > 0 ? wordEnd : clipped.length).trim();
 }
 function summarize(item) {
   return item.titulo + ". Evidencia: " + item.evidencia + " Hipótesis: " + item.hipotesis + " Estado: " + item.estado;
 }
-function localAnswer(query) {
+function localAnswer(query, candidates = null) {
+  if (candidates) {
+    if (!candidates.length) return "No encontré un expediente local suficientemente relacionado. No voy a inventar una respuesta.";
+    return summarize(candidates[0]);
+  }
   const comparison = compararExpedientes(query);
-  const found = comparison.length ? comparison : buscarExpedientes(query,3);
-  if (!found.length) return "No encontré ese tema en la base local. No voy a inventar una respuesta: indica un nombre, lugar o documento más concreto.";
-  if (comparison.length > 1) return "Comparación: " + comparison.slice(0,2).map(x=>x.titulo + ": " + x.estado).join(" ");
+  const found = selectRelevantDossiers(query, comparison.length ? comparison : buscarExpedientes(query,3));
+  if (!found.length) return "No encontré un expediente local suficientemente relacionado. No voy a inventar una respuesta.";
+  if (comparison.length > 1) return "Comparación: " + found.slice(0,2).map(x=>x.titulo + ": " + x.estado).join(" ");
   return summarize(found[0]);
 }
 const QUERY_STOP_WORDS = new Set([
@@ -46,6 +74,23 @@ function selectRelevantSources(question, sources) {
     return matches >= minimumMatches;
   });
 }
+function selectRelevantDossiers(question, dossiers) {
+  const terms = normalizeSearchText(question).match(/[\p{L}\p{N}]{3,}/gu) || [];
+  const uniqueTerms = [...new Set(terms.filter(term => !QUERY_STOP_WORDS.has(term)))];
+  if (!uniqueTerms.length) return dossiers;
+  const minimumMatches = uniqueTerms.length <= 2
+    ? uniqueTerms.length
+    : Math.max(2, Math.ceil(uniqueTerms.length * 0.5));
+  return dossiers.filter(dossier => {
+    const dossierTerms = new Set(
+      normalizeSearchText([
+        dossier.titulo, dossier.evidencia, dossier.hipotesis, dossier.estado, dossier.descripcion
+      ].filter(Boolean).join(" ")).match(/[\p{L}\p{N}]{3,}/gu) || []
+    );
+    return uniqueTerms.filter(term => dossierTerms.has(term)).length >= minimumMatches;
+  });
+}
+
 function selectDiverseSources(sources, limit = 6) {
   const groups = new Map();
   for (const source of sources) {
@@ -112,7 +157,8 @@ export class AIEngine {
     if(type==="follow")return {text:"Expediente 33: nuevo seguidor registrado. Bienvenido.",sources:[],research:{attempted:false,sourceCount:0,providers:[]}};
     if(type==="gift")return {text:"Expediente 33: regalo recibido y registrado. Gracias por apoyar la investigación.",sources:[],research:{attempted:false,sourceCount:0,providers:[]}};
     if(!query)return {text:"Escribe una consulta para abrir el expediente.",sources:[],research:{attempted:false,sourceCount:0,providers:[]}};
-    const comparison=compararExpedientes(query), found=comparison.length?comparison:buscarExpedientes(query,3);
+    const comparison=compararExpedientes(query);
+    const found=selectRelevantDossiers(query,comparison.length?comparison:buscarExpedientes(query,3));
     const requestedOnionUrl=extractOnionUrl(query);
     if(requestedOnionUrl&&!allowTorResearch){
       const response="La consulta Tor requiere autorización del operador. No se accedió al servicio onion.";
@@ -141,11 +187,14 @@ export class AIEngine {
     }:null;
     const sources=onionSource?[onionSource,...webSources]:webSources;
     const webContext=sources.map((source,index)=>"FUENTE "+(index+1)+" ["+source.source+"]: "+source.title+" — "+source.extract+" URL: "+source.url).join("\n");
-    const context=(found.length?found.map(summarize).join("\n"):localAnswer(query))+(webContext?"\n\nINVESTIGACIÓN WEB/TOR:\n"+webContext:"\nNo se obtuvieron fuentes web verificables en esta consulta.");
+    const context=(found.length?found.map(summarize).join("\n"):"No hay expedientes locales suficientemente relacionados con esta consulta.")+(webContext?"\n\nINVESTIGACIÓN WEB/TOR:\n"+webContext:"\nNo se obtuvieron fuentes web verificables en esta consulta.");
     const generated=await this.askGroq(query,context);
     const selectedSources=selectDiverseSources(sources,6);
-    const webFallback=selectedSources.length?"Hallazgo web: "+selectedSources.slice(0,2).map(source=>source.title+". "+source.extract+" Fuente: "+source.source).join(" ") : null;
-    const response=generated||sanitizeSpeech(webFallback||localAnswer(query));
+    const encyclopediaSource=selectedSources.find(source=>/^(Wikipedia|Wikidata)/i.test(String(source.source||""))&&String(source.extract||"").trim().length>40);
+    const webFallback=encyclopediaSource?"Según "+encyclopediaSource.source+": "+encyclopediaSource.extract:null;
+    const localFallback=found.length?localAnswer(query,found):null;
+    const safeFallback=webFallback||localFallback||"El asistente de IA no está disponible ahora. Las referencias encontradas no bastan para responder con seguridad.";
+    const response=generated||sanitizeSpeech(safeFallback);
     const references=selectedSources.map(({title,url,source,extract,provider})=>({title,url,source,extract,provider:provider||String(source||"other").toLowerCase()}));
     const research={attempted:needsWebResearch(webQuery),sourceCount:references.length,providers:[...new Set(references.map(source=>source.provider))]};
     this.remember({type,username,text:query,response,sourceCount:references.length,expedienteIds:found.map(x=>x.id),torStatus:onionPage?"verified":"not_requested"});

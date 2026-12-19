@@ -32,8 +32,12 @@ function decodeHtml(value = "") {
 }
 
 function cleanText(value = "") {
-  return decodeHtml(String(value).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).trim();
+  // Decode first, then strip tags; doing this in reverse leaves encoded <a>/<font> markup visible.
+  return decodeHtml(value)
+    .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function xmlValue(item, tag) {
