@@ -191,7 +191,7 @@ export class AIEngine {
     const generated=await this.askGroq(query,context);
     const selectedSources=selectDiverseSources(sources,6);
     const encyclopediaSource=selectedSources.find(source=>/^(Wikipedia|Wikidata)/i.test(String(source.source||""))&&String(source.extract||"").trim().length>40);
-    const webFallback=encyclopediaSource?"Según "+encyclopediaSource.source+": "+encyclopediaSource.extract:null;
+    const webFallback=onionSource?"Documento público: "+onionSource.title+". "+onionSource.extract:encyclopediaSource?"Según "+encyclopediaSource.source+": "+encyclopediaSource.extract:null;
     const localFallback=found.length?localAnswer(query,found):null;
     const safeFallback=webFallback||localFallback||"El asistente de IA no está disponible ahora. Las referencias encontradas no bastan para responder con seguridad.";
     const response=generated||sanitizeSpeech(safeFallback);

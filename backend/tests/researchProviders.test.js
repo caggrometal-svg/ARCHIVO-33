@@ -135,7 +135,7 @@ test("AIEngine excludes search noise that does not match the requested entity", 
     assert.match(sourceText, /arca de la alianza|arca.*alianza|alianza.*arca/);
     assert.doesNotMatch(sourceText, /spanish to english translation|dictionary-que|translate que/i);
     assert.doesNotMatch(result.text, /Spanish to English Translation|Translate qué/i);
-    assert.match(result.text, /Según Wikipedia ES: El Arca de la Alianza/i);
+    assert.match(result.text, /Según Wikipedia: El Arca de la Alianza/i);
     assert.doesNotMatch(result.text, /La CIA habría encontrado/i);
     assert.doesNotMatch(sourceText, /a href|font color|target.*blank/i);
     assert.equal(sanitizeSpeech("La respuesta tiene una etiqueta <a href=\"https://example.org\">enlace</a> y termina correctamente."), "La respuesta tiene una etiqueta enlace y termina correctamente.");
