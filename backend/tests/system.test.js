@@ -13,13 +13,13 @@ function createIO() {
 }
 async function waitFor(predicate,timeoutMs=1500){const started=Date.now();while(!predicate()){if(Date.now()-started>timeoutMs)throw new Error("Timed out waiting for event");await new Promise(resolve=>setTimeout(resolve,5));}}
 
-test("queue emits pending events in gift, chat, follow priority",async()=>{
+test("queue emits pending events in chat, gift, follow priority",async()=>{
   const io=createIO(),queue=new QueueManager(io),respond=type=>async()=>type;
   queue.enqueue({type:"follow",text:"",respond:respond("follow")});
   queue.enqueue({type:"chat",text:"pregunta",respond:respond("chat")});
   queue.enqueue({type:"gift",text:"regalo",respond:respond("gift")});
   await waitFor(()=>io.events.filter(e=>e.name==="incoming_event").length===3);
-  assert.deepEqual(io.events.filter(e=>e.name==="incoming_event").map(e=>e.payload.type),["gift","chat","follow"]);
+  assert.deepEqual(io.events.filter(e=>e.name==="incoming_event").map(e=>e.payload.type),["chat","gift","follow"]);
 });
 test("audio acknowledgement is accepted only from assigned browser",async()=>{
   const io=createIO(),queue=new QueueManager(io,{audioTimeoutMs:500});queue.setAudioClient("android-browser");
