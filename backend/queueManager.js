@@ -31,10 +31,15 @@ export class QueueManager {
     const rank = { received:0, generated:1, sent:2, played:3, not_played:3, failed:3 };
     try {
       if (!item.trackingRegistered) {
-        await this.centinela.registerDirecto33({interactionId:item.interactionId,username:item.username,
-          eventType:item.type,question:item.text,socketId:this.audioClientId});
-        item.trackingRegistered=true;
-        item.trackingStatus="received";
+        if (!item.registrationPromise) {
+          item.registrationPromise = (async () => {
+            await this.centinela.registerDirecto33({interactionId:item.interactionId,username:item.username,
+              eventType:item.type,question:item.text,socketId:this.audioClientId});
+            item.trackingRegistered=true;
+            item.trackingStatus="received";
+          })().finally(() => { item.registrationPromise=null; });
+        }
+        await item.registrationPromise;
       }
       if (item.trackingStatus===targetStatus) { this.pendingTracking.delete(item.interactionId); return true; }
       const path = targetStatus==="generated" ? ["generated"]
@@ -106,7 +111,7 @@ export class QueueManager {
       const [dropped]=this.items.splice(lowestIndex,1);this.droppedCount++;this.lastDroppedAt=new Date().toISOString();
       this.io.emit("queue_dropped",{type:dropped.type,reason:"higher_priority_event"});
     }
-    this.items.push(entry);this.sortQueue();this.emitQueueSize();void this.process();return true;
+    this.items.push(entry);this.sortQueue();this.emitQueueSize();void this.safeTrack(entry,"received");void this.process();return true;
   }
 
   sortQueue(){this.items.sort((a,b)=>b.priority-a.priority||a.createdAt-b.createdAt);}
