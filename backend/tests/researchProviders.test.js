@@ -102,3 +102,44 @@ test("a timed-out search provider does not block results from healthy providers"
     else process.env.SEARCH_PROVIDER_TIMEOUT_MS = oldTimeout;
   }
 });
+
+
+test("AIEngine excludes search noise that does not match the requested entity", async () => {
+  const originalFetch = globalThis.fetch;
+  const groq = process.env.GROQ_API_KEY;
+  process.env.GROQ_API_KEY = "invalid-search-fallback-test-key";
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.hostname === "api.groq.com") return new Response("unauthorized", { status: 401 });
+    if (url.hostname === "www.bing.com") {
+      return new Response("<rss><channel><item><title>Qué Spanish to English Translation</title><link>https://example.org/dictionary-que</link><description>Translate qué into English.</description></item></channel></rss>", { status: 200 });
+    }
+    if (url.hostname === "news.google.com") {
+      return new Response("<rss><channel><item><title>La CIA habría encontrado el Arca de la Alianza</title><link>https://example.org/arca-alianza</link><description>Un relato sobre el Arca de la Alianza.</description></item></channel></rss>", { status: 200 });
+    }
+    if (url.hostname === "es.wikipedia.org") {
+      return new Response(JSON.stringify({ query: { pages: {
+        "1": { title: "Alianza", extract: "Una alianza es un acuerdo entre partes." },
+        "2": { title: "Arca de la Alianza", extract: "El Arca de la Alianza es descrita en textos bíblicos." }
+      } } }), { status: 200 });
+    }
+    if (url.hostname === "en.wikipedia.org") return new Response(JSON.stringify({ query: { pages: [] } }), { status: 200 });
+    if (url.hostname === "www.wikidata.org") return new Response(JSON.stringify({ search: [] }), { status: 200 });
+    if (url.hostname === "html.duckduckgo.com" || url.hostname === "www.mojeek.com") return new Response("<html></html>", { status: 200 });
+    return new Response("{}", { status: 200 });
+  };
+  try {
+    const result = await new AIEngine().answerDetailed({ text: "¿Qué es el Arca de la Alianza?" });
+    assert.ok(result.sources.length >= 1);
+    assert.ok(result.sources.every(source => {
+      const text = (source.title + " " + source.extract).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+      return text.includes("arca") && text.includes("alianza");
+    }));
+    assert.doesNotMatch(result.text, /Spanish to English Translation|Translate qué/i);
+    assert.match(result.text, /Arca de la Alianza/i);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (groq === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = groq;
+  }
+});
