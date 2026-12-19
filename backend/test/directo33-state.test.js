@@ -32,7 +32,7 @@ test("staging can isolate Centinela and Directo33 tables in a schema on the exis
   try {
     process.env.CENTINELA_SCHEMA = "archivo33_staging";
     const store = new CentinelaStore("postgres://user:pass@localhost:5432/archive", { PoolClass: FakePool });
-    assert.match(store.connectionString, /search_path=archivo33_staging%2Cpublic|search_path=archivo33_staging,public/);
+    assert.match(new URL(store.connectionString).searchParams.get("options"), /search_path=archivo33_staging,public/);
     assert.equal(store.schema, "archivo33_staging");
     assert.throws(() => {
       process.env.CENTINELA_SCHEMA = "bad;drop_schema";
