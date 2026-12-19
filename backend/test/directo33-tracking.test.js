@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import { QueueManager } from "../queueManager.js";
 
 function makeIo(onEmit = () => {}) {
+  const events = [];
   return {
-    emit: (event, payload) => onEmit(event, payload, null),
-    to: socketId => ({ emit: (event, payload) => onEmit(event, payload, socketId) })
+    events,
+    emit: (event, payload) => { events.push({ event, payload }); onEmit(event, payload, null); },
+    to: socketId => ({ emit: (event, payload) => { events.push({ event, payload, socketId }); onEmit(event, payload, socketId); } })
   };
 }
 
@@ -92,5 +94,5 @@ test("a final played write is retried after PostgreSQL recovers without replayin
   await queue.flushPendingTracking();
   assert.equal(queue.pendingTracking.size, 0);
   assert.deepEqual(transitions, ["generated", "sent", "played"]);
-  assert.equal(io.events.filter(event => event.name === "play_response").length, 1);
+  assert.equal(io.events.filter(event => event.event === "play_response").length, 1);
 });
