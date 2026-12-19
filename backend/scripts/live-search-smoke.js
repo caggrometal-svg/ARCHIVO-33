@@ -1,6 +1,6 @@
 import { researchPublicSources } from "../webResearch.js";
 
-const query = process.env.ARCHIVO33_SMOKE_QUERY || "NASA Artemis program";
+const query = process.env.ARCHIVO33_SMOKE_QUERY || "investiga fuentes sobre el programa Artemis de NASA";
 const results = await researchPublicSources(query, 15_000);
 const providers = [...new Set(results.map(result => result.source.split(" · ")[0]))];
 console.log(JSON.stringify({
