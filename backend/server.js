@@ -53,6 +53,36 @@ app.use(cors({
 }));
 app.use(express.json({ limit: "32kb" }));
 
+app.get("/api/tor-search", async (req, res) => {
+  const baseUrl = String(process.env.TOR_SEARCH_URL || "").trim().replace(/\\/+$/, "");
+  const apiKey = String(process.env.TOR_SEARCH_KEY || "");
+  if (!baseUrl || !apiKey) {
+    return res.status(503).json({ ok: false, error: "Tor bridge no configurado" });
+  }
+
+  const query = String(req.query.q || "").trim();
+  if (!query) {
+    return res.status(400).json({ ok: false, error: "Falta parámetro q" });
+  }
+
+  try {
+    const upstream = await fetch(
+      baseUrl + "/search?q=" + encodeURIComponent(query),
+      {
+        method: "GET",
+        headers: { "x-api-key": apiKey },
+        signal: AbortSignal.timeout(50_000)
+      }
+    );
+    const payload = await upstream.json();
+    return res.status(upstream.status).json(payload);
+  } catch (error) {
+    const message = String(error?.message || "Error al consultar Tor bridge").slice(0, 300);
+    return res.status(502).json({ ok: false, error: message });
+  }
+});
+
+
 const io = new Server(server, {
   cors: { origin: allowedOrigins, methods: ["GET", "POST"] }
 });
