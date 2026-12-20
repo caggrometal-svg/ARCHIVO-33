@@ -19,19 +19,9 @@
     <section class="live-stage" aria-live="polite">
       <div class="live-meta"><span id="liveEvent">SISTEMA EN ESPERA</span><span id="clock">--:--:--</span></div>
       <div class="avatar-wrap" id="avatarWrap">
-        <svg class="avatar" id="avatar" viewBox="0 0 240 240" role="img" aria-label="Entidad de análisis C33">
-          <defs>
-            <radialGradient id="core"><stop offset="0" stop-color="#00ff66" stop-opacity=".25"/><stop offset=".7" stop-color="#00ff66" stop-opacity=".04"/><stop offset="1" stop-color="#00ff66" stop-opacity="0"/></radialGradient>
-            <filter id="glow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-          </defs>
-          <circle cx="120" cy="120" r="104" fill="none" stroke="#17452a" stroke-width="1"/>
-          <circle cx="120" cy="120" r="88" fill="url(#core)" stroke="#00ff66" stroke-opacity=".65"/>
-          <circle cx="120" cy="120" r="61" fill="#020704" stroke="#00ff66" stroke-width="2" filter="url(#glow)"/>
-          <path d="M120 62 L165 120 L120 178 L75 120 Z" fill="none" stroke="#00ff66" stroke-width="1.5"/>
-          <circle cx="120" cy="120" r="12" fill="#00ff66" filter="url(#glow)"/>
-          <path class="scanner" d="M24 120 H216" stroke="#00ff66" stroke-width="1.5" opacity=".9"/>
-          <g class="freq" stroke="#00ff66" stroke-width="3"><path d="M48 204v-12 M62 204v-22 M76 204v-9 M90 204v-30 M104 204v-16 M118 204v-25 M132 204v-11 M146 204v-28 M160 204v-15 M174 204v-23 M188 204v-10"/></g>
-        </svg>
+        <div class="question-bubble" id="questionBubble" aria-live="polite">ESPERANDO PREGUNTA…</div>
+        <img class="avatar" id="avatar" src="./assets/images%20(14).jpeg" alt="Rostro androide holográfico de Expediente C33">
+        <div class="voice-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       </div>
       <div class="caption-label" id="captionLabel">ARCHIVO ABIERTO</div>
       <div class="subtitle" id="subtitle">SISTEMA PREPARADO</div>
