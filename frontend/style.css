@@ -88,3 +88,24 @@ footer{text-align:center;color:#63818e;font-size:9px;letter-spacing:1.6px;paddin
 .research-provider{font-size:8px;letter-spacing:1px;color:var(--cyan)}
 .research-source a{font-size:11px;line-height:1.4;color:#e6fbff;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
 .research-source p,.research-results .muted{margin:0;font-size:9px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+
+/* Avatar androide holográfico */
+.avatar-wrap{width:min(69vw,300px);aspect-ratio:1;overflow:visible}
+.avatar-wrap:before{inset:-2%;border:1px solid rgba(85,234,255,.7);border-left-color:transparent;border-right-color:transparent;box-shadow:0 0 22px #21dfff66,inset 0 0 24px #21dfff20}
+.avatar-wrap:after{inset:5%;border:1px dashed rgba(85,234,255,.48);border-left-color:transparent;border-right-color:transparent}
+.avatar{position:relative;z-index:1;display:block;width:86%;height:86%;object-fit:cover;object-position:center;border-radius:50%;border:2px solid rgba(85,234,255,.82);box-shadow:0 0 14px #21dfff99,0 0 36px #087da577,inset 0 0 18px #21dfff55;filter:saturate(1.08) drop-shadow(0 0 12px #21dfff55)}
+.question-bubble{position:absolute;z-index:4;top:-8%;left:50%;transform:translateX(-50%);width:min(94%,330px);padding:8px 11px;border:1px solid rgba(85,234,255,.7);background:rgba(2,12,22,.9);color:#d9f8ff;font-size:clamp(9px,2.5vw,11px);line-height:1.35;text-align:center;overflow-wrap:anywhere;box-shadow:0 0 15px #21dfff44;text-shadow:0 0 8px #55eaff55;max-height:52px;overflow:hidden}
+.question-bubble:after{content:"";position:absolute;left:50%;bottom:-6px;width:9px;height:9px;background:rgba(2,12,22,.9);border-right:1px solid rgba(85,234,255,.7);border-bottom:1px solid rgba(85,234,255,.7);transform:translateX(-50%) rotate(45deg)}
+.voice-bars{position:absolute;z-index:3;left:50%;top:66%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;gap:4px;width:28%;height:24px;pointer-events:none}
+.voice-bars i{display:block;width:2px;height:5px;border-radius:2px;background:#9df7ff;opacity:.24;box-shadow:0 0 7px #55eaff}
+.avatar-wrap.speaking .voice-bars i{opacity:.95;animation:voicePulse .34s ease-in-out infinite alternate}
+.avatar-wrap.speaking .voice-bars i:nth-child(2n){animation-delay:.12s}
+.avatar-wrap.speaking .voice-bars i:nth-child(3n){animation-delay:.22s}
+.avatar-wrap.speaking{animation:avatarGlow 1.5s ease-in-out infinite alternate}
+.avatar-wrap.speaking .avatar{filter:saturate(1.18) drop-shadow(0 0 22px #55eaffcc);box-shadow:0 0 18px #21dfffbb,0 0 42px #087da599}
+@keyframes voicePulse{from{height:5px}to{height:21px}}
+@keyframes avatarGlow{from{filter:drop-shadow(0 0 5px #21dfff44)}to{filter:drop-shadow(0 0 17px #21dfff99)}}
+/* El panel sigue montado y actualizándose; solo se oculta su presentación. */
+.research-panel{display:none!important}
+@media(max-height:650px){.avatar-wrap{width:min(52vw,230px)}.question-bubble{top:-10%}}
+@media(prefers-reduced-motion:reduce){.avatar-wrap.speaking,.avatar-wrap.speaking .voice-bars i{animation:none!important}.avatar-wrap.speaking .voice-bars i{height:8px}}
