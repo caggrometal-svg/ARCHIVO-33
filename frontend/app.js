@@ -1,8 +1,13 @@
 (() => {
-  const isFeaturePreview = ["archivo-33-preview.onrender.com"].includes(window.location.hostname);
+  const hostname = window.location.hostname;
   const metaBackendUrl = document.querySelector('meta[name="archivo33-backend-url"]')?.content || "";
-  const configuredUrl = String(window.ARCHIVO33_BACKEND_URL || (isFeaturePreview ? "" : metaBackendUrl)).trim();
-  const defaultBackendUrl = isFeaturePreview ? "https://archivo-33-tor-staging.onrender.com" : "https://archivo-33-1.onrender.com";
+  const configuredUrl = String(window.ARCHIVO33_BACKEND_URL || metaBackendUrl).trim();
+  const backendByHostname = {
+    "archivo-33-frontend.onrender.com": "https://archivo-33-1.onrender.com",
+    "archivo-33-preview.onrender.com": "https://archivo-33-tor-staging.onrender.com",
+    "archivo-33-staging-ui.onrender.com": "https://archivo-33-staging.onrender.com"
+  };
+  const defaultBackendUrl = backendByHostname[hostname] || "https://archivo-33-1.onrender.com";
   const backendUrl = configuredUrl.replace(/\/$/, "") || defaultBackendUrl;
   const $ = id => document.getElementById(id);
   const statusEl=$("status"), stateEl=$("systemState"), queueEl=$("queueCount"), logEl=$("log");
@@ -26,6 +31,11 @@
     "Expediente local 014. Una anomalía merece investigación. Una conclusión exige pruebas reproducibles.",
     "Expediente local 015. Cuestiona también la versión oficial. Busca documentos primarios y separa hechos de hipótesis."
   ];
+  function setD33Estado(estado){
+    const stage=document.querySelector(".d33-stage");
+    if(!stage)return;
+    ["espera","pregunta","hablando","error"].forEach(name=>stage.classList.toggle("d33-estado-"+name,name===estado));
+  }
   function log(message,kind="event"){
     const p=document.createElement("p");p.textContent="["+new Date().toLocaleTimeString("es-CL")+"] "+message;
     if(kind==="response")p.classList.add("response");if(logEl.querySelector(".muted"))logEl.replaceChildren();
@@ -124,16 +134,28 @@
   }
   $("startButton").addEventListener("click",unlockAudio);$("audioUnlock").addEventListener("click",unlockAudio);
   function finishAudio(){setSpeaking(false);socket?.emit("audio_finished");}
-  function setQuestion(value){const bubble=$("questionBubble");if(!bubble)return;const question=String(value||"").trim();bubble.textContent=question?question.slice(0,180):"ESPERANDO PREGUNTA…";}
-  function setSpeaking(active){const wrap=$("avatarWrap");wrap.classList.toggle("hablando",active);wrap.classList.toggle("speaking",active);}
+  function setQuestion(value){const bubble=$("questionBubble");if(!bubble)return;const question=String(value||"").trim();bubble.textContent=question?question.slice(0,180):"ESPERANDO PREGUNTA…";setD33Estado("pregunta");}
+  function setSpeaking(active){const wrap=$("avatarWrap");wrap.classList.toggle("hablando",active);wrap.classList.toggle("speaking",active);if(active)setD33Estado("hablando");}
   function speak(text,notifyServer=true,type="chat"){
     const clean=sanitize(text);
-    if(!audioUnlocked||!("speechSynthesis"in window)||!clean){setSpeaking(false);if(notifyServer)finishAudio();$("subtitle").textContent=clean||"ACTIVA EL AUDIO";return;}
+    const speechAvailable="speechSynthesis"in window&&window.speechSynthesis&&typeof SpeechSynthesisUtterance==="function";
+    if(!speechAvailable){
+      setSpeaking(false);setD33Estado("error");$("subtitle").textContent=clean||"VOZ NO DISPONIBLE";
+      if(notifyServer)finishAudio();
+      window.setTimeout(()=>setD33Estado("espera"),1400);
+      return;
+    }
+    if(!audioUnlocked||!clean){
+      setSpeaking(false);setD33Estado(clean?"espera":"error");
+      if(notifyServer)finishAudio();
+      $("subtitle").textContent=clean||"ACTIVA EL AUDIO";
+      if(!clean)window.setTimeout(()=>setD33Estado("espera"),1400);
+      return;
+    }
     const utterance=new SpeechSynthesisUtterance(clean),voice=chooseVoice();currentUtterance=utterance;
     utterance.lang=voice?.lang||"es-CL";utterance.voice=voice||null;utterance.rate=0.98;utterance.pitch=0.94;
     utterance.onstart=()=>{setSpeaking(true);$("subtitle").textContent=clean;};
-    utterance.onboundary=()=>setSpeaking(true);
-    const complete=()=>{setSpeaking(false);if(currentUtterance===utterance)currentUtterance=null;if(notifyServer)finishAudio();};
+    const complete=()=>{setSpeaking(false);setD33Estado("espera");if(currentUtterance===utterance)currentUtterance=null;if(notifyServer)finishAudio();};
     utterance.onend=complete;utterance.onerror=complete;
     if(type==="gift"){ $("avatarWrap").classList.add("gift"); window.setTimeout(()=>$("avatarWrap").classList.remove("gift"),1800); }
     window.speechSynthesis.speak(utterance);
@@ -160,8 +182,8 @@
     socket.on("filtered_event",data=>log("CHAT FILTRADO: "+(data.reason||"spam")));
     socket.on("queue_rejected",data=>log("EVENTO RECHAZADO: cola llena ("+data.type+")."));
     socket.on("play_response",data=>{
-      setSpeaking(true);
-      if(localMode){finishAudio();return;}
+      setD33Estado("pregunta");
+      if(localMode){finishAudio();setD33Estado("espera");return;}
       $("subtitle").textContent=data.text||"";$("captionLabel").textContent="EXPEDIENTE C33";
       log("ARCHIVO C33: "+data.text,"response");renderSources(data.sources,data.research);speak(data.text,true,data.type);
     });
@@ -195,8 +217,9 @@
       logSources(payload.sources);renderSources(payload.sources,payload.research);
       const providers=(payload.research?.providers||[]).join(" / ").toUpperCase();
       if(payload.research?.attempted&&!providers) $("searchStatus").textContent="BÚSQUEDA REALIZADA · SIN PROVEEDORES CON RESULTADOS";
-      if(audioUnlocked)speak(answer,false,"chat");
+      if(audioUnlocked)speak(answer,false,"chat");else setD33Estado("espera");
     }catch(error){
+      setD33Estado("error");window.setTimeout(()=>setD33Estado("espera"),1400);
       log("CONSULTA NO COMPLETADA: "+(error.name==="AbortError"?"tiempo de espera agotado":error.message));
       $("searchStatus").textContent="CONSULTA NO COMPLETADA";
     }finally{
@@ -244,5 +267,5 @@
   $("torStatus").addEventListener("click",checkTor);
   $("torFetch").addEventListener("click",fetchOnion);
   function tick(){$("clock").textContent=new Intl.DateTimeFormat("es-CL",{timeZone:"America/Santiago",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date());}
-  tick();setInterval(tick,1000);updateMode();connect();
+  tick();setInterval(tick,1000);setD33Estado("espera");updateMode();connect();
 })();

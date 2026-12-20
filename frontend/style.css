@@ -109,3 +109,73 @@ footer{text-align:center;color:#63818e;font-size:9px;letter-spacing:1.6px;paddin
 .research-panel{display:none!important}
 @media(max-height:650px){.avatar-wrap{width:min(52vw,230px)}.question-bubble{top:-10%}}
 @media(prefers-reduced-motion:reduce){.avatar-wrap.hablando,.avatar-wrap.hablando .voice-bars i{animation:none!important}.avatar-wrap.hablando .voice-bars i{height:8px}}
+
+
+/* Directo33 · escenario integrado Nivel 1 */
+.d33-stage{
+  min-height:calc(100svh - 100px);
+  overflow:hidden;
+  isolation:isolate;
+  gap:clamp(10px,2.5svh,22px);
+  padding:clamp(10px,2.5svh,24px) 0 calc(12px + env(safe-area-inset-bottom));
+  background:radial-gradient(ellipse at 50% 42%,rgba(5,35,49,.28),transparent 55%),radial-gradient(ellipse at center,#020a11 0,#01050a 78%);
+}
+.d33-stage:before{content:none}
+.d33-halo,.d33-scanlines{position:absolute;inset:0;pointer-events:none}
+.d33-halo{z-index:-1;inset:12% 8% 22%;border-radius:50%;background:radial-gradient(ellipse,rgba(21,173,207,.16),rgba(8,73,102,.07) 42%,transparent 72%);filter:blur(22px);opacity:.62}
+.d33-scanlines{z-index:2;opacity:.055;background:repeating-linear-gradient(to bottom,transparent 0 3px,rgba(117,231,255,.42) 4px,transparent 5px);mix-blend-mode:screen}
+.d33-stage .live-meta,.d33-stage .live-foot,.d33-stage .avatar-wrap,.d33-copy-panel{position:relative;z-index:3}
+.d33-stage .live-meta,.d33-stage .live-foot{flex:none}
+.d33-stage .avatar-wrap{width:min(88vw,440px);height:min(60vh,60svh);aspect-ratio:1;display:grid;place-items:center;margin:auto;overflow:visible}
+.d33-stage .avatar-wrap:before,.d33-stage .avatar-wrap:after{content:none}
+.d33-stage .avatar{display:block;width:100%;height:100%;max-height:60vh;object-fit:contain;object-position:center;border:0;border-radius:0;box-shadow:none;filter:none;background:transparent;-webkit-mask-image:radial-gradient(ellipse at center,#000 43%,rgba(0,0,0,.96) 58%,rgba(0,0,0,.48) 76%,transparent 100%);mask-image:radial-gradient(ellipse at center,#000 43%,rgba(0,0,0,.96) 58%,rgba(0,0,0,.48) 76%,transparent 100%)}
+.d33-copy-panel{width:100%;flex:none;padding:clamp(10px,2.4vw,16px) clamp(10px,3vw,18px) calc(12px + env(safe-area-inset-bottom));border:1px solid rgba(85,234,255,.2);background:rgba(2,12,20,.76);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 8px 30px rgba(0,0,0,.28);text-align:left}
+.d33-copy-panel .caption-label{margin:0 0 8px;text-align:left}
+.d33-copy-panel .question-bubble{position:static;transform:none;width:100%;max-height:4.2em;overflow:auto;padding:7px 0 9px;border:0;border-bottom:1px solid rgba(85,234,255,.14);background:transparent;box-shadow:none;text-align:left;font-size:clamp(11px,2.8vw,14px);line-height:1.4;overflow-wrap:anywhere}
+.d33-copy-panel .question-bubble:after{content:none}
+.d33-copy-panel .subtitle{display:block;min-height:0;max-height:min(22svh,180px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;width:100%;padding:10px 0 2px;text-align:left;font-size:clamp(14px,3.7vw,19px);line-height:1.4}
+.d33-stage .voice-bars{z-index:4}
+@media(max-width:380px){
+  .d33-stage{min-height:calc(100svh - 82px);gap:8px}
+  .d33-stage .avatar-wrap{width:min(92vw,340px);height:min(54svh,54vh)}
+  .d33-copy-panel{padding:9px 10px calc(10px + env(safe-area-inset-bottom))}
+}
+@media(min-width:381px) and (max-width:480px){
+  .d33-stage .avatar-wrap{width:min(90vw,390px);height:min(58svh,58vh)}
+}
+@media(min-width:481px) and (max-width:767px){
+  .app{width:min(100%,680px)}
+  .d33-stage .avatar-wrap{width:min(78vw,440px);height:min(60svh,60vh)}
+}
+@media(min-width:768px) and (max-width:1023px){
+  .app{width:min(100%,760px)}
+  .d33-stage .avatar-wrap{width:min(64vw,480px);height:min(60svh,60vh)}
+  .d33-copy-panel{max-width:680px;margin-inline:auto}
+}
+@media(min-width:1024px){
+  .app{width:min(100%,920px)}
+  .d33-stage .avatar-wrap{width:min(54vw,520px);height:min(60svh,60vh)}
+  .d33-copy-panel{max-width:760px;margin-inline:auto}
+}
+@media(prefers-reduced-motion:reduce){
+  .d33-stage,.d33-stage *,.d33-stage *:before,.d33-stage *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+
+
+/* Directo33 · estados reactivos Nivel 2 */
+.d33-stage .d33-halo{transition:opacity .35s ease,filter .35s ease,background .35s ease}
+.d33-stage.d33-estado-espera .d33-halo{opacity:.34;animation:d33Idle 5s ease-in-out infinite}
+.d33-stage.d33-estado-pregunta .d33-halo{opacity:.62;filter:blur(18px);animation:d33Question 1.8s ease-in-out infinite alternate}
+.d33-stage.d33-estado-hablando .d33-halo{opacity:.95;filter:blur(14px);background:radial-gradient(ellipse,rgba(49,224,255,.28),rgba(8,105,145,.12) 48%,transparent 74%);animation:d33Speaking 1.1s ease-in-out infinite alternate}
+.d33-stage.d33-estado-error .d33-halo{opacity:.72;filter:blur(18px);background:radial-gradient(ellipse,rgba(255,65,83,.22),rgba(100,12,25,.08) 48%,transparent 74%);animation:d33Error 1.2s ease-in-out 2}
+.d33-stage.d33-estado-espera .avatar-wrap{animation:d33Idle 5s ease-in-out infinite}
+.d33-stage.d33-estado-pregunta .avatar-wrap{animation:d33Question 1.8s ease-in-out infinite alternate}
+.d33-stage.d33-estado-hablando .avatar-wrap{animation:d33Speaking 1.1s ease-in-out infinite alternate}
+.d33-stage.d33-estado-error .avatar-wrap{animation:d33Error 1.2s ease-in-out 2}
+.d33-stage.d33-estado-hablando .voice-bars i{opacity:.95}
+.d33-stage.d33-estado-error .d33-copy-panel{border-color:rgba(255,90,104,.42)}
+.d33-stage.d33-estado-error .caption-label{color:var(--red)}
+@keyframes d33Idle{0%,100%{transform:translateY(0) scale(1.005)}50%{transform:translateY(2px) scale(1.008)}}
+@keyframes d33Question{0%{transform:translateY(0) scale(1.005)}100%{transform:translateY(-2px) scale(1.01)}}
+@keyframes d33Speaking{0%{transform:translateY(0) scale(1.005)}100%{transform:translateY(-3px) scale(1.015)}}
+@keyframes d33Error{0%,100%{transform:translateY(0) scale(1.005)}50%{transform:translateY(2px) scale(1.005)}}
