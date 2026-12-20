@@ -133,6 +133,19 @@ app.get("/api/centinela/events", async (req, res) => {
   const events = await centinela.recentEvents(req.query.limit);
   return res.status(200).json({ status: "ok", events });
 });
+
+app.get("/api/directo33/interactions", async (req, res) => {
+  res.set("Cache-Control", "no-store, private");
+  if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
+  if (!centinelaStore?.ready) return res.status(503).json({ status: "error", code: "HISTORY_DATABASE_UNAVAILABLE" });
+  try {
+    const interactions = await centinelaStore.recentDirecto33Interactions(req.query.limit);
+    return res.status(200).json({ status: "ok", count: interactions.length, interactions });
+  } catch (error) {
+    console.error("[directo33/history]", error?.message || error);
+    return res.status(503).json({ status: "error", code: "HISTORY_READ_FAILED" });
+  }
+});
 app.post("/api/centinela/alerts/test", async (req, res) => {
   res.set("Cache-Control", "no-store, private");
   if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
@@ -187,6 +200,8 @@ app.get("/api/centinela/assistant/share/:token", async (req, res) => {
     supervisor: centinela.snapshot(),
     queue: queue.snapshot(),
     events: await centinela.recentEvents(40),
+    directo33Interactions: centinelaStore?.ready ? await centinelaStore.recentDirecto33Interactions(50) : [],
+    directo33HistoryStatus: centinelaStore?.ready ? "available" : "unavailable",
     access: "temporary_read_only"
   });
 });
@@ -213,7 +228,21 @@ app.post("/api/responder", async (req, res) => {
       text: query, type: "chat", username: "Consulta API",
       allowTorResearch: hasControlAccess(req)
     });
-    return res.status(200).json({ status: "ok", response: result.text, sources: result.sources, research: result.research, tor: result.tor, mode: "local-first", groqConfigured: Boolean(process.env.GROQ_API_KEY) });
+    let historyStored = false;
+    if (centinelaStore?.ready) {
+      try {
+        await centinelaStore.recordDirecto33Interaction({
+          question: query,
+          answer: result.text,
+          sources: result.sources || [],
+          research: result.research || {}
+        });
+        historyStored = true;
+      } catch (historyError) {
+        console.error("[directo33/history] No se pudo guardar la interacción:", historyError?.message || historyError);
+      }
+    }
+    return res.status(200).json({ status: "ok", response: result.text, sources: result.sources, research: result.research, tor: result.tor, mode: "local-first", groqConfigured: Boolean(process.env.GROQ_API_KEY), historyStored });
   } catch (error) {
     console.error("[api/responder]", error?.message || error);
     return res.status(500).json({ status: "error", message: "No fue posible procesar la consulta." });
