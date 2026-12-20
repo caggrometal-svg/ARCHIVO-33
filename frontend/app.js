@@ -176,8 +176,19 @@
     const query=String(question||"").trim();
     if(!query){log("Escribe una pregunta antes de enviarla.");return;}
     if(localMode){log("MODO LOCAL: consulta online no ejecutada.");return;}
-    setQuestion(query);const button=$("sendTest"),previous=button.textContent,controller=new AbortController();
-    button.disabled=true;button.textContent="CONSULTANDO…";setLiveStatus("CONSULTA DIRECTA33");
+    setQuestion(query);
+    const buttons=[$("sendTest"),$("askButton")].filter(Boolean);
+    const previous=buttons.map(button=>({
+      button,
+      text:button.textContent,
+      disabled:button.disabled
+    }));
+    const controller=new AbortController();
+    buttons.forEach(button=>{
+      button.disabled=true;
+      button.textContent="CONSULTANDO…";
+    });
+    setLiveStatus("CONSULTA DIRECTA33");
     const timeout=window.setTimeout(()=>controller.abort(),25000);
     try{
       const response=await fetch(backendUrl+"/api/responder",{
@@ -200,7 +211,11 @@
       log("CONSULTA NO COMPLETADA: "+(error.name==="AbortError"?"tiempo de espera agotado":error.message));
       $("searchStatus").textContent="CONSULTA NO COMPLETADA";
     }finally{
-      window.clearTimeout(timeout);button.disabled=false;button.textContent=previous;
+      window.clearTimeout(timeout);
+      previous.forEach(({button,text,disabled})=>{
+        button.disabled=disabled;
+        button.textContent=text;
+      });
     }
   }
   $("modeSwitch").addEventListener("click",()=>{liveMode=!liveMode;updateMode();});
