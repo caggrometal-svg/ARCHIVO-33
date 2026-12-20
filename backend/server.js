@@ -213,6 +213,12 @@ app.post("/api/responder", async (req, res) => {
       text: query, type: "chat", username: "Consulta API",
       allowTorResearch: hasControlAccess(req)
     });
+    console.log("[DIRECTO33_QA] " + JSON.stringify({
+      event: "directo33_interaction",
+      at: new Date().toISOString(),
+      question: query,
+      answer: String(result.text ?? "").slice(0, 4000)
+    }));
     return res.status(200).json({ status: "ok", response: result.text, sources: result.sources, research: result.research, tor: result.tor, mode: "local-first", groqConfigured: Boolean(process.env.GROQ_API_KEY) });
   } catch (error) {
     console.error("[api/responder]", error?.message || error);
