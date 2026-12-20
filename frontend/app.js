@@ -208,6 +208,7 @@
   $("localCase").addEventListener("click",()=>localResponse("expediente","lectura local"));
   document.querySelectorAll("[data-type]").forEach(button=>button.addEventListener("click",()=>sendSimulation(button.dataset.type,$("testText").value||"Evento de prueba")));
   $("sendTest").addEventListener("click",()=>askBackend($("testText").value||"¿Qué sabemos?"));
+  $("questionComposer").addEventListener("submit",event=>{event.preventDefault();const input=$("askInput");const question=input.value.trim();if(!question)return;void askBackend(question);input.value="";input.blur();});
   $("testText").addEventListener("keydown",event=>{if(event.key==="Enter")askBackend($("testText").value);});
   $("openCentinela").addEventListener("click",()=>window.open(backendUrl+"/centinela","_blank","noopener,noreferrer"));
   $("audioTest").addEventListener("click",()=>speak("Sistema de voz de Expediente C33 operativo.",false));
