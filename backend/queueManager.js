@@ -128,6 +128,16 @@ export class QueueManager {
     try {
       const result = item.preparedResponse ?? await item.respond();
       const response = typeof result === "string" ? result : String(result?.text || "Expediente abierto.");
+      if (item.type === "chat") {
+        console.log("[DIRECTO33_QA] " + JSON.stringify({
+          event: "directo33_interaction",
+          at: new Date().toISOString(),
+          channel: "socket_queue",
+          username: String(item.username || "Anónimo").slice(0, 80),
+          question: String(item.text || "").slice(0, 1200),
+          answer: String(response || "").slice(0, 4000)
+        }));
+      }
       const sources = Array.isArray(result?.sources) ? result.sources : [];
       const research = result?.research || { attempted: false, sourceCount: sources.length, providers: [...new Set(sources.map(source => source.provider || source.source).filter(Boolean))] };
 
