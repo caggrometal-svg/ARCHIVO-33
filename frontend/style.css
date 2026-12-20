@@ -136,3 +136,12 @@ body{min-height:100svh}
 .overlay{z-index:20}
 @media(max-height:620px){.chat-stack{bottom:calc(7px + env(safe-area-inset-bottom));gap:5px}.question-bubble,.subtitle{max-height:15svh;padding:7px 10px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+
+/* Entrada directa de preguntas, visible sobre el androide en móvil. */
+.question-composer{position:fixed;z-index:12;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(92vw,680px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;padding:8px;border:1px solid rgba(85,234,255,.78);background:rgba(0,8,15,.94);box-shadow:0 0 20px #21dfff35;backdrop-filter:blur(10px)}
+.question-composer input{min-width:0;height:46px;padding:10px 12px;font-size:14px;border-color:rgba(85,234,255,.42);background:#020b12;color:#effcff}
+.question-composer button{width:auto;min-width:104px;min-height:46px;margin:0;padding:10px 12px;font-size:10px;clip-path:none;border-radius:5px}
+.question-composer button:disabled{opacity:.55}
+.chat-stack{bottom:calc(78px + env(safe-area-inset-bottom))}
+@media(max-height:620px){.chat-stack{bottom:calc(72px + env(safe-area-inset-bottom))}.question-composer{bottom:calc(6px + env(safe-area-inset-bottom));padding:6px}.question-composer input,.question-composer button{height:42px;min-height:42px}}
