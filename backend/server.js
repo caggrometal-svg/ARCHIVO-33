@@ -17,6 +17,7 @@ import { centinelaDashboard } from "./centinelaDashboard.js";
 import { createCentinelaShareToken, verifyCentinelaShareToken } from "./centinelaShare.js";
 import { getResearchProviderStatus, researchPublicSources } from "./webResearch.js";
 import { isAllowedOrigin } from "./corsPolicy.js";
+import { recordDirecto33Interaction } from "./directo33History.js";
 import { parseCentinelaTargets, probeCentinelaTarget } from "./centinelaTargets.js";
 
 const app = express();
@@ -134,18 +135,6 @@ app.get("/api/centinela/events", async (req, res) => {
   return res.status(200).json({ status: "ok", events });
 });
 
-app.get("/api/directo33/interactions", async (req, res) => {
-  res.set("Cache-Control", "no-store, private");
-  if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
-  if (!centinelaStore?.ready) return res.status(503).json({ status: "error", code: "HISTORY_DATABASE_UNAVAILABLE" });
-  try {
-    const interactions = await centinelaStore.recentDirecto33Interactions(req.query.limit);
-    return res.status(200).json({ status: "ok", count: interactions.length, interactions });
-  } catch (error) {
-    console.error("[directo33/history]", error?.message || error);
-    return res.status(503).json({ status: "error", code: "HISTORY_READ_FAILED" });
-  }
-});
 app.post("/api/centinela/alerts/test", async (req, res) => {
   res.set("Cache-Control", "no-store, private");
   if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
@@ -182,7 +171,7 @@ app.post("/api/centinela/assistant/share", (req, res) => {
       status: "ok",
       expiresAt,
       shareUrl: baseUrl + "/api/centinela/assistant/share/" + token,
-      note: "Enlace temporal de solo lectura; incluye hasta 200 preguntas y respuestas recientes de Directo33."
+      note: "Enlace temporal de solo lectura para el estado de ARCHIVO 33."
     });
   } catch {
     return res.status(503).json({ status: "error", code: "SHARE_LINK_NOT_CONFIGURED" });
@@ -200,8 +189,6 @@ app.get("/api/centinela/assistant/share/:token", async (req, res) => {
     supervisor: centinela.snapshot(),
     queue: queue.snapshot(),
     events: await centinela.recentEvents(40),
-    directo33Interactions: centinelaStore?.ready ? await centinelaStore.recentDirecto33Interactions(200) : [],
-    directo33HistoryStatus: centinelaStore?.ready ? "available" : "unavailable",
     access: "temporary_read_only"
   });
 });
@@ -228,21 +215,8 @@ app.post("/api/responder", async (req, res) => {
       text: query, type: "chat", username: "Consulta API",
       allowTorResearch: hasControlAccess(req)
     });
-    let historyStored = false;
-    if (centinelaStore?.ready) {
-      try {
-        await centinelaStore.recordDirecto33Interaction({
-          question: query,
-          answer: result.text,
-          sources: result.sources || [],
-          research: result.research || {}
-        });
-        historyStored = true;
-      } catch (historyError) {
-        console.error("[directo33/history] No se pudo guardar la interacción:", historyError?.message || historyError);
-      }
-    }
-    return res.status(200).json({ status: "ok", response: result.text, sources: result.sources, research: result.research, tor: result.tor, mode: "local-first", groqConfigured: Boolean(process.env.GROQ_API_KEY), historyStored });
+    recordDirecto33Interaction({ question: query, answer: result.text });
+    return res.status(200).json({ status: "ok", response: result.text, sources: result.sources, research: result.research, tor: result.tor, mode: "local-first", groqConfigured: Boolean(process.env.GROQ_API_KEY) });
   } catch (error) {
     console.error("[api/responder]", error?.message || error);
     return res.status(500).json({ status: "error", message: "No fue posible procesar la consulta." });
