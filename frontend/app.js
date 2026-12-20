@@ -141,14 +141,23 @@
   }
   function speak(text,notifyServer=true,type="chat"){
     const clean=sanitize(text);
-    if(!audioUnlocked||!("speechSynthesis"in window)||!clean){
+    if(!clean){
       setSpeaking(false);if(notifyServer)finishAudio();else setD33Estado("espera");
-      $("subtitle").textContent=clean||"ACTIVA EL AUDIO";return;
+      $("subtitle").textContent="ACTIVA EL AUDIO";return;
+    }
+    if(!audioUnlocked){
+      setSpeaking(false);if(notifyServer)finishAudio();else setD33Estado("espera");
+      $("subtitle").textContent=clean;return;
+    }
+    if(typeof window.speechSynthesis==="undefined"||typeof window.SpeechSynthesisUtterance!=="function"){
+      setSpeaking(false);setD33Estado("error");
+      $("subtitle").textContent="VOZ NO DISPONIBLE EN ESTE NAVEGADOR";
+      if(notifyServer)socket?.emit("audio_finished");
+      return;
     }
     const utterance=new SpeechSynthesisUtterance(clean),voice=chooseVoice();currentUtterance=utterance;
     utterance.lang=voice?.lang||"es-CL";utterance.voice=voice||null;utterance.rate=0.98;utterance.pitch=0.94;
     utterance.onstart=()=>{setSpeaking(true);$("subtitle").textContent=clean;};
-    utterance.onboundary=()=>{if(currentUtterance===utterance)setSpeaking(true);};
     const complete=()=>{setSpeaking(false);if(currentUtterance===utterance)currentUtterance=null;if(notifyServer)finishAudio();else setD33Estado("espera");};
     const failed=()=>{setSpeaking(false);if(currentUtterance===utterance)currentUtterance=null;setD33Estado("error");if(notifyServer)socket?.emit("audio_finished");};
     utterance.onend=complete;utterance.onerror=failed;
@@ -181,7 +190,7 @@
       $("subtitle").textContent=data.text||"";$("captionLabel").textContent="EXPEDIENTE C33";
       log("ARCHIVO C33: "+data.text,"response");renderSources(data.sources,data.research);speak(data.text,true,data.type);
     });
-    socket.on("audio_finished",()=>{setSpeaking(false);setD33Estado("espera");});
+    socket.on("audio_finished",()=>{setSpeaking(false);if($("d33Stage")?.dataset.estado!=="error")setD33Estado("espera");});
     socket.on("system_message",message=>log(message));
   }
   function sendSimulation(type,text){
