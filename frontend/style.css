@@ -36,8 +36,8 @@ button,input,select{font:inherit}
 .avatar .scanner{stroke:var(--cyan);stroke-width:1;opacity:.55}
 .scanner{transform-origin:center;animation:scan 5s linear infinite}
 .freq{transform-origin:center;animation:frequency .8s ease-in-out infinite alternate}
-.avatar-wrap.speaking .avatar{filter:drop-shadow(0 0 22px #55eaffbb)}
-.avatar-wrap.speaking .freq{animation-duration:.2s}
+.avatar-wrap.hablando .avatar{filter:drop-shadow(0 0 22px #55eaffbb)}
+.avatar-wrap.hablando .freq{animation-duration:.2s}
 .avatar-wrap.gift .avatar{filter:drop-shadow(0 0 22px #ffbd59)}
 .avatar-wrap.offline .avatar{filter:grayscale(1);opacity:.48}
 @keyframes scan{from{transform:rotate(0)}to{transform:rotate(360deg)}}
@@ -98,14 +98,14 @@ footer{text-align:center;color:#63818e;font-size:9px;letter-spacing:1.6px;paddin
 .question-bubble:after{content:"";position:absolute;left:50%;bottom:-6px;width:9px;height:9px;background:rgba(2,12,22,.9);border-right:1px solid rgba(85,234,255,.7);border-bottom:1px solid rgba(85,234,255,.7);transform:translateX(-50%) rotate(45deg)}
 .voice-bars{position:absolute;z-index:3;left:50%;top:66%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;gap:4px;width:28%;height:24px;pointer-events:none}
 .voice-bars i{display:block;width:2px;height:5px;border-radius:2px;background:#9df7ff;opacity:.24;box-shadow:0 0 7px #55eaff}
-.avatar-wrap.speaking .voice-bars i{opacity:.95;animation:voicePulse .34s ease-in-out infinite alternate}
-.avatar-wrap.speaking .voice-bars i:nth-child(2n){animation-delay:.12s}
-.avatar-wrap.speaking .voice-bars i:nth-child(3n){animation-delay:.22s}
-.avatar-wrap.speaking{animation:avatarGlow 1.5s ease-in-out infinite alternate}
-.avatar-wrap.speaking .avatar{filter:saturate(1.18) drop-shadow(0 0 22px #55eaffcc);box-shadow:0 0 18px #21dfffbb,0 0 42px #087da599}
+.avatar-wrap.hablando .voice-bars i{opacity:.95;animation:voicePulse .34s ease-in-out infinite alternate}
+.avatar-wrap.hablando .voice-bars i:nth-child(2n){animation-delay:.12s}
+.avatar-wrap.hablando .voice-bars i:nth-child(3n){animation-delay:.22s}
+.avatar-wrap.hablando{animation:avatarGlow 1.5s ease-in-out infinite alternate}
+.avatar-wrap.hablando .avatar{filter:saturate(1.18) drop-shadow(0 0 22px #55eaffcc);box-shadow:0 0 18px #21dfffbb,0 0 42px #087da599}
 @keyframes voicePulse{from{height:5px}to{height:21px}}
-@keyframes avatarGlow{from{filter:drop-shadow(0 0 5px #21dfff44)}to{filter:drop-shadow(0 0 17px #21dfff99)}}
+@keyframes avatarGlow{from{filter:drop-shadow(0 0 5px #21dfff44);transform:scale(1)}to{filter:drop-shadow(0 0 17px #21dfff99);transform:scale(1.02)}}
 /* El panel sigue montado y actualizándose; solo se oculta su presentación. */
 .research-panel{display:none!important}
 @media(max-height:650px){.avatar-wrap{width:min(52vw,230px)}.question-bubble{top:-10%}}
-@media(prefers-reduced-motion:reduce){.avatar-wrap.speaking,.avatar-wrap.speaking .voice-bars i{animation:none!important}.avatar-wrap.speaking .voice-bars i{height:8px}}
+@media(prefers-reduced-motion:reduce){.avatar-wrap.hablando,.avatar-wrap.hablando .voice-bars i{animation:none!important}.avatar-wrap.hablando .voice-bars i{height:8px}}
