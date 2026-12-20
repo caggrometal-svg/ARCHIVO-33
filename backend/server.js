@@ -54,7 +54,7 @@ app.use(cors({
 app.use(express.json({ limit: "32kb" }));
 
 app.get("/api/tor-search", async (req, res) => {
-  const baseUrl = String(process.env.TOR_SEARCH_URL || "").trim().replace(/\\/+$/, "");
+  const baseUrl = String(process.env.TOR_SEARCH_URL || "").trim().replace(/\/+$/, "");
   const apiKey = String(process.env.TOR_SEARCH_KEY || "");
   if (!baseUrl || !apiKey) {
     return res.status(503).json({ ok: false, error: "Tor bridge no configurado" });
