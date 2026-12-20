@@ -2,7 +2,7 @@
   const isFeaturePreview = ["archivo-33-preview.onrender.com"].includes(window.location.hostname);
   const metaBackendUrl = document.querySelector('meta[name="archivo33-backend-url"]')?.content || "";
   const configuredUrl = String(window.ARCHIVO33_BACKEND_URL || (isFeaturePreview ? "" : metaBackendUrl)).trim();
-  const defaultBackendUrl = isFeaturePreview ? "https://archivo-33-tor-staging.onrender.com" : "https://archivo-33-1.onrender.com";
+  const defaultBackendUrl = "https://archivo-33-staging.onrender.com";
   const backendUrl = configuredUrl.replace(/\/$/, "") || defaultBackendUrl;
   const $ = id => document.getElementById(id);
   const statusEl=$("status"), stateEl=$("systemState"), queueEl=$("queueCount"), logEl=$("log");
