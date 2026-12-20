@@ -312,6 +312,82 @@ async function searchTavily(query, signal) {
   }));
 }
 
+
+const PAGE_FETCH_TIMEOUT_MS = Number(process.env.PAGE_FETCH_TIMEOUT_MS || 6000);
+const PAGE_MAX_BYTES = 512 * 1024;
+const PAGE_MAX_CHARS = 4000;
+const PAGE_FETCH_TOP_N = Number(process.env.PAGE_FETCH_TOP_N || 3);
+
+function extractPageText(html) {
+  return String(html)
+    .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<noscript[\s\S]*?<\/noscript>|<iframe[\s\S]*?<\/iframe>/gi, " ")
+    .replace(/<(nav|footer|header|aside|form)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, PAGE_MAX_CHARS);
+}
+
+async function fetchPageText(url, signal) {
+  const controller = new AbortController();
+  const onAbort = () => controller.abort();
+  signal?.addEventListener("abort", onAbort, { once: true });
+  const timer = setTimeout(() => controller.abort(), PAGE_FETCH_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, {
+      headers: {
+        "user-agent": "Mozilla/5.0 (compatible; ARCHIVO33/1.0; +https://archivo-33-frontend.onrender.com)",
+        accept: "text/html,application/xhtml+xml"
+      },
+      signal: controller.signal,
+      redirect: "follow"
+    });
+    if (!response.ok) return null;
+    const type = String(response.headers.get("content-type") || "");
+    if (!/text\/html|application\/xhtml\+xml/i.test(type)) return null;
+    const reader = response.body?.getReader();
+    if (!reader) return null;
+    const chunks = [];
+    let size = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > PAGE_MAX_BYTES) { try { await reader.cancel(); } catch {} break; }
+      chunks.push(value);
+    }
+    const html = Buffer.concat(chunks).toString("utf8");
+    return extractPageText(html) || null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", onAbort);
+  }
+}
+
+async function enrichWithPageText(results) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+  try {
+    const top = results.slice(0, PAGE_FETCH_TOP_N);
+    const rest = results.slice(PAGE_FETCH_TOP_N);
+    const enriched = await Promise.all(top.map(async item => {
+      const pageText = await fetchPageText(item.url, controller.signal);
+      return pageText ? { ...item, pageText } : item;
+    }));
+    return [...enriched, ...rest];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function researchPublicSources(question, timeoutMs = 9000, onProviderResult = null, shouldSkipProvider = null) {
   if (!needsWebResearch(question)) return [];
   const controller = new AbortController();
@@ -369,7 +445,7 @@ export async function researchPublicSources(question, timeoutMs = 9000, onProvid
       merged.push(...result.value);
     });
     const seen = new Set();
-    return merged.filter(item => {
+    const deduped = merged.filter(item => {
       if (!item.url || seen.has(item.url)) return false;
       seen.add(item.url);
       return true;
@@ -377,6 +453,12 @@ export async function researchPublicSources(question, timeoutMs = 9000, onProvid
       ...item,
       provider: item.provider || String(item.source || "other").split(" · ")[0].toLowerCase().replace(/[^a-z0-9]+/g, "-")
     })).slice(0, 12);
+
+    const enriched = process.env.ENABLE_PAGE_FETCH === "false"
+      ? deduped
+      : await enrichWithPageText(deduped);
+
+    return enriched;
   } finally {
     clearTimeout(timer);
   }
