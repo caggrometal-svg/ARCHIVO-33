@@ -17,6 +17,7 @@ import { centinelaDashboard } from "./centinelaDashboard.js";
 import { createCentinelaShareToken, verifyCentinelaShareToken } from "./centinelaShare.js";
 import { getResearchProviderStatus, researchPublicSources } from "./webResearch.js";
 import { isAllowedOrigin } from "./corsPolicy.js";
+import { recordDirecto33Interaction } from "./directo33History.js";
 import { parseCentinelaTargets, probeCentinelaTarget } from "./centinelaTargets.js";
 
 const app = express();
@@ -133,6 +134,7 @@ app.get("/api/centinela/events", async (req, res) => {
   const events = await centinela.recentEvents(req.query.limit);
   return res.status(200).json({ status: "ok", events });
 });
+
 app.post("/api/centinela/alerts/test", async (req, res) => {
   res.set("Cache-Control", "no-store, private");
   if (!hasControlAccess(req)) return res.status(403).json({ status: "error", code: "CONTROL_ACCESS_REQUIRED" });
@@ -169,7 +171,7 @@ app.post("/api/centinela/assistant/share", (req, res) => {
       status: "ok",
       expiresAt,
       shareUrl: baseUrl + "/api/centinela/assistant/share/" + token,
-      note: "Enlace temporal de solo lectura; no contiene consultas, usuarios ni secretos."
+      note: "Enlace temporal de solo lectura para el estado de ARCHIVO 33."
     });
   } catch {
     return res.status(503).json({ status: "error", code: "SHARE_LINK_NOT_CONFIGURED" });
@@ -213,6 +215,7 @@ app.post("/api/responder", async (req, res) => {
       text: query, type: "chat", username: "Consulta API",
       allowTorResearch: hasControlAccess(req)
     });
+    recordDirecto33Interaction({ question: query, answer: result.text });
     return res.status(200).json({ status: "ok", response: result.text, sources: result.sources, research: result.research, tor: result.tor, mode: "local-first", groqConfigured: Boolean(process.env.GROQ_API_KEY) });
   } catch (error) {
     console.error("[api/responder]", error?.message || error);
