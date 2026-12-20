@@ -38,6 +38,17 @@ export class CentinelaStore {
     `);
     await this.pool.query("CREATE INDEX IF NOT EXISTS centinela_events_occurred_at_idx ON centinela_events (occurred_at DESC)");
     await this.pool.query("CREATE INDEX IF NOT EXISTS centinela_events_component_idx ON centinela_events (component, occurred_at DESC)");
+    await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS directo33_interactions (
+        id BIGSERIAL PRIMARY KEY,
+        occurred_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        question TEXT NOT NULL,
+        answer TEXT NOT NULL,
+        sources JSONB NOT NULL DEFAULT '[]'::jsonb,
+        research JSONB NOT NULL DEFAULT '{}'::jsonb
+      )
+    `);
+    await this.pool.query("CREATE INDEX IF NOT EXISTS directo33_interactions_occurred_at_idx ON directo33_interactions (occurred_at DESC)");
     await this.ping();
     this.ready = true;
     return true;
@@ -69,6 +80,31 @@ export class CentinelaStore {
       component: row.component,
       type: row.event_type,
       detail: row.detail
+    }));
+  }
+
+  async recordDirecto33Interaction({ question, answer, sources = [], research = {}, occurredAt = new Date() }) {
+    if (!this.ready) throw new Error("CENTINELA_STORE_NOT_READY");
+    await this.pool.query(
+      "INSERT INTO directo33_interactions (occurred_at, question, answer, sources, research) VALUES ($1,$2,$3,$4::jsonb,$5::jsonb)",
+      [occurredAt, String(question), String(answer), JSON.stringify(Array.isArray(sources) ? sources : []), JSON.stringify(research && typeof research === "object" ? research : {})]
+    );
+  }
+
+  async recentDirecto33Interactions(limit = 50) {
+    if (!this.ready) throw new Error("CENTINELA_STORE_NOT_READY");
+    const safeLimit = Math.max(1, Math.min(200, Number(limit) || 50));
+    const result = await this.pool.query(
+      "SELECT id, occurred_at, question, answer, sources, research FROM directo33_interactions ORDER BY occurred_at DESC, id DESC LIMIT $1",
+      [safeLimit]
+    );
+    return result.rows.map(row => ({
+      id: row.id,
+      at: row.occurred_at,
+      question: row.question,
+      answer: row.answer,
+      sources: row.sources || [],
+      research: row.research || {}
     }));
   }
 
