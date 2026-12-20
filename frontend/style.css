@@ -247,13 +247,13 @@ footer{text-align:center;color:#63818e;font-size:9px;letter-spacing:1.6px;paddin
 .d33-stage .d33-question:after{display:none}
 .d33-stage .caption-label{margin:2px 0 0;text-align:left;font-size:9px;letter-spacing:1.5px}
 .d33-stage .d33-answer{
-  display:-webkit-box;
-  -webkit-box-orient:vertical;
-  -webkit-line-clamp:4;
-  overflow:hidden;
   min-height:0;
-  max-height:calc(1.35em * 4);
-  padding:2px 0 4px;
+  max-height:min(34svh,260px);
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  padding:2px 4px 6px 0;
   font-size:clamp(14px,3.8vw,18px);
   line-height:1.35;
   text-align:left;
