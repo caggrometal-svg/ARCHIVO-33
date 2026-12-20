@@ -84,12 +84,20 @@
     $("modeSwitch").setAttribute("aria-pressed",String(liveMode));
   }
   function setLiveStatus(label){$("liveEvent").textContent=label;$("liveEvent").dataset.kind=eventKind;}
+  const D33_ESTADOS=["espera","pregunta","hablando","error"];
+  function setD33Estado(estado){
+    if(!D33_ESTADOS.includes(estado))return;
+    const stage=$("d33Stage");if(!stage)return;
+    stage.classList.remove(...D33_ESTADOS.map(name=>"d33-estado-"+name));
+    stage.classList.add("d33-estado-"+estado);
+    stage.dataset.estado=estado;
+  }
   function setBackendStatus(status){
     backendStatus=status;const labels={connecting:"CONECTANDO",connected:"EN VIVO",reconnecting:"RECONECTANDO",disconnected:"CONTINGENCIA"};
     statusEl.textContent=labels[status]||"CONTINGENCIA";statusEl.className="status "+status;
     stateEl.textContent=status==="connected"?(tiktokStatus==="connected"?"TIKTOK LIVE CONECTADO":"BACKEND CONECTADO · TIKTOK EN SIMULACIÓN"):status==="connecting"?"INICIANDO CONEXIÓN":status==="reconnecting"?"REINTENTANDO CONEXIÓN":"SIN SERVIDOR · EXPEDIENTES LOCALES";
-    if(status!=="connected"){setLiveStatus(status==="connecting"?"CONECTANDO":status==="reconnecting"?"RECONECTANDO":"CONTINGENCIA");$("avatarWrap").classList.toggle("offline",status==="disconnected"||status==="reconnecting");}
-    else {$("avatarWrap").classList.remove("offline");setLiveStatus(tiktokStatus==="connected"?"EN VIVO":"SISTEMA CONECTADO");}
+    if(status!=="connected"){setLiveStatus(status==="connecting"?"CONECTANDO":status==="reconnecting"?"RECONECTANDO":"CONTINGENCIA");$("avatarWrap").classList.toggle("offline",status==="disconnected"||status==="reconnecting");if(status==="disconnected")setD33Estado("error");}
+    else {$("avatarWrap").classList.remove("offline");setLiveStatus(tiktokStatus==="connected"?"EN VIVO":"SISTEMA CONECTADO");if($("d33Stage")?.dataset.estado==="error")setD33Estado("espera");}
     $("modeState").textContent=localMode?"MODO LOCAL ACTIVO":status==="connected"?"MODO ONLINE":"CONTINGENCIA LOCAL";
   }
   function loadVoices(){
@@ -123,24 +131,33 @@
     audioUnlocked=true;overlay.classList.add("hidden");void requestWakeLock();log("Audio activado. Voz: "+(chooseVoice()?.name||"predeterminada del dispositivo")+".");
   }
   $("startButton").addEventListener("click",unlockAudio);$("audioUnlock").addEventListener("click",unlockAudio);
-  function finishAudio(){setSpeaking(false);socket?.emit("audio_finished");}
+  function finishAudio(){setSpeaking(false);setD33Estado("espera");socket?.emit("audio_finished");}
   function setQuestion(value){const bubble=$("questionBubble");if(!bubble)return;const question=String(value||"").trim();bubble.textContent=question?question.slice(0,180):"ESPERANDO PREGUNTA…";}
-  function setSpeaking(active){const wrap=$("avatarWrap");wrap.classList.toggle("hablando",active);wrap.classList.toggle("speaking",active);}
+  function setSpeaking(active){
+    const wrap=$("avatarWrap"),bars=$("d33VoiceBars");
+    wrap?.classList.toggle("hablando",active);wrap?.classList.toggle("speaking",active);
+    bars?.classList.toggle("d33-audio-active",active);
+    if(active)setD33Estado("hablando");
+  }
   function speak(text,notifyServer=true,type="chat"){
     const clean=sanitize(text);
-    if(!audioUnlocked||!("speechSynthesis"in window)||!clean){setSpeaking(false);if(notifyServer)finishAudio();$("subtitle").textContent=clean||"ACTIVA EL AUDIO";return;}
+    if(!audioUnlocked||!("speechSynthesis"in window)||!clean){
+      setSpeaking(false);if(notifyServer)finishAudio();else setD33Estado("espera");
+      $("subtitle").textContent=clean||"ACTIVA EL AUDIO";return;
+    }
     const utterance=new SpeechSynthesisUtterance(clean),voice=chooseVoice();currentUtterance=utterance;
     utterance.lang=voice?.lang||"es-CL";utterance.voice=voice||null;utterance.rate=0.98;utterance.pitch=0.94;
     utterance.onstart=()=>{setSpeaking(true);$("subtitle").textContent=clean;};
-    utterance.onboundary=()=>setSpeaking(true);
-    const complete=()=>{setSpeaking(false);if(currentUtterance===utterance)currentUtterance=null;if(notifyServer)finishAudio();};
-    utterance.onend=complete;utterance.onerror=complete;
+    utterance.onboundary=()=>{if(currentUtterance===utterance)setSpeaking(true);};
+    const complete=()=>{setSpeaking(false);if(currentUtterance===utterance)currentUtterance=null;if(notifyServer)finishAudio();else setD33Estado("espera");};
+    const failed=()=>{setSpeaking(false);if(currentUtterance===utterance)currentUtterance=null;setD33Estado("error");if(notifyServer)socket?.emit("audio_finished");};
+    utterance.onend=complete;utterance.onerror=failed;
     if(type==="gift"){ $("avatarWrap").classList.add("gift"); window.setTimeout(()=>$("avatarWrap").classList.remove("gift"),1800); }
     window.speechSynthesis.speak(utterance);
   }
   function localResponse(type,text){
     const pool=LOCAL_CASES.map((_,i)=>i).filter(i=>i!==lastLocalCase),index=pool[Math.floor(Math.random()*pool.length)]??0;
-    lastLocalCase=index;const response=LOCAL_CASES[index];eventKind=type;setLiveStatus(type.toUpperCase());
+    lastLocalCase=index;const response=LOCAL_CASES[index];eventKind=type;setLiveStatus(type.toUpperCase());setQuestion(text);setD33Estado("pregunta");
     $("captionLabel").textContent="EXPEDIENTE "+String(index+1).padStart(3,"0");$("subtitle").textContent=response;
     log("CONTINGENCIA "+type.toUpperCase()+": "+response,"response");speak(response,false,type);
   }
@@ -156,16 +173,15 @@
     socket.io.on("reconnect_failed",()=>setBackendStatus("disconnected"));
     socket.on("connection_status",data=>{tiktokStatus=data?.status||"simulation";if(socket.connected)setBackendStatus("connected");});
     socket.on("queue_update",data=>queueEl.textContent=data?.length??0);
-    socket.on("incoming_event",data=>{eventKind=data.type||"chat";if(data.text)setQuestion(data.text);setLiveStatus(eventKind.toUpperCase());$("captionLabel").textContent=(data.username||"USUARIO").toUpperCase();log(eventKind.toUpperCase()+" · "+(data.username||"Anónimo")+" · "+(data.text||""));logSources(data.sources);renderSources(data.sources,data.research);});
+    socket.on("incoming_event",data=>{eventKind=data.type||"chat";if(data.text)setQuestion(data.text);setD33Estado("pregunta");setLiveStatus(eventKind.toUpperCase());$("captionLabel").textContent=(data.username||"USUARIO").toUpperCase();log(eventKind.toUpperCase()+" · "+(data.username||"Anónimo")+" · "+(data.text||""));logSources(data.sources);renderSources(data.sources,data.research);});
     socket.on("filtered_event",data=>log("CHAT FILTRADO: "+(data.reason||"spam")));
     socket.on("queue_rejected",data=>log("EVENTO RECHAZADO: cola llena ("+data.type+")."));
     socket.on("play_response",data=>{
-      setSpeaking(true);
       if(localMode){finishAudio();return;}
       $("subtitle").textContent=data.text||"";$("captionLabel").textContent="EXPEDIENTE C33";
       log("ARCHIVO C33: "+data.text,"response");renderSources(data.sources,data.research);speak(data.text,true,data.type);
     });
-    socket.on("audio_finished",()=>setSpeaking(false));
+    socket.on("audio_finished",()=>{setSpeaking(false);setD33Estado("espera");});
     socket.on("system_message",message=>log(message));
   }
   function sendSimulation(type,text){
@@ -176,7 +192,7 @@
     const query=String(question||"").trim();
     if(!query){log("Escribe una pregunta antes de enviarla.");return;}
     if(localMode){log("MODO LOCAL: consulta online no ejecutada.");return;}
-    setQuestion(query);const button=$("sendTest"),previous=button.textContent,controller=new AbortController();
+    setQuestion(query);setD33Estado("pregunta");const button=$("sendTest"),previous=button.textContent,controller=new AbortController();
     button.disabled=true;button.textContent="CONSULTANDO…";setLiveStatus("CONSULTA DIRECTA33");
     const timeout=window.setTimeout(()=>controller.abort(),25000);
     try{
@@ -195,8 +211,9 @@
       logSources(payload.sources);renderSources(payload.sources,payload.research);
       const providers=(payload.research?.providers||[]).join(" / ").toUpperCase();
       if(payload.research?.attempted&&!providers) $("searchStatus").textContent="BÚSQUEDA REALIZADA · SIN PROVEEDORES CON RESULTADOS";
-      if(audioUnlocked)speak(answer,false,"chat");
+      if(audioUnlocked)speak(answer,false,"chat");else setD33Estado("espera");
     }catch(error){
+      setD33Estado("error");
       log("CONSULTA NO COMPLETADA: "+(error.name==="AbortError"?"tiempo de espera agotado":error.message));
       $("searchStatus").textContent="CONSULTA NO COMPLETADA";
     }finally{
