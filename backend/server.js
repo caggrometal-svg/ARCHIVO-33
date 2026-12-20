@@ -182,7 +182,7 @@ app.post("/api/centinela/assistant/share", (req, res) => {
       status: "ok",
       expiresAt,
       shareUrl: baseUrl + "/api/centinela/assistant/share/" + token,
-      note: "Enlace temporal de solo lectura; no contiene consultas, usuarios ni secretos."
+      note: "Enlace temporal de solo lectura; incluye hasta 200 preguntas y respuestas recientes de Directo33."
     });
   } catch {
     return res.status(503).json({ status: "error", code: "SHARE_LINK_NOT_CONFIGURED" });
@@ -200,7 +200,7 @@ app.get("/api/centinela/assistant/share/:token", async (req, res) => {
     supervisor: centinela.snapshot(),
     queue: queue.snapshot(),
     events: await centinela.recentEvents(40),
-    directo33Interactions: centinelaStore?.ready ? await centinelaStore.recentDirecto33Interactions(50) : [],
+    directo33Interactions: centinelaStore?.ready ? await centinelaStore.recentDirecto33Interactions(200) : [],
     directo33HistoryStatus: centinelaStore?.ready ? "available" : "unavailable",
     access: "temporary_read_only"
   });
