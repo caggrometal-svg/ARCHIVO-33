@@ -161,7 +161,7 @@
     socket.on("queue_rejected",data=>log("EVENTO RECHAZADO: cola llena ("+data.type+")."));
     socket.on("play_response",data=>{
       setSpeaking(true);
-      if(localMode){socket.emit("audio_finished");return;}
+      if(localMode){finishAudio();return;}
       $("subtitle").textContent=data.text||"";$("captionLabel").textContent="EXPEDIENTE C33";
       log("ARCHIVO C33: "+data.text,"response");renderSources(data.sources,data.research);speak(data.text,true,data.type);
     });
