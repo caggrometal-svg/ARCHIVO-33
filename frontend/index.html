@@ -18,13 +18,21 @@
     </header>
     <section class="live-stage" aria-live="polite">
       <div class="live-meta"><span id="liveEvent">SISTEMA EN ESPERA</span><span id="clock">--:--:--</span></div>
-      <div class="avatar-wrap" id="avatarWrap">
-        <div class="question-bubble" id="questionBubble" aria-live="polite">ESPERANDO PREGUNTA…</div>
-        <img class="avatar" id="avatar" src="./assets/images%20(14).jpeg" alt="Rostro androide holográfico de Expediente C33">
-        <div class="voice-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      </div>
-      <div class="caption-label" id="captionLabel">ARCHIVO ABIERTO</div>
-      <div class="subtitle" id="subtitle">SISTEMA PREPARADO</div>
+      <section class="d33-stage d33-estado-espera" id="d33Stage" aria-label="Presencia visual de Directo33">
+        <div class="d33-visual">
+          <div class="d33-halo" aria-hidden="true"></div>
+          <div class="d33-scanlines" aria-hidden="true"></div>
+          <div class="avatar-wrap" id="avatarWrap">
+            <img class="avatar" id="avatar" src="./assets/images%20(14).jpeg" alt="Rostro androide holográfico de Expediente C33">
+          </div>
+        </div>
+        <div class="voice-bars d33-voice-bars" id="d33VoiceBars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="d33-readout" aria-live="polite">
+          <div class="question-bubble d33-question" id="questionBubble">ESPERANDO PREGUNTA…</div>
+          <div class="caption-label" id="captionLabel">ARCHIVO ABIERTO</div>
+          <div class="subtitle d33-answer" id="subtitle">SISTEMA PREPARADO</div>
+        </div>
+      </section>
       <div class="live-foot"><span id="liveState">MODO CONTROL</span><span>ARCHIVO 33</span></div>
     </section>
     <section class="control-panel" id="controlPanel">
