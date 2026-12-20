@@ -122,7 +122,7 @@
     if("speechSynthesis"in window){window.speechSynthesis.resume();const u=new SpeechSynthesisUtterance("Audio habilitado.");u.volume=0;u.lang="es-CL";window.speechSynthesis.speak(u);loadVoices();}
     audioUnlocked=true;overlay.classList.add("hidden");void requestWakeLock();log("Audio activado. Voz: "+(chooseVoice()?.name||"predeterminada del dispositivo")+".");
   }
-  $("startButton").addEventListener("click",unlockAudio);$("audioUnlock").addEventListener("click",unlockAudio);
+  $("startButton").addEventListener("click",unlockAudio);$("audioUnlock").addEventListener("click",unlockAudio);\n  document.addEventListener("pointerdown",unlockAudio,{once:true,capture:true});
   function finishAudio(){setSpeaking(false);socket?.emit("audio_finished");}
   function setQuestion(value){const bubble=$("questionBubble");if(!bubble)return;const question=String(value||"").trim();bubble.textContent=question?question.slice(0,180):"ESPERANDO PREGUNTA…";}
   function setSpeaking(active){const wrap=$("avatarWrap");wrap.classList.toggle("hablando",active);wrap.classList.toggle("speaking",active);}
@@ -141,7 +141,7 @@
   function localResponse(type,text){
     const pool=LOCAL_CASES.map((_,i)=>i).filter(i=>i!==lastLocalCase),index=pool[Math.floor(Math.random()*pool.length)]??0;
     lastLocalCase=index;const response=LOCAL_CASES[index];eventKind=type;setLiveStatus(type.toUpperCase());
-    $("captionLabel").textContent="EXPEDIENTE "+String(index+1).padStart(3,"0");$("subtitle").textContent=response;
+    $("captionLabel").textContent="EXPEDIENTE "+String(index+1).padStart(3,"0");setQuestion(response);$("subtitle").textContent=response;
     log("CONTINGENCIA "+type.toUpperCase()+": "+response,"response");speak(response,false,type);
   }
   function connect(){
