@@ -53,6 +53,23 @@ app.use(cors({
 }));
 app.use(express.json({ limit: "32kb" }));
 
+app.get("/api/_diag-env", (req, res) => {
+  res.set("Cache-Control", "no-store, private");
+  if (!hasControlAccess(req)) {
+    return res.status(403).json({ ok: false, error: "DIAGNOSTIC_ACCESS_REQUIRED" });
+  }
+
+  const url = String(process.env.TOR_SEARCH_URL || "");
+  const key = String(process.env.TOR_SEARCH_KEY || "");
+  return res.status(200).json({
+    hasUrl: Boolean(url),
+    hasKey: Boolean(key),
+    urlLen: url.length,
+    keyLen: key.length,
+    urlPrefix: url.slice(0, 30)
+  });
+});
+
 app.get("/api/tor-search", async (req, res) => {
   const baseUrl = String(process.env.TOR_SEARCH_URL || "").trim().replace(/\/+$/, "");
   const apiKey = String(process.env.TOR_SEARCH_KEY || "");
