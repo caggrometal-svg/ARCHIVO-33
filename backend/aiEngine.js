@@ -238,7 +238,15 @@ export class AIEngine {
       source:"Tor v3 onion"
     }:null;
     const sources=onionSource?[onionSource,...webSources]:webSources;
-    const webContext=sources.map((source,index)=>"FUENTE "+(index+1)+" ["+source.source+"]: "+source.title+" — "+source.extract+" URL: "+source.url).join("\n");
+    let includedPageTexts=0;
+    const webContext=sources.map((source,index)=>{
+      let pageText="";
+      if(source.pageText&&includedPageTexts<3){
+        pageText="\nCONTENIDO DE PÁGINA (texto extraído): "+String(source.pageText).slice(0,2000);
+        includedPageTexts++;
+      }
+      return "FUENTE "+(index+1)+" ["+source.source+"]: "+source.title+" — "+source.extract+" URL: "+source.url+pageText;
+    }).join("\n");
     const context=(found.length?found.map(summarize).join("\n"):"No hay expedientes locales suficientemente relacionados con esta consulta.")+(webContext?"\n\nINVESTIGACIÓN WEB/TOR:\n"+webContext:"\nNo se obtuvieron fuentes web verificables en esta consulta.");
     const generated=await this.askGroq(query,context);
     const selectedSources=selectDiverseSources(sources,6);

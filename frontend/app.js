@@ -214,9 +214,13 @@
       const response=await fetch(backendUrl+"/api/tor/status",{headers:{accept:"application/json"}});
       const data=await response.json();
       if(!response.ok)throw new Error(data.code||"TOR_UNAVAILABLE");
-      torResult.textContent=data.isTor
-        ?"TOR CONFIRMADO · IP DE SALIDA: "+(data.exitIp||"no informada")
-        :"El proxy respondió, pero Tor no confirmó la salida. IP: "+(data.exitIp||"no informada");
+      if (data.status === "disabled") {
+        torResult.textContent = "TOR DESACTIVADO (no configurado en este servicio)";
+      } else if (data.isTor) {
+        torResult.textContent = "TOR CONFIRMADO · IP DE SALIDA: " + (data.exitIp || "no informada");
+      } else {
+        torResult.textContent = "El proxy respondió, pero Tor no confirmó la salida.";
+      }
     }catch(error){torResult.textContent="TOR NO DISPONIBLE: "+(error.message||"sin conexión");}
   }
   async function fetchOnion(){

@@ -109,8 +109,24 @@ function extractText(body, contentType = "") {
 }
 
 export async function torStatus() {
+  if (!process.env.TOR_SOCKS_URL) {
+    const err = new Error("TOR_NOT_CONFIGURED");
+    err.code = "TOR_NOT_CONFIGURED";
+    throw err;
+  }
   const url = new URL("https://check.torproject.org/api/ip");
-  const response = await requestThroughTor(url, 12000);
+  let response;
+  try {
+    response = await requestThroughTor(url, 12000);
+  } catch (error) {
+    const msg = String(error?.message || error);
+    if (/ECONNREFUSED|ENOTFOUND|SOCKS|proxy connection/i.test(msg)) {
+      const err = new Error("TOR_NOT_CONFIGURED");
+      err.code = "TOR_NOT_CONFIGURED";
+      throw err;
+    }
+    throw error;
+  }
   if (response.status !== 200) throw new Error("TOR_CHECK_HTTP_" + response.status);
   const data = JSON.parse(response.body);
   return { configured: true, isTor: data.IsTor === true };

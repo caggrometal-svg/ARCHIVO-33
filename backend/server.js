@@ -229,10 +229,13 @@ app.get("/api/tor/status", torStatusRateLimit, async (_req, res) => {
     const status = await torStatus();
     return res.status(200).json({ status: "ok", service: "ARCHIVO 33 Tor", ...status });
   } catch (error) {
-    return res.status(503).json({
-      status: "unavailable",
+    const code = String(error?.message || "TOR_UNAVAILABLE").slice(0, 100);
+    const notConfigured = code === "TOR_NOT_CONFIGURED" || /ECONNREFUSED|ENOTFOUND|SOCKS/i.test(code);
+    return res.status(notConfigured ? 200 : 503).json({
+      status: notConfigured ? "disabled" : "unavailable",
       service: "ARCHIVO 33 Tor",
-      code: String(error?.message || "TOR_UNAVAILABLE").slice(0, 100)
+      configured: false,
+      code
     });
   }
 });
