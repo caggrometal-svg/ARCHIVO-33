@@ -123,9 +123,9 @@
     audioUnlocked=true;overlay.classList.add("hidden");void requestWakeLock();log("Audio activado. Voz: "+(chooseVoice()?.name||"predeterminada del dispositivo")+".");
   }
   $("startButton").addEventListener("click",unlockAudio);$("audioUnlock").addEventListener("click",unlockAudio);
-  function finishAudio(){socket?.emit("audio_finished");}
+  function finishAudio(){setSpeaking(false);socket?.emit("audio_finished");}
   function setQuestion(value){const bubble=$("questionBubble");if(!bubble)return;const question=String(value||"").trim();bubble.textContent=question?question.slice(0,180):"ESPERANDO PREGUNTA…";}
-  function setSpeaking(active){$("avatarWrap").classList.toggle("speaking",active);}
+  function setSpeaking(active){const wrap=$("avatarWrap");wrap.classList.toggle("hablando",active);wrap.classList.toggle("speaking",active);}
   function speak(text,notifyServer=true,type="chat"){
     const clean=sanitize(text);
     if(!audioUnlocked||!("speechSynthesis"in window)||!clean){setSpeaking(false);if(notifyServer)finishAudio();$("subtitle").textContent=clean||"ACTIVA EL AUDIO";return;}
@@ -160,10 +160,12 @@
     socket.on("filtered_event",data=>log("CHAT FILTRADO: "+(data.reason||"spam")));
     socket.on("queue_rejected",data=>log("EVENTO RECHAZADO: cola llena ("+data.type+")."));
     socket.on("play_response",data=>{
+      setSpeaking(true);
       if(localMode){socket.emit("audio_finished");return;}
       $("subtitle").textContent=data.text||"";$("captionLabel").textContent="EXPEDIENTE C33";
       log("ARCHIVO C33: "+data.text,"response");renderSources(data.sources,data.research);speak(data.text,true,data.type);
     });
+    socket.on("audio_finished",()=>setSpeaking(false));
     socket.on("system_message",message=>log(message));
   }
   function sendSimulation(type,text){
