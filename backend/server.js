@@ -53,7 +53,27 @@ app.use(cors({
 }));
 app.use(express.json({ limit: "32kb" }));
 
-app.get("/api/tor-search", async (req, res) => {
+const torStatusRateLimit = createRateLimiter({ windowMs: 60_000, max: 12 });
+const torFetchRateLimit = createRateLimiter({ windowMs: 60_000, max: 6 });
+const torFetchConcurrency = createConcurrencyLimiter(2);
+const torSearchRateLimit = createRateLimiter({ windowMs: 60_000, max: 6 });
+const torSearchConcurrency = createConcurrencyLimiter(1);
+const TOR_SEARCH_TIMEOUT_MS = Number(process.env.TOR_SEARCH_TIMEOUT_MS) || 25_000;
+let torSearchConsecutiveFailures = 0;
+let torSearchCircuitOpenUntil = 0;
+function recordTorSearchFailure() {
+  torSearchConsecutiveFailures += 1;
+  if (torSearchConsecutiveFailures >= 3) {
+    torSearchCircuitOpenUntil = Date.now() + 60_000;
+    torSearchConsecutiveFailures = 0;
+  }
+}
+function resetTorSearchCircuit() {
+  torSearchConsecutiveFailures = 0;
+  torSearchCircuitOpenUntil = 0;
+}
+
+app.get("/api/tor-search", torSearchRateLimit, torSearchConcurrency, async (req, res) => {
   const baseUrl = String(process.env.TOR_SEARCH_URL || "").trim().replace(/\/+$/, "");
   const apiKey = String(process.env.TOR_SEARCH_KEY || "");
   if (!baseUrl || !apiKey) {
@@ -64,21 +84,66 @@ app.get("/api/tor-search", async (req, res) => {
   if (!query) {
     return res.status(400).json({ ok: false, error: "Falta parámetro q" });
   }
+  if (query.length > 200) {
+    return res.status(400).json({ ok: false, error: "q excede 200 caracteres" });
+  }
 
+  if (torSearchCircuitOpenUntil > Date.now()) {
+    const retryAfter = Math.max(1, Math.ceil((torSearchCircuitOpenUntil - Date.now()) / 1000));
+    res.set("Retry-After", String(retryAfter));
+    return res.status(503).json({
+      ok: false,
+      error: "Tor bridge temporalmente no disponible",
+      degraded: true,
+      retryAfter
+    });
+  }
+  if (torSearchCircuitOpenUntil > 0) resetTorSearchCircuit();
+
+  const startedAt = Date.now();
   try {
     const upstream = await fetch(
       baseUrl + "/search?q=" + encodeURIComponent(query),
       {
         method: "GET",
         headers: { "x-api-key": apiKey },
-        signal: AbortSignal.timeout(50_000)
+        signal: AbortSignal.timeout(TOR_SEARCH_TIMEOUT_MS)
       }
     );
     const payload = await upstream.json();
+    const latencia_ms = Date.now() - startedAt;
+    if (upstream.status >= 500) {
+      recordTorSearchFailure();
+      console.error(JSON.stringify({
+        event: "tor_search_error",
+        tunel_alcanzable: true,
+        ahmia_estado: upstream.status,
+        latencia_ms,
+        error: "TOR_BRIDGE_HTTP_" + upstream.status
+      }));
+    } else {
+      resetTorSearchCircuit();
+      console.log(JSON.stringify({
+        event: "tor_search",
+        tunel_alcanzable: true,
+        ahmia_estado: upstream.status,
+        latencia_ms,
+        cache_hit: false
+      }));
+    }
     return res.status(upstream.status).json(payload);
   } catch (error) {
-    const message = String(error?.message || "Error al consultar Tor bridge").slice(0, 300);
-    return res.status(502).json({ ok: false, error: message });
+    recordTorSearchFailure();
+    const message = String(error?.message || "Error al consultar Tor bridge");
+    const latencia_ms = Date.now() - startedAt;
+    console.error(JSON.stringify({
+      event: "tor_search_error",
+      tunel_alcanzable: false,
+      ahmia_estado: 0,
+      latencia_ms,
+      error: message.slice(0, 300)
+    }));
+    return res.status(502).json({ ok: false, error: message, degraded: true });
   }
 });
 
@@ -250,9 +315,7 @@ app.post("/api/responder", async (req, res) => {
   }
 });
 
-const torStatusRateLimit = createRateLimiter({ windowMs: 60_000, max: 12 });
-const torFetchRateLimit = createRateLimiter({ windowMs: 60_000, max: 6 });
-const torFetchConcurrency = createConcurrencyLimiter(2);
+
 
 app.get("/api/tor/status", torStatusRateLimit, async (_req, res) => {
   try {
