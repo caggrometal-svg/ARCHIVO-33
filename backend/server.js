@@ -45,6 +45,18 @@ function requireTorFetchAccess(req, res, next) {
   return res.status(403).json({ status: "error", code: "TOR_ACCESS_DISABLED" });
 }
 
+// Endpoint público de entrada para bridges externos (Firefox/Android incluido).
+// El CORS abierto se limita exclusivamente a esta ruta; el resto conserva FRONTEND_ORIGINS.
+app.use((req, res, next) => {
+  if (req.path === "/api/webhook/tiktok") {
+    res.set("Access-Control-Allow-Origin", "*");
+    res.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+    res.set("Access-Control-Allow-Headers", "Content-Type");
+    if (req.method === "OPTIONS") return res.sendStatus(204);
+  }
+  return next();
+});
+
 app.use(cors({
   origin(origin, callback) {
     // Deny browser access without turning a rejected CORS origin into an HTTP 500.
@@ -438,6 +450,33 @@ function queueEvent(type, data = {}) {
     return false;
   }
 }
+
+// Webhook público para comentarios recibidos desde un bridge de TikTok LIVE.
+// Reutiliza queueEvent("chat") para aplicar filtros, mostrar el globo y generar la respuesta automática.
+app.post("/api/webhook/tiktok", (req, res) => {
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const comment = String(body.comment ?? body.message ?? body.text ?? "").trim();
+  const rawUser = body.user ?? body.username ?? body.nickname ?? "TikTok";
+  const username = String(
+    rawUser && typeof rawUser === "object"
+      ? rawUser.nickname ?? rawUser.uniqueId ?? rawUser.username ?? "TikTok"
+      : rawUser
+  ).trim().slice(0, 80) || "TikTok";
+
+  if (!comment) {
+    return res.status(400).json({ status: "error", message: "Se requiere comment, message o text." });
+  }
+  if (comment.length > 1200) {
+    return res.status(413).json({ status: "error", message: "El comentario supera 1200 caracteres." });
+  }
+
+  const accepted = queueEvent("chat", { comment, nickname: username });
+  return res.status(accepted ? 202 : 429).json({
+    status: accepted ? "accepted" : "rejected",
+    queued: accepted,
+    type: "chat"
+  });
+});
 
 function handleTikTokUnavailable(reason = "conexión no disponible", generation = activeGeneration) {
   if (generation !== activeGeneration || tiktokDisconnectHandled) return;
